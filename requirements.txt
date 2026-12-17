@@ -4,6 +4,8 @@ fonttools==4.69.1
 numpy==2.5.5
 openai==3.72.0
 python-dotenv==1.2.4
+ortools==10.0.0rc1
+pytest==9.2.0
 
 # Transitive dependencies (pinned for reproducibility)
 annotated-types==0.8.0
