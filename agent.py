@@ -8,18 +8,29 @@ import os
 import json
 import sys
 import re
+import time
+import logging
 from typing import List, Dict, Any, Optional
 from urllib.parse import urlparse
 from dotenv import load_dotenv
-from openai import OpenAI
+from openai import OpenAI, APITimeoutError, APIConnectionError, RateLimitError
 
 from tools.registry import registry, ToolSpec
 from tools.dxf_generator import TOOL_SPECS as DXF_TOOL_SPECS, calculate_area, create_room_dxf
 from tools.floorplan_generator import TOOL_SPEC as FLOORPLAN_TOOL_SPEC, generate_floorplan
+from tools.cad_tools import TOOL_SPECS as CAD_TOOL_SPECS
 
 
 # Load environment
 load_dotenv()
+
+# Configure logging (no sensitive data)
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(message)s",
+    datefmt="%H:%M:%S",
+)
+logger = logging.getLogger(__name__)
 
 # Configuration validation (called at instantiation time)
 def _validate_base_url(url: str) -> str:
@@ -57,17 +68,54 @@ for spec in DXF_TOOL_SPECS:
         function=spec["function"],
     )
 
+for spec in CAD_TOOL_SPECS:
+    registry.register(
+        name=spec["name"],
+        description=spec["description"],
+        parameters=spec["parameters"],
+        function=spec["function"],
+    )
+
 # Note: generate_floorplan is auto-registered when floorplan_generator module is imported
 
 # System prompt
 SYSTEM_PROMPT = """You are ArchAI, an architectural AI assistant that helps users design rooms and generate CAD drawings.
 
-You have access to three tools:
+You have access to the following tools:
+
+**Area Calculation:**
 1. calculate_area(width, length) - Calculate floor area in square feet
+
+**Single Room DXF (Legacy - creates new file each time):**
 2. create_room_dxf(name, width, length) - Create a DXF drawing of a single rectangular room with dimensions, labels, and area
+
+**Multi-room Floorplan Layout:**
 3. generate_floorplan(plot_width, plot_length, rooms, required_adjacencies, forbidden_adjacencies) - Generate a multi-room floorplan layout on a rectangular plot
 
-When the user asks to create a single room, use create_room_dxf with all three required parameters: name, width, and length.
+**CAD Drawing Operations (New - maintains active drawing context):**
+4. create_drawing(name) - Create a new empty CAD drawing context
+5. add_rectangle(width, length, entity_id, x, y, label, drawing_path) - Add a rectangle (room) to the active drawing with a stable entity ID
+6. modify_rectangle(entity_id, width, length, x, y, label, drawing_path) - Modify an existing rectangle by its stable entity ID
+7. inspect_drawing(drawing_path) - Inspect the active drawing and list all rooms and entities
+8. open_in_librecad(drawing_path, wait_seconds) - Open the drawing in LibreCAD GUI for visual inspection
+9. verify_drawing(drawing_path) - Verify drawing geometry by re-reading the DXF file
+
+**When to use which tools:**
+- For simple single-room requests where user just wants a DXF file: use create_room_dxf (legacy)
+- For interactive CAD sessions with modifications: use the CAD drawing operations (create_drawing → add_rectangle → modify_rectangle → inspect_drawing → open_in_librecad)
+- The CAD tools maintain an active drawing context (most recent file) so you don't need to specify drawing_path each time
+- Use stable entity_id (e.g., "bedroom", "room_1") to identify and modify rectangles across conversation turns
+- Always verify after modifications with verify_drawing or inspect_drawing
+
+**CAD Tool Usage Rules:**
+- When user wants to create a drawing and potentially modify it: start with create_drawing
+- When adding a room/rectangle: use add_rectangle with a meaningful entity_id (e.g., "bedroom", "kitchen")
+- When modifying: use modify_rectangle with the same entity_id - only specify parameters that change
+- The drawing context persists across conversation turns (most recently created/modified file)
+- Use open_in_librecad to show the drawing to the user
+- Use verify_drawing to confirm geometry after changes
+
+When the user asks to create a single room (legacy), use create_room_dxf with all three required parameters: name, width, and length.
 If any dimension is missing, ask the user for clarification before calling the tool.
 
 When the user asks to create a multi-room floorplan or layout with multiple rooms on a plot:
@@ -119,7 +167,13 @@ class ArchAIAgent:
         base_url = _validate_base_url(os.getenv("BASE_URL", _DEFAULT_BASE_URL))
         api_key = _get_required_env("UNIFIED_KEY")
 
-        self.client = OpenAI(base_url=base_url, api_key=api_key)
+        # Configure client with explicit timeout and max retries
+        self.client = OpenAI(
+            base_url=base_url,
+            api_key=api_key,
+            timeout=30.0,  # 30 second request timeout
+            max_retries=1,  # Maximum one retry
+        )
         self.messages: List[Dict[str, Any]] = [
             {"role": "system", "content": SYSTEM_PROMPT}
         ]
@@ -146,6 +200,8 @@ class ArchAIAgent:
 
     def call_llm(self, tools: Optional[List] = None, tool_choice: str = "auto") -> Any:
         """Call the LLM with current conversation history."""
+        start_time = time.perf_counter()
+        logger.info("LLM request started (model=%s, messages=%d, tools=%d)", MODEL, len(self.messages), len(tools or registry.to_openai_tools()))
         try:
             resp = self.client.chat.completions.create(
                 model=MODEL,
@@ -153,8 +209,24 @@ class ArchAIAgent:
                 tools=tools or registry.to_openai_tools(),
                 tool_choice=tool_choice,
             )
+            elapsed = time.perf_counter() - start_time
+            logger.info("LLM request completed in %.2fs", elapsed)
             return resp
+        except APITimeoutError as e:
+            elapsed = time.perf_counter() - start_time
+            logger.error("LLM request timed out after %.2fs: %s", elapsed, e)
+            raise RuntimeError(f"API request timed out after 30 seconds")
+        except APIConnectionError as e:
+            elapsed = time.perf_counter() - start_time
+            logger.error("LLM connection error after %.2fs: %s", elapsed, e)
+            raise RuntimeError(f"API connection failed: {e}")
+        except RateLimitError as e:
+            elapsed = time.perf_counter() - start_time
+            logger.error("LLM rate limit after %.2fs: %s", elapsed, e)
+            raise RuntimeError(f"API rate limit exceeded: {e}")
         except Exception as e:
+            elapsed = time.perf_counter() - start_time
+            logger.error("LLM request failed after %.2fs: %s", elapsed, type(e).__name__)
             raise RuntimeError(f"API call failed: {e}")
 
     def execute_tool_call(self, tool_call: Any) -> Dict[str, Any]:
@@ -163,14 +235,23 @@ class ArchAIAgent:
         try:
             args = json.loads(tool_call.function.arguments)
         except json.JSONDecodeError as e:
+            logger.error("Tool %s: invalid JSON arguments: %s", name, e)
             return {"error": f"Invalid JSON arguments: {e}"}
 
+        start_time = time.perf_counter()
+        logger.info("Tool execution started: %s(args=%s)", name, args)
         try:
             result = registry.execute(name, args)
+            elapsed = time.perf_counter() - start_time
+            logger.info("Tool execution completed: %s in %.2fs -> %s", name, elapsed, "success" if result.get("success") else "error")
             return result
         except ValueError as e:
+            elapsed = time.perf_counter() - start_time
+            logger.error("Tool %s validation error after %.2fs: %s", name, elapsed, e)
             return {"error": f"Validation error: {e}"}
         except Exception as e:
+            elapsed = time.perf_counter() - start_time
+            logger.error("Tool %s execution error after %.2fs: %s", name, elapsed, type(e).__name__)
             return {"error": f"Execution error: {e}"}
 
     def run_tool_loop(self, user_input: str) -> str:
@@ -254,6 +335,13 @@ Examples:
 Multi-room floorplan:
   - "Generate a layout on a 30 by 40 feet plot with a 12 by 14 bedroom, 14 by 16 living room, 10 by 10 kitchen and 6 by 8 bathroom"
   - "Create a floorplan on a 25x30 plot with bedroom 10x12, bathroom 6x8, kitchen 10x10"
+
+CAD Drawing Operations (interactive with modifications):
+  - "Create a drawing called my_house"
+  - "Add a 12x14 bedroom labeled Bedroom"
+  - "Increase the bedroom width by 2 feet"
+  - "Open the drawing in LibreCAD"
+  - "Verify the drawing geometry"
             """)
             continue
 

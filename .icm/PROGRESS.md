@@ -113,6 +113,7 @@ After any task completion, verify:
 | 2026-12-17 | Phase 3.2 Adjacency Constraints | 3.2 | 64/64 tests pass, all features verified |
 | 2026-12-17 | Phase 3.3 Entrance & Circulation (code) | 3.3 | Implementation complete, tests pending |
 | 2026-12-19 | Documentation consolidation | Meta | README.md, SYSTEM_KNOWLEDGE.md, PROGRESS.md created/updated |
+| 2026-12-19 | LibreCAD automation PoC | Meta | Verified ezdxf DXF creation, verification, modification; LibreCAD opens DXF but has no automation API |
 
 ---
 
