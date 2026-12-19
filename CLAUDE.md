@@ -4,6 +4,8 @@
 
 **At session start for any development work on ArchAI, read `.icm/ROOT_MAP.md` first.** This is the canonical routing map for all natural-language requests in this workspace.
 
+**Also read `.icm/PROGRESS.md` at session start** for the current roadmap and immediate next task. Update `.icm/PROGRESS.md` after every completed task.
+
 The ICM (Interactive Claude Memory) workspace manages the **development of ArchAI** — it is separate from ArchAI's application runtime (floorplan generation pipeline in `archai/` and `tools/`).
 
 ---
@@ -35,6 +37,7 @@ G:\Architect\ArchAI\
 │   ├── ROOT_MAP.md                # Canonical routing — READ FIRST
 │   ├── CAPABILITY_REGISTRY.md     # When to use each capability
 │   ├── SYSTEM_KNOWLEDGE.md        # Decisions, constraints, code references
+│   ├── PROGRESS.md                # Single roadmap and progress tracker
 │   ├── workflows/
 │   │   └── requirements_to_architecture/
 │   │       ├── CONTRACT.md        # Input/Do/Output/Human Check contracts
@@ -46,14 +49,15 @@ G:\Architect\ArchAI\
 │   ├── homeai/                    # Geometry engine, topology, validation
 │   └── layout/                    # Solver, validator, DXF export
 ├── tools/                         # Agent tools (UNCHANGED)
+├── tests/                         # All automated tests (UNCHANGED)
 ├── agent.py                       # Conversational agent (UNCHANGED)
 ├── main.py                        # Single-room DXF generator (UNCHANGED)
-├── test_*.py                      # Tests (UNCHANGED)
 ├── requirements.txt               # Dependencies (UNCHANGED)
 ├── .env / .env.example            # Config (UNCHANGED)
 ├── output/                        # Generated DXF/JSON (UNCHANGED)
-├── experiments/                   # Research notebooks (UNCHANGED)
-└── FLOORPLAN_RESEARCH_REPORT.md   # Research (UNCHANGED)
+├── experiments/                   # Research notebooks & diagnostic scripts (UNCHANGED)
+├── references/                    # Reference assets (milestone HTML, etc.)
+└── output/                        # Generated DXF/JSON (UNCHANGED)
 ```
 
 ---
@@ -65,6 +69,59 @@ G:\Architect\ArchAI\
 3. **Routine work bypasses workflow** — Debugging, research, testing, minor fixes use interactive chat with selective context loading
 4. **No invented capabilities** — Use only what's documented in `.icm/CAPABILITY_REGISTRY.md`
 5. **State-tracked documents** — Requirements and architecture docs have explicit states: `draft` → `awaiting_approval` → `approved` → `superseded`
+6. **PROGRESS.md is authoritative** for roadmap and development status; update after every completed task
+
+---
+
+## File Creation Discipline (Permanent)
+
+- Before creating any file, inspect existing files for the same responsibility.
+- Prefer updating an existing relevant file instead of creating a new one.
+- Create a new file only when no suitable file exists or a genuinely separate responsibility requires it.
+- Do not create multiple scripts, reports or test files unnecessarily for a single task.
+- Do not create versioned copies such as final, final_v2, updated, new or fixed files.
+- Replace outdated implementations rather than maintaining redundant versions.
+- Identify dead code, obsolete functions, unused imports and redundant implementations.
+- Remove obsolete code only after verifying references, dependencies and receiving approval where required.
+- Do not retain unused code merely for historical purposes. Git history serves that purpose for committed files.
+- Never remove working functionality while performing cleanup.
+
+---
+
+## Test and Diagnostic Discipline (Permanent)
+
+- All automated tests belong inside `tests/`.
+- Extend existing relevant test files instead of creating new files unnecessarily.
+- Keep reusable experiments inside `experiments/`.
+- Keep temporary diagnostic artifacts outside the repository root.
+- Preserve useful benchmark evidence.
+- Clean up temporary files after their purpose is fulfilled and deletion is approved.
+
+---
+
+## Documentation Discipline (Permanent)
+
+- `README.md` is authoritative for project overview and usage.
+- `.icm/PROGRESS.md` is authoritative for roadmap, current task and progress.
+- `.icm/SYSTEM_KNOWLEDGE.md` is authoritative for architectural decisions and permanent project knowledge.
+- Application source code is authoritative for actual behavior and numerical constraints.
+- Do not generate separate completion reports, summaries or delivery documents.
+- Update existing authoritative documents instead.
+
+---
+
+## Task Execution Discipline (Permanent)
+
+For every development task:
+
+1. Read the ICM routing map and progress tracker.
+2. Understand the relevant existing implementation.
+3. Identify files that can be reused or updated.
+4. Implement only the approved functionality.
+5. Verify the actual functional output.
+6. Identify unnecessary artifacts created during the task.
+7. Update the canonical progress tracker.
+8. Stop and report the result.
 
 ---
 
@@ -72,24 +129,22 @@ G:\Architect\ArchAI\
 
 | Request | Action |
 |---------|--------|
-| "Explain the project" | Read `SYSTEM_KNOWLEDGE.md` + relevant code |
+| "Explain the project" | Read `SYSTEM_KNOWLEDGE.md` + `PROGRESS.md` + relevant code |
 | "I have a new feature idea" | Creates `.icm/workflows/requirements_to_architecture/requirements.md` (draft) |
 | "Prepare requirements" | Follows `CONTRACT.md` Stage 1 |
 | "Design the architecture" | Requires approved requirements; follows `CONTRACT.md` Stage 2 |
 | "Implement an approved feature" | Normal chat with `architecture.md` (approved) context |
 | "Debug this problem" | `ecc:systematic-debugging` skill + relevant code |
 | "Review the code" | `ecc:python-review` skill (mandatory after changes) |
-| "Run tests" | `pytest test_*.py -v` |
-| "Continue previous work" | Read `SYSTEM_KNOWLEDGE.md` for last state |
+| "Run tests" | `python -m pytest tests/ -v` |
+| "Continue previous work" | Read `SYSTEM_KNOWLEDGE.md` + `PROGRESS.md` for last state |
 
 ---
 
 ## Validation Requirements
 
 After any ICM changes, all existing tests must pass:
-- `pytest test_floorplan_tool.py -v` (24 tests)
-- `pytest test_layout.py -v` (9 tests)  
-- `pytest test_agent.py -v` (5 tests)
+- `python -m pytest tests/ -v` (85 tests)
 - `python main.py` (single-room DXF generation)
 
 Application runtime behavior must remain unchanged.
