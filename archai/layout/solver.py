@@ -241,7 +241,7 @@ class LayoutSolver:
         for room in rooms:
             w = room['width']
             l = room['length']
-            room_specs.append({
+            spec = {
                 'id': room['id'],
                 'type': room['type'],
                 'target_area': w * l,
@@ -250,7 +250,12 @@ class LayoutSolver:
                 'exact_l_override': l,
                 'connections': [],
                 'conceptual_design_mode': conceptual_design_mode,
-            })
+            }
+            # Pass optional fields for ensuite detection
+            for field in ['bathroom_role', 'assigned_to', 'attached_to_id']:
+                if field in room and room[field]:
+                    spec[field] = room[field]
+            room_specs.append(spec)
 
         # Build intent contract with adjacency constraints
         contract = self._build_intent_contract(rooms, required_adjacencies, forbidden_adjacencies, entrance_room_id)
@@ -292,17 +297,55 @@ class LayoutSolver:
         """Build intent contract with adjacency constraints."""
         constraints = []
 
+        # Build room lookup for ensuite detection
+        rooms_by_id = {r['id']: r for r in rooms}
+
         # Required adjacency: ADJACENT kind with HARD strength
+        # Also detect ensuite relationships (bathroom attached to bedroom)
         for adj in required_adjacencies:
-            constraints.append(ArchitecturalConstraint(
-                kind=ConstraintKind.ADJACENT,
-                source=adj['source'],
-                target=adj['target'],
-                strength=ConstraintStrength.HARD,
-                origin=ConstraintOrigin.USER,
-                weight=1.0,
-                evidence=f"Required adjacency: {adj['source']} adjacent to {adj['target']}"
-            ))
+            source_room = rooms_by_id.get(adj['source'], {})
+            target_room = rooms_by_id.get(adj['target'], {})
+            source_type = source_room.get('type', '').lower()
+            target_type = target_room.get('type', '').lower()
+
+            # Check if this is an ensuite relationship (bathroom attached to bedroom)
+            is_ensuite = (
+                ('bath' in source_type or 'toilet' in source_type) and 'bed' in target_type
+            ) or (
+                ('bath' in target_type or 'toilet' in target_type) and 'bed' in source_type
+            )
+
+            # Also check explicit bathroom_role or assigned_to fields
+            if not is_ensuite:
+                bathroom = source_room if 'bath' in source_type or 'toilet' in source_type else target_room
+                bedroom = target_room if 'bed' in target_type else source_room
+                if bathroom.get('bathroom_role') == 'attached' or bathroom.get('assigned_to') or bathroom.get('attached_to_id'):
+                    is_ensuite = True
+
+            if is_ensuite:
+                # Use EXCLUSIVE_ACCESS for ensuite - creates HARD strength "attached" edge
+                # Direction: bedroom -> bathroom
+                bedroom_id = adj['source'] if 'bed' in source_type else adj['target']
+                bathroom_id = adj['target'] if 'bath' in target_type or 'toilet' in target_type else adj['source']
+                constraints.append(ArchitecturalConstraint(
+                    kind=ConstraintKind.EXCLUSIVE_ACCESS,
+                    source=bedroom_id,
+                    target=bathroom_id,
+                    strength=ConstraintStrength.HARD,
+                    origin=ConstraintOrigin.USER,
+                    weight=1.0,
+                    evidence=f"Ensuite: {bedroom_id} has exclusive access to {bathroom_id}"
+                ))
+            else:
+                constraints.append(ArchitecturalConstraint(
+                    kind=ConstraintKind.ADJACENT,
+                    source=adj['source'],
+                    target=adj['target'],
+                    strength=ConstraintStrength.HARD,
+                    origin=ConstraintOrigin.USER,
+                    weight=1.0,
+                    evidence=f"Required adjacency: {adj['source']} adjacent to {adj['target']}"
+                ))
 
         # Forbidden adjacency: SEPARATION kind with HARD strength
         for adj in forbidden_adjacencies:
