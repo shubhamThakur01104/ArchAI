@@ -294,6 +294,36 @@ class LayoutSolver:
             'conceptual_design_mode': conceptual_design_mode,
         }
 
+    def _build_ownership_map(self, rooms: List[Dict[str, Any]]) -> Dict[str, str]:
+        """
+        Build a consistent ownership map from explicit metadata only.
+
+        Returns dict mapping bathroom_id -> bedroom_id for explicitly assigned ensuites.
+        Only uses explicit metadata: bathroom_role="attached" + assigned_to/attached_to_id.
+        Does NOT infer from room types or bathroom_role alone.
+        """
+        ownership = {}
+        rooms_by_id = {r['id']: r for r in rooms}
+
+        for room in rooms:
+            room_type = room.get('type', '').lower()
+            if 'bath' in room_type or 'toilet' in room_type:
+                # Only consider bathrooms with explicit ownership metadata
+                bathroom_role = room.get('bathroom_role')
+                assigned_to = room.get('assigned_to')
+                attached_to_id = room.get('attached_to_id')
+
+                # Must have bathroom_role="attached" AND explicit owner reference
+                if bathroom_role == "attached" and (assigned_to or attached_to_id):
+                    owner_id = assigned_to or attached_to_id
+                    if owner_id in rooms_by_id:
+                        owner_room = rooms_by_id[owner_id]
+                        owner_type = owner_room.get('type', '').lower()
+                        if 'bed' in owner_type:
+                            ownership[room['id']] = owner_id
+
+        return ownership
+
     def _build_intent_contract(self, rooms: List[Dict[str, Any]],
                                 required_adjacencies: List[Dict[str, str]],
                                 forbidden_adjacencies: List[Dict[str, str]],
@@ -301,36 +331,33 @@ class LayoutSolver:
         """Build intent contract with adjacency constraints."""
         constraints = []
 
-        # Build room lookup for explicit ensuite ownership detection
+        # Build consistent ownership map from explicit metadata only
+        ownership_map = self._build_ownership_map(rooms)
         rooms_by_id = {r['id']: r for r in rooms}
 
         # Required adjacency: ADJACENT kind with HARD strength
-        # EXCLUSIVE_ACCESS is ONLY created when explicitly specified by user
-        # via bathroom_role="attached", assigned_to, or attached_to_id fields
+        # EXCLUSIVE_ACCESS is ONLY created for explicitly assigned ensuites via ownership map
         for adj in required_adjacencies:
             source_room = rooms_by_id.get(adj['source'], {})
             target_room = rooms_by_id.get(adj['target'], {})
-            source_type = source_room.get('type', '').lower()
-            target_type = target_room.get('type', '').lower()
+            source_id = adj['source']
+            target_id = adj['target']
 
-            # Check for EXPLICIT ensuite ownership (user-specified, not inferred from types)
+            # Check if this adjacency represents an explicit ensuite ownership
             is_ensuite = False
             bedroom_id = None
             bathroom_id = None
 
-            # Check if source is bathroom with explicit ownership pointing to target bedroom
-            if ('bath' in source_type or 'toilet' in source_type) and 'bed' in target_type:
-                if source_room.get('bathroom_role') == 'attached' or source_room.get('assigned_to') == adj['target'] or source_room.get('attached_to_id') == adj['target']:
-                    is_ensuite = True
-                    bedroom_id = adj['target']
-                    bathroom_id = adj['source']
-
-            # Check if target is bathroom with explicit ownership pointing to source bedroom
-            elif ('bath' in target_type or 'toilet' in target_type) and 'bed' in source_type:
-                if target_room.get('bathroom_role') == 'attached' or target_room.get('assigned_to') == adj['source'] or target_room.get('attached_to_id') == adj['source']:
-                    is_ensuite = True
-                    bedroom_id = adj['source']
-                    bathroom_id = adj['target']
+            # Check if source is explicitly assigned ensuite bathroom for target bedroom
+            if ownership_map.get(source_id) == target_id:
+                is_ensuite = True
+                bathroom_id = source_id
+                bedroom_id = target_id
+            # Check if target is explicitly assigned ensuite bathroom for source bedroom
+            elif ownership_map.get(target_id) == source_id:
+                is_ensuite = True
+                bathroom_id = target_id
+                bedroom_id = source_id
 
             if is_ensuite:
                 # Use EXCLUSIVE_ACCESS for explicitly assigned ensuite - creates HARD strength "attached" edge
@@ -349,12 +376,12 @@ class LayoutSolver:
                 # Regular required adjacency - rooms must share a wall (ADJACENT)
                 constraints.append(ArchitecturalConstraint(
                     kind=ConstraintKind.ADJACENT,
-                    source=adj['source'],
-                    target=adj['target'],
+                    source=source_id,
+                    target=target_id,
                     strength=ConstraintStrength.HARD,
                     origin=ConstraintOrigin.USER,
                     weight=1.0,
-                    evidence=f"Required adjacency: {adj['source']} adjacent to {adj['target']}"
+                    evidence=f"Required adjacency: {source_id} adjacent to {target_id}"
                 ))
 
         # Forbidden adjacency: SEPARATION kind with HARD strength
@@ -405,6 +432,9 @@ class LayoutSolver:
         if orig_rooms_by_id is None:
             orig_rooms_by_id = placed_rooms_by_id
 
+        # Build consistent ownership map from explicit metadata only (same as _build_intent_contract)
+        ownership_map = self._build_ownership_map(list(orig_rooms_by_id.values()))
+
         def shared_wall_length(room_a: Dict[str, Any], room_b: Dict[str, Any]) -> float:
             """Calculate shared wall length between two rooms."""
             TOL = 0.05
@@ -430,37 +460,24 @@ class LayoutSolver:
             rtype = room['type'].lower()
             return 'bedroom' in rtype or 'bath' in rtype or 'toilet' in rtype
 
-        def is_explicit_ensuite_bathroom(room: Dict[str, Any], all_rooms: Dict[str, Any]) -> tuple:
+        def is_explicit_ensuite_bathroom(room: Dict[str, Any]) -> tuple:
             """
-            Check if a bathroom is an explicitly assigned ensuite.
+            Check if a bathroom is an explicitly assigned ensuite using consistent ownership map.
             Returns (is_ensuite, owner_bedroom_id) tuple.
             """
-            rtype = room['type'].lower()
-            if 'bath' in rtype or 'toilet' in rtype:
-                owner_id = room.get('assigned_to') or room.get('attached_to_id')
-                if owner_id and owner_id in all_rooms:
-                    owner_room = all_rooms[owner_id]
-                    owner_type = owner_room.get('type', '').lower()
-                    if 'bed' in owner_type:
-                        # Check if bathroom explicitly points to this bedroom
-                        if owner_id == room.get('assigned_to') or owner_id == room.get('attached_to_id'):
-                            return True, owner_id
+            room_id = room['id']
+            owner_id = ownership_map.get(room_id)
+            if owner_id:
+                return True, owner_id
             return False, None
 
-        def is_ensuite_owner(room: Dict[str, Any], all_rooms: Dict[str, Any]) -> bool:
+        def is_ensuite_owner(room: Dict[str, Any]) -> bool:
             """
-            Check if a bedroom is the explicit owner of an ensuite bathroom.
+            Check if a bedroom is the explicit owner of an ensuite bathroom using consistent ownership map.
             Returns True if this bedroom has a bathroom explicitly assigned to it.
             """
-            rtype = room['type'].lower()
-            if 'bed' in rtype:
-                room_id = room['id']
-                for other_room in all_rooms.values():
-                    other_type = other_room.get('type', '').lower()
-                    if 'bath' in other_type or 'toilet' in other_type:
-                        if other_room.get('assigned_to') == room_id or other_room.get('attached_to_id') == room_id:
-                            return True
-            return False
+            room_id = room['id']
+            return any(bath_id for bath_id, owner_id in ownership_map.items() if owner_id == room_id)
 
         def build_access_graph(rooms: List[Dict[str, Any]], min_shared_ft: float = 2.0) -> Dict[str, Set[str]]:
             """Build a graph of rooms connected by sufficient shared wall for door access."""
@@ -548,26 +565,33 @@ class LayoutSolver:
                 if is_private_room(room):
                     room_id = room['id']
 
-                    # Check if this bedroom is the explicit owner of an ensuite bathroom
-                    is_ensuite_owner_room = is_ensuite_owner(room, orig_rooms_by_id)
+                    # Check if this bedroom is the explicit owner of an ensuite bathroom (using consistent ownership map)
+                    is_ensuite_owner_room = is_ensuite_owner(room)
 
-                    # Check if this is an explicitly assigned ensuite bathroom
-                    is_ensuite, owner_id = is_explicit_ensuite_bathroom(room, orig_rooms_by_id)
+                    # Check if this is an explicitly assigned ensuite bathroom (using consistent ownership map)
+                    is_ensuite, owner_id = is_explicit_ensuite_bathroom(room)
 
                     if is_ensuite and owner_id in access_graph:
-                        # For ensuite bathrooms: only block transit if OTHER rooms (not owner)
-                        # would be stranded. Owner's access through ensuite is permitted.
+                        # For ensuite bathrooms: verify correct circulation rules
+                        # 1. Owner must be reachable from entrance INDEPENDENTLY of this ensuite
+                        # 2. No other rooms (except owner) should be stranded when this ensuite is blocked
+
+                        # Check if owner is reachable without going through this ensuite
+                        owner_reachable_without = _bfs_reachable(access_graph, entrance_room_id, blocked=room_id)
+                        if owner_id not in owner_reachable_without:
+                            errors.append(
+                                f"Ensuite bathroom '{room_id}' ({room['type']}) blocks its owner '{owner_id}' "
+                                f"from entrance. Owner must be independently reachable from entrance."
+                            )
+
+                        # Check for unauthorized transit through ensuite (other rooms stranded when ensuite blocked)
                         blocked_reachable = _bfs_reachable(access_graph, entrance_room_id, blocked=room_id)
                         all_reachable = _bfs_reachable(access_graph, entrance_room_id)
                         stranded = all_reachable - {room_id} - blocked_reachable
 
-                        # Remove owner from stranded if owner's only path is through this ensuite
+                        # Remove owner from stranded (owner's access through ensuite is intended)
                         if owner_id in stranded:
-                            # Check if owner has alternative paths
-                            owner_reachable_without = _bfs_reachable(access_graph, entrance_room_id, blocked=room_id)
-                            if owner_id not in owner_reachable_without:
-                                # Owner would be stranded - this is the intended ensuite access, allow it
-                                stranded = stranded - {owner_id}
+                            stranded = stranded - {owner_id}
 
                         if stranded:
                             errors.append(
@@ -575,18 +599,14 @@ class LayoutSolver:
                                 f"to reach unauthorized rooms: {', '.join(sorted(stranded))}"
                             )
                     elif is_ensuite_owner_room:
-                        # Bedroom that owns an explicit ensuite - allow transit to its ensuite
-                        # Check if the only stranded room is its own ensuite
+                        # Bedroom that owns an explicit ensuite - allow transit to its ensuite ONLY
+                        # Check if any OTHER rooms (not owned ensuites) are stranded when this bedroom is blocked
                         blocked_reachable = _bfs_reachable(access_graph, entrance_room_id, blocked=room_id)
                         all_reachable = _bfs_reachable(access_graph, entrance_room_id)
                         stranded = all_reachable - {room_id} - blocked_reachable
 
-                        # Find this bedroom's ensuite bathrooms
-                        owned_ensuites = []
-                        for other_room in orig_rooms_by_id.values():
-                            other_type = other_room.get('type', '').lower()
-                            if ('bath' in other_type or 'toilet' in other_type) and (other_room.get('assigned_to') == room_id or other_room.get('attached_to_id') == room_id):
-                                owned_ensuites.append(other_room['id'])
+                        # Find this bedroom's ensuite bathrooms using ownership map
+                        owned_ensuites = [bath_id for bath_id, owner_id in ownership_map.items() if owner_id == room_id]
 
                         # Remove owned ensuites from stranded (they're allowed to be accessed through owner)
                         for ens in owned_ensuites:

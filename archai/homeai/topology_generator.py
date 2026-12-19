@@ -249,9 +249,15 @@ def _required_edges(rooms: Sequence[dict], contract: IntentContract) -> List[Top
         for source, target in zip(sources, targets if len(targets) > 1 else targets * len(sources)):
             if constraint.kind == ConstraintKind.OPEN_FLOW:
                 intent = "open_flow"
-            elif constraint.kind == ConstraintKind.ADJACENT:
-                # Required adjacency (HARD) creates traversable access - use direct_door
+            elif constraint.kind == ConstraintKind.DIRECT_CONNECTION:
+                # Explicit direct access (door required)
                 intent = "direct_door"
+            elif constraint.kind == ConstraintKind.EXCLUSIVE_ACCESS:
+                # Exclusive access (ensuite) - attached edge
+                intent = "attached"
+            elif constraint.kind == ConstraintKind.ADJACENT:
+                # Required adjacency (HARD) - shared wall only, NO door mandated
+                intent = "adjacent"
             else:
                 intent = "direct_door"
             result.append(TopologyEdge(

@@ -173,12 +173,96 @@ def generate_floorplan(
                 start_time,
             )
 
-        validated_rooms.append({
+        # Validate and preserve ensuite ownership metadata
+        bathroom_role = room.get("bathroom_role")
+        if bathroom_role is not None:
+            if not isinstance(bathroom_role, str):
+                return _error_result("error", f"Room '{room_id}': bathroom_role must be a string", start_time)
+            bathroom_role = bathroom_role.strip()
+            if bathroom_role not in ("attached", "common", ""):
+                return _error_result("error", f"Room '{room_id}': bathroom_role must be 'attached' or 'common'", start_time)
+            if bathroom_role == "":
+                bathroom_role = None
+
+        assigned_to = room.get("assigned_to")
+        if assigned_to is not None:
+            if not isinstance(assigned_to, str):
+                return _error_result("error", f"Room '{room_id}': assigned_to must be a string", start_time)
+            assigned_to = assigned_to.strip()
+            if assigned_to == "":
+                assigned_to = None
+
+        attached_to_id = room.get("attached_to_id")
+        if attached_to_id is not None:
+            if not isinstance(attached_to_id, str):
+                return _error_result("error", f"Room '{room_id}': attached_to_id must be a string", start_time)
+            attached_to_id = attached_to_id.strip()
+            if attached_to_id == "":
+                attached_to_id = None
+
+        # Cross-validate ownership fields: if bathroom_role="attached", require explicit owner
+        if bathroom_role == "attached":
+            if not assigned_to and not attached_to_id:
+                return _error_result("error", f"Room '{room_id}': bathroom_role='attached' requires 'assigned_to' or 'attached_to_id' specifying the owner bedroom", start_time)
+
+        validated_room = {
             "id": room_id,
             "type": room_type,
             "width": width,
             "length": length,
-        })
+        }
+        # Preserve validated ownership metadata
+        if bathroom_role:
+            validated_room["bathroom_role"] = bathroom_role
+        if assigned_to:
+            validated_room["assigned_to"] = assigned_to
+        if attached_to_id:
+            validated_room["attached_to_id"] = attached_to_id
+
+        validated_rooms.append(validated_room)
+
+    # Cross-validate ownership across all rooms: invalid owners and conflicting ownership
+    validated_rooms_by_id = {r['id']: r for r in validated_rooms}
+    for room in validated_rooms:
+        room_type = room.get('type', '').lower()
+        if 'bath' in room_type or 'toilet' in room_type:
+            bathroom_role = room.get('bathroom_role')
+            assigned_to = room.get('assigned_to')
+            attached_to_id = room.get('attached_to_id')
+
+            if bathroom_role == "attached":
+                owner_id = assigned_to or attached_to_id
+                if owner_id:
+                    # Check owner exists
+                    if owner_id not in validated_rooms_by_id:
+                        return _error_result("error", f"Room '{room['id']}': assigned owner '{owner_id}' does not exist", start_time)
+                    # Check owner is a bedroom
+                    owner_room = validated_rooms_by_id[owner_id]
+                    owner_type = owner_room.get('type', '').lower()
+                    if 'bed' not in owner_type:
+                        return _error_result("error", f"Room '{room['id']}': assigned owner '{owner_id}' is not a bedroom (type: {owner_room['type']})", start_time)
+
+    # Check for conflicting ownership: multiple bathrooms assigned to same bedroom is OK,
+    # but a single bathroom assigned to multiple bedrooms should be rejected
+    # First, build explicit ownership map from metadata
+    explicit_ownership = {}
+    for room in validated_rooms:
+        room_type = room.get('type', '').lower()
+        if ('bath' in room_type or 'toilet' in room_type) and room.get('bathroom_role') == 'attached':
+            owner_id = room.get('assigned_to') or room.get('attached_to_id')
+            if owner_id:
+                explicit_ownership[room['id']] = owner_id
+
+    # Check required_adjacencies for conflicting ownership
+    if required_adjacencies:
+        for adj in required_adjacencies:
+            source = adj['source']
+            target = adj['target']
+            # Check if this adjacency involves an explicitly assigned ensuite
+            if source in explicit_ownership and explicit_ownership[source] != target:
+                return _error_result("error", f"Room '{source}': bathroom explicitly assigned to '{explicit_ownership[source]}' but required adjacency demands '{target}'", start_time)
+            if target in explicit_ownership and explicit_ownership[target] != source:
+                return _error_result("error", f"Room '{target}': bathroom explicitly assigned to '{explicit_ownership[target]}' but required adjacency demands '{source}'", start_time)
 
     # ---- Solve layout ----
     solver = LayoutSolver(max_workers=1, max_time_seconds=30.0)
@@ -390,6 +474,9 @@ TOOL_SPEC = {
                         "type": {"type": "string", "description": "Room type (e.g., bedroom, living_room, kitchen, bathroom)"},
                         "width": {"type": "number", "description": "Room width in feet (positive)"},
                         "length": {"type": "number", "description": "Room length in feet (positive)"},
+                        "bathroom_role": {"type": "string", "enum": ["attached", "common"], "description": "Optional: for bathrooms, 'attached' means ensuite with explicit owner via assigned_to/attached_to_id; 'common' means accessible from circulation"},
+                        "assigned_to": {"type": "string", "description": "Optional: for attached bathrooms, the room ID of the owner bedroom"},
+                        "attached_to_id": {"type": "string", "description": "Optional: alternative field for attached bathroom owner bedroom ID"},
                     },
                     "required": ["id", "type", "width", "length"],
                     "additionalProperties": False,
