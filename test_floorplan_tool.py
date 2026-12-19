@@ -443,5 +443,221 @@ def test_solve_time_seconds_reported():
     assert result["solve_time_seconds"] >= 0
 
 
+# ---------- Adjacency constraint tests (Phase 3.2) ----------
+
+def test_valid_required_adjacency_tool_args():
+    """Tool accepts valid required_adjacencies and returns solved layout."""
+    result = generate_floorplan(
+        plot_width=30.0,
+        plot_length=40.0,
+        rooms=[
+            {"id": "bedroom", "type": "bedroom", "width": 12.0, "length": 14.0},
+            {"id": "living_room", "type": "living_room", "width": 14.0, "length": 16.0},
+            {"id": "kitchen", "type": "kitchen", "width": 10.0, "length": 10.0},
+            {"id": "bathroom", "type": "bathroom", "width": 6.0, "length": 8.0},
+        ],
+        required_adjacencies=[
+            {"source": "kitchen", "target": "living_room"},
+        ],
+    )
+
+    assert result["success"] is True, f"Failed: {result.get('error')}"
+    assert result["status"] == "solved"
+    assert "adjacency_validation" in result
+    assert result["adjacency_validation"]["passed"] is True
+
+
+def test_valid_forbidden_adjacency_tool_args():
+    """Tool accepts valid forbidden_adjacencies and returns solved layout."""
+    result = generate_floorplan(
+        plot_width=30.0,
+        plot_length=40.0,
+        rooms=[
+            {"id": "bedroom", "type": "bedroom", "width": 12.0, "length": 14.0},
+            {"id": "living_room", "type": "living_room", "width": 14.0, "length": 16.0},
+            {"id": "kitchen", "type": "kitchen", "width": 10.0, "length": 10.0},
+            {"id": "bathroom", "type": "bathroom", "width": 6.0, "length": 8.0},
+        ],
+        forbidden_adjacencies=[
+            {"source": "kitchen", "target": "bathroom"},
+        ],
+    )
+
+    assert result["success"] is True, f"Failed: {result.get('error')}"
+    assert result["status"] == "solved"
+    assert "adjacency_validation" in result
+    assert result["adjacency_validation"]["passed"] is True
+
+
+def test_request_without_adjacency_constraints():
+    """Requests without adjacency constraints still work (backward compatibility)."""
+    result = generate_floorplan(
+        plot_width=30.0,
+        plot_length=40.0,
+        rooms=[
+            {"id": "bedroom", "type": "bedroom", "width": 12.0, "length": 14.0},
+            {"id": "living_room", "type": "living_room", "width": 14.0, "length": 16.0},
+            {"id": "kitchen", "type": "kitchen", "width": 10.0, "length": 10.0},
+            {"id": "bathroom", "type": "bathroom", "width": 6.0, "length": 8.0},
+        ],
+    )
+
+    assert result["success"] is True, f"Failed: {result.get('error')}"
+    assert result["status"] == "solved"
+    assert "adjacency_validation" in result
+    assert result["adjacency_validation"]["passed"] is True
+
+
+def test_unknown_room_id_in_required_adjacency():
+    """Unknown room ID in required_adjacencies returns validation error."""
+    result = generate_floorplan(
+        plot_width=30.0,
+        plot_length=40.0,
+        rooms=[
+            {"id": "kitchen", "type": "kitchen", "width": 10.0, "length": 10.0},
+            {"id": "living_room", "type": "living_room", "width": 14.0, "length": 16.0},
+        ],
+        required_adjacencies=[
+            {"source": "unknown_room", "target": "kitchen"},
+        ],
+    )
+
+    assert result["success"] is False
+    assert result["status"] == "validation_failed"
+    assert any("Unknown room ID" in e and "source" in e for e in result["validation"]["errors"])
+
+
+def test_unknown_room_id_in_forbidden_adjacency():
+    """Unknown room ID in forbidden_adjacencies returns validation error."""
+    result = generate_floorplan(
+        plot_width=30.0,
+        plot_length=40.0,
+        rooms=[
+            {"id": "kitchen", "type": "kitchen", "width": 10.0, "length": 10.0},
+            {"id": "living_room", "type": "living_room", "width": 14.0, "length": 16.0},
+        ],
+        forbidden_adjacencies=[
+            {"source": "kitchen", "target": "unknown_room"},
+        ],
+    )
+
+    assert result["success"] is False
+    assert result["status"] == "validation_failed"
+    assert any("Unknown room ID" in e and "target" in e for e in result["validation"]["errors"])
+
+
+def test_contradictory_relationships_rejected():
+    """Contradictory required and forbidden adjacencies are rejected."""
+    result = generate_floorplan(
+        plot_width=30.0,
+        plot_length=40.0,
+        rooms=[
+            {"id": "kitchen", "type": "kitchen", "width": 10.0, "length": 10.0},
+            {"id": "living_room", "type": "living_room", "width": 14.0, "length": 16.0},
+        ],
+        required_adjacencies=[
+            {"source": "kitchen", "target": "living_room"},
+        ],
+        forbidden_adjacencies=[
+            {"source": "kitchen", "target": "living_room"},
+        ],
+    )
+
+    assert result["success"] is False
+    assert result["status"] == "validation_failed"
+    assert any("Contradictory" in e for e in result["validation"]["errors"])
+
+
+def test_ambiguous_room_reference_validation():
+    """Self-referential adjacency is rejected at tool level."""
+    result = generate_floorplan(
+        plot_width=30.0,
+        plot_length=40.0,
+        rooms=[
+            {"id": "kitchen", "type": "kitchen", "width": 10.0, "length": 10.0},
+        ],
+        required_adjacencies=[
+            {"source": "kitchen", "target": "kitchen"},
+        ],
+    )
+
+    assert result["success"] is False
+    assert result["status"] == "validation_failed"
+    assert any("Self-referential" in e for e in result["validation"]["errors"])
+
+
+def test_impossible_hard_constraints_reported():
+    """Impossible hard constraints (rooms too large to fit with adjacency) are reported."""
+    result = generate_floorplan(
+        plot_width=20.0,
+        plot_length=20.0,
+        rooms=[
+            {"id": "room1", "type": "bedroom", "width": 15.0, "length": 18.0},
+            {"id": "room2", "type": "living_room", "width": 15.0, "length": 18.0},
+        ],
+        required_adjacencies=[
+            {"source": "room1", "target": "room2"},
+        ],
+    )
+
+    assert result["success"] is False
+    assert result["status"] in ["infeasible", "error", "timeout"]
+
+
+def test_adjacency_results_in_json_output():
+    """Adjacency validation results are included in JSON export."""
+    result = generate_floorplan(
+        plot_width=30.0,
+        plot_length=40.0,
+        rooms=[
+            {"id": "bedroom", "type": "bedroom", "width": 12.0, "length": 14.0},
+            {"id": "living_room", "type": "living_room", "width": 14.0, "length": 16.0},
+            {"id": "kitchen", "type": "kitchen", "width": 10.0, "length": 10.0},
+            {"id": "bathroom", "type": "bathroom", "width": 6.0, "length": 8.0},
+        ],
+        required_adjacencies=[
+            {"source": "kitchen", "target": "living_room"},
+        ],
+        forbidden_adjacencies=[
+            {"source": "kitchen", "target": "bathroom"},
+        ],
+    )
+
+    assert result["success"] is True
+
+    # Check JSON file includes adjacency_validation
+    json_path = result["output_files"]["json_path"]
+    with open(json_path) as f:
+        data = json.load(f)
+
+    assert "adjacency_validation" in data
+    assert data["adjacency_validation"]["passed"] is True
+
+
+def test_existing_tools_remain_functional():
+    """Existing tools (calculate_area, create_room_dxf) remain functional."""
+    from tools.dxf_generator import calculate_area, create_room_dxf
+    from tools.registry import registry
+
+    # Test calculate_area
+    area_result = calculate_area(12.0, 14.0)
+    assert area_result["area"] == 168.0
+
+    # Test create_room_dxf
+    dxf_result = create_room_dxf("TestRoom", 12.0, 14.0)
+    assert dxf_result["success"] is True
+
+    # Test generate_floorplan via registry
+    spec = registry.get("generate_floorplan")
+    assert spec is not None
+
+    tool_result = registry.execute("generate_floorplan", {
+        "plot_width": 20.0,
+        "plot_length": 20.0,
+        "rooms": [{"id": "bedroom", "type": "bedroom", "width": 12.0, "length": 14.0}],
+    })
+    assert tool_result["success"] is True
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])

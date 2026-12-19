@@ -70,8 +70,9 @@ class SpatialRelation:
 
     @property
     def needs_shared_wall(self) -> bool:
-        return self.kind in {"direct_access", "exclusive_access"} or (
-            self.kind in {"open_flow", "adjacent"} and self.is_hard
+        return (
+            (self.kind in {"direct_access", "exclusive_access"} and self.is_hard)
+            or (self.kind in {"open_flow", "adjacent"} and self.is_hard)
         )
 
     @property

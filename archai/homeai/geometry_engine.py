@@ -7,8 +7,9 @@ import copy
 from typing import List, Any, Dict, Optional
 from ortools.sat.python import cp_model
 from collections import deque
-from .room_minimums import ROOM_MINIMUMS, _DEFAULT_MIN
+from .room_minimums import ROOM_MINIMUMS, _DEFAULT_MIN, get_min_origin
 from .candidate_contract import CandidateStatus, InternalInvariantError, LayoutCandidate, SolvedRect
+from .constraint_schema import ConstraintOrigin
 
 logger = logging.getLogger(__name__)
 
@@ -45,6 +46,9 @@ NEW_INTVAR = True
 MIN_DOOR_WALL_FT = 4.0
 OPEN_FLOW_WALL_FT = 4.0
 DIRECT_DOOR_WALL_FT = 3.0
+
+# Configurable conceptual opening width for entrance validation (not a regulatory minimum)
+DEFAULT_OPENING_WIDTH_FT = 3.0
 
 COORD_SCALE = 4  # quarter-foot precision
 
@@ -84,7 +88,7 @@ class CPSolver:
         Retry on failure (up to 3 attempts)
     """
 
-    def _generate_candidate_envelopes(self, plot_w_ft: float, plot_l_ft: float, target_area: float) -> list:
+    def _generate_candidate_envelopes(self, plot_w_ft: float, plot_l_ft: float, target_area: float, entrance_boundary: str | None = None) -> list:
         import math
         envelopes = []
         seen = set()
@@ -96,16 +100,58 @@ class CPSolver:
         # infeasible. Try the snug envelopes first (they give tighter, better
         # layouts when they fit), then progressively roomier ones before
         # falling back to the whole plot.
+        # Map boundary aliases: south/front → z=0, north/back → z=plot_l,
+        # west/left → x=0, east/right → x=plot_w
+        # Also support coordinate formats: z=0, z=N, x=0, x=N
+        boundary = (entrance_boundary or "").lower().strip()
+
+        def parse_coord_boundary(b, coord):
+            if b.startswith(coord + '='):
+                try:
+                    return float(b[len(coord)+1:])
+                except ValueError:
+                    return None
+            return None
+
+        def coord_match(val, target):
+            return val is not None and abs(val - target) < 1e-6
+
+        z_val = parse_coord_boundary(boundary, 'z')
+        x_val = parse_coord_boundary(boundary, 'x')
+
+        south = boundary in ("south", "front") or coord_match(z_val, 0.0)
+        north = boundary in ("north", "back") or coord_match(z_val, plot_l_ft)
+        west = boundary in ("west", "left") or coord_match(x_val, 0.0)
+        east = boundary in ("east", "right") or coord_match(x_val, plot_w_ft)
+
         for scale in (1.0, 1.3, 1.6):
             area = min(target_area * scale, plot_area)
             for aspect in aspects:
                 w = math.sqrt(area * aspect)
                 l = area / max(1.0, w)
                 if w <= plot_w_ft and l <= plot_l_ft:
-                    min_x = (plot_w_ft - w) / 2
-                    max_x = min_x + w
-                    min_z = (plot_l_ft - l) / 2
-                    max_z = min_z + l
+                    # Horizontal anchoring (x-position) — always centered unless east/west
+                    if west:
+                        min_x = 0.0
+                        max_x = w
+                    elif east:
+                        min_x = plot_w_ft - w
+                        max_x = plot_w_ft
+                    else:
+                        min_x = (plot_w_ft - w) / 2
+                        max_x = min_x + w
+
+                    # Vertical anchoring (z-position) — always centered unless north/south
+                    if south:
+                        min_z = 0.0
+                        max_z = l
+                    elif north:
+                        min_z = plot_l_ft - l
+                        max_z = plot_l_ft
+                    else:
+                        min_z = (plot_l_ft - l) / 2
+                        max_z = min_z + l
+
                     key = (round(min_x, 2), round(min_z, 2), round(max_x, 2), round(max_z, 2))
                     if key not in seen:
                         seen.add(key)
@@ -120,7 +166,7 @@ class CPSolver:
         Places rooms on a grid such that:
         1. Connected rooms share >= 4ft wall (HARD)
         2. Forbidden pairs never touch (HARD)
-        3. Minimum room dimensions and areas (HARD)
+        3. Minimum room dimensions and areas (HARD, unless conceptual_design_mode relaxes architectural defaults)
         4. Zonal clustering and walking distance (SOFT)
         """
         plot_w_ft = floor_data.get('plot_width', 30.0)
@@ -131,21 +177,47 @@ class CPSolver:
         rooms_spec = list(candidate.rooms_by_id.values()) if candidate is not None else floor_data.get('rooms', [])
         allowed_bounds = floor_data.get('allowed_bounds')
 
+        conceptual_design_mode = floor_data.get('conceptual_design_mode', False)
+
         if not rooms_spec:
             return floor_data
-            
-        total_min_area = sum(r.get('target_area') or ROOM_MINIMUMS.get(r.get('type', 'room'), _DEFAULT_MIN).get('area', 64) for r in rooms_spec if not r.get('is_outdoor'))
+
+        # Pre-check: calculate minimum area needed
+        # In conceptual design mode with exact dimensions, use actual exact areas instead of table minimums
+        total_min_area = 0.0
+        for r in rooms_spec:
+            if r.get('is_outdoor'):
+                continue
+            exact_w = r.get('exact_w_override')
+            exact_l = r.get('exact_l_override')
+            has_exact = exact_w is not None and exact_l is not None
+            if conceptual_design_mode and has_exact:
+                # Use exact user-specified area
+                total_min_area += exact_w * exact_l
+            else:
+                # Use table minimum
+                total_min_area += r.get('target_area') or ROOM_MINIMUMS.get(r.get('type', 'room'), _DEFAULT_MIN).get('area', 64)
+
         if allowed_bounds:
             slab_area = max(0.1, float(allowed_bounds[2]) - float(allowed_bounds[0])) * max(0.1, float(allowed_bounds[3]) - float(allowed_bounds[1]))
         else:
             slab_area = plot_w_ft * plot_l_ft * 0.85
-            
+
         if total_min_area > slab_area:
             logger.error(f"[PRE-CHECK] Infeasible layout: needs {int(total_min_area)} sq ft, but only {int(slab_area)} sq ft available.")
             raise RuntimeError(f"Requested rooms require at least {int(total_min_area)} sq ft, but the available footprint is only {int(slab_area)} sq ft.")
 
+        # Initialize conceptual warnings collector
+        conceptual_warnings = []
+        floor_data['conceptual_warnings'] = conceptual_warnings
+
         # Multi-Envelope Loop for Coverage Optimization
-        envelopes = self._generate_candidate_envelopes(plot_w_ft, plot_l_ft, total_min_area) if not allowed_bounds else [allowed_bounds]
+        # Forward the entrance boundary only when BOTH entrance_room_id and
+        # entrance_boundary are provided. If only one is present, use centered envelopes.
+        entrance_boundary = floor_data.get('entrance_boundary')
+        entrance_room_id = floor_data.get('entrance_room_id')
+        pass_boundary = entrance_boundary if (entrance_boundary and entrance_room_id) else None
+        envelopes = self._generate_candidate_envelopes(plot_w_ft, plot_l_ft, total_min_area, pass_boundary) if not allowed_bounds else [allowed_bounds]
         
         last_exception = None
         index = 0
@@ -164,6 +236,9 @@ class CPSolver:
             index += 1
             floor_data_env = dict(floor_data)
             floor_data_env['allowed_bounds'] = env
+            # Ensure conceptual_warnings collector exists
+            if 'conceptual_warnings' not in floor_data_env:
+                floor_data_env['conceptual_warnings'] = []
             try:
                 result = self._solve_single_topology(floor_data_env, attempt, "compact_hub")
                 if 'resolved_rooms' in result:
@@ -185,6 +260,7 @@ class CPSolver:
         candidate: LayoutCandidate | None = floor_data.get('candidate')
         rooms_spec = list(candidate.rooms_by_id.values()) if candidate is not None else floor_data.get('rooms', [])
         allowed_bounds = floor_data.get('allowed_bounds')
+        conceptual_design_mode = floor_data.get('conceptual_design_mode', False)
 
         if not rooms_spec:
             return floor_data
@@ -207,21 +283,29 @@ class CPSolver:
             r_type = room.get("type", "room")
             r_id = room.get("id", f"{r_type}_{idx}")
 
-            base_min_dim = room.get("target_min_dim") or ROOM_MINIMUMS.get(r_type, _DEFAULT_MIN).get("min_dim", 8)
+            # Get recommended minimums from table (includes origin)
+            mins_table = ROOM_MINIMUMS.get(r_type, _DEFAULT_MIN)
+            base_min_dim = room.get("target_min_dim") or mins_table.get("min_dim", 8)
             min_dim = to_cp(base_min_dim)
-            # Enforce architectural minimums
+
+            # Enforce additional hard-coded per-type minimums (architectural defaults)
+            # These are separate from table values and always apply unless relaxed in conceptual mode
+            hardcoded_min_dim = 0
             if "master" in r_type:
-                min_dim = max(min_dim, to_cp(11.0))
+                hardcoded_min_dim = 11.0
             elif "bedroom" in r_type:
-                min_dim = max(min_dim, to_cp(10.0))
+                hardcoded_min_dim = 10.0
             elif "living" in r_type:
-                min_dim = max(min_dim, to_cp(11.0))
+                hardcoded_min_dim = 11.0
             elif "dining" in r_type:
-                min_dim = max(min_dim, to_cp(9.0))
+                hardcoded_min_dim = 9.0
             elif "kitchen" in r_type:
-                min_dim = max(min_dim, to_cp(8.0))
+                hardcoded_min_dim = 8.0
             elif "bath" in r_type or "toilet" in r_type:
-                min_dim = max(min_dim, to_cp(5.0))
+                hardcoded_min_dim = 5.0
+
+            if hardcoded_min_dim > 0:
+                min_dim = max(min_dim, to_cp(hardcoded_min_dim))
 
             # Check for explicit dimension overrides (e.g. structural padder)
             if room.get("min_w_override") and room.get("min_l_override"):
@@ -231,6 +315,23 @@ class CPSolver:
             # Check for exact dimension constraints (lock width and length)
             exact_w = room.get("exact_w_override")
             exact_l = room.get("exact_l_override")
+            has_exact_dimensions = exact_w is not None or exact_l is not None
+
+            # Conceptual design mode: if user provides exact dimensions, treat
+            # architectural defaults (table + hardcoded) as recommendations
+            # rather than hard constraints. Verified building-code constraints
+            # (origin=BUILDING_CODE) and geometric validity are never relaxed.
+            conceptual_mode = conceptual_design_mode and has_exact_dimensions
+            if conceptual_mode:
+                # Get the origin of the table minimums
+                table_origin = mins_table.get("origin", ConstraintOrigin.ARCHITECTURAL_DEFAULT)
+                # Only relax architectural_default origin; never relax BUILDING_CODE
+                if table_origin == ConstraintOrigin.ARCHITECTURAL_DEFAULT:
+                    # In conceptual mode with exact dims, use a minimal geometric floor (1ft)
+                    # The exact_w/exact_l constraints will lock the actual dimensions
+                    min_dim = to_cp(1.0)
+                # Hardcoded minimums are also architectural defaults - relax them too
+                # but keep geometric validity (min_dim >= 1)
 
             # Never construct an invalid CP-SAT domain when a previous
             # request supplied an oversized/custom minimum or the plot is
@@ -238,10 +339,17 @@ class CPSolver:
             # must never occur.
             min_dim = max(1, min(min_dim, plot_w, plot_l))
 
-            base_area = room.get("target_area") or ROOM_MINIMUMS.get(r_type, _DEFAULT_MIN).get("area", 64)
+            base_area = room.get("target_area") or mins_table.get("area", 64)
             min_area_ft = max(1.0, float(base_area))
             if room.get("min_w_override") and room.get("min_l_override"):
                 min_area_ft = max(min_area_ft, float(room["min_w_override"] * room["min_l_override"]))
+
+            # Conceptual mode: relax area minimum for architectural defaults when exact dims provided
+            if conceptual_mode:
+                table_origin = mins_table.get("origin", ConstraintOrigin.ARCHITECTURAL_DEFAULT)
+                if table_origin == ConstraintOrigin.ARCHITECTURAL_DEFAULT:
+                    # Area will be enforced by exact_w * exact_l hard constraint
+                    min_area_ft = 1.0
 
             if "fixed_rect" in room:
                 fx, fz, fw, fl = room["fixed_rect"]
@@ -536,7 +644,14 @@ class CPSolver:
                     if edge in processed_edges:
                         continue
                     processed_edges.add(edge)
-                    self._add_touch_constraint(model, rv, room_vars[target_id], r_id, target_id, min_overlap_ft=3.0)
+                    # Use constraint-dictated overlap, falling back to 3.0 ft default
+                    required_overlap = 3.0
+                    if 'required_overlap_ft' in conn:
+                        required_overlap = conn['required_overlap_ft']
+                    elif 'required_overlap' in str(conn):
+                        # Extract from string if present
+                        pass
+                    self._add_touch_constraint(model, rv, room_vars[target_id], r_id, target_id, min_overlap_ft=required_overlap)
                     relation_counts["direct_access"] += 1
 
         logger.info("[RELATION COMPILE]")
@@ -636,12 +751,55 @@ class CPSolver:
             model.Add(global_z0 <= rv['z'])
             model.Add(global_z1 >= rv['z'] + rv['l'])
 
-        # The living room is the public entry room and must own a real facade
-        # segment. Without this constraint another public room can surround it,
-        # leaving the "main door" on an internal wall.
-        entry_room = next((rv for rv in room_vars.values() if rv['type'] == 'living_room'), None)
-        if entry_room is not None:
-            model.Add(entry_room['z_end'] == global_z1)
+        # Entrance boundary constraint: the designated entrance room must touch
+        # the specified plot boundary with at least the minimum opening width.
+        # This replaces the hardcoded living-room-north constraint.
+        entrance_room_id = floor_data.get('entrance_room_id')
+        entrance_boundary = floor_data.get('entrance_boundary')
+        opening_width_ft = floor_data.get('opening_width_ft', 3.0)
+
+        if entrance_room_id and entrance_boundary:
+            entrance_room = room_vars.get(entrance_room_id)
+            if entrance_room is not None:
+                min_opening = to_cp(opening_width_ft)
+                boundary = entrance_boundary.lower()
+
+                # Parse coordinate-based boundaries (z=N, x=N)
+                def parse_coord_boundary(b, coord):
+                    if b.startswith(coord + '='):
+                        try:
+                            return float(b[len(coord)+1:])
+                        except ValueError:
+                            return None
+                    return None
+
+                z_val = parse_coord_boundary(boundary, 'z')
+                x_val = parse_coord_boundary(boundary, 'x')
+
+                # Helper to compare with tolerance
+                def coord_match(val, target):
+                    return val is not None and abs(val - target) < 1e-6
+
+                # Map boundary aliases to canonical names
+                if boundary in ('south', 'front') or coord_match(z_val, 0.0):
+                    # Room must touch z=0 boundary (south edge)
+                    model.Add(entrance_room['z'] == 0)
+                    # Room width must be at least the opening width
+                    model.Add(entrance_room['w'] >= min_opening)
+                elif boundary in ('north', 'back') or coord_match(z_val, plot_l_ft):
+                    # Room must touch z=plot_l boundary (north edge)
+                    model.Add(entrance_room['z_end'] == plot_l)
+                    model.Add(entrance_room['w'] >= min_opening)
+                elif boundary in ('west', 'left') or coord_match(x_val, 0.0):
+                    # Room must touch x=0 boundary (west edge)
+                    model.Add(entrance_room['x'] == 0)
+                    model.Add(entrance_room['l'] >= min_opening)
+                elif boundary in ('east', 'right') or coord_match(x_val, plot_w_ft):
+                    # Room must touch x=plot_w boundary (east edge)
+                    model.Add(entrance_room['x_end'] == plot_w)
+                    model.Add(entrance_room['l'] >= min_opening)
+                # If boundary is not recognized, no entrance constraint is added
+
         obj_terms.append((global_x1 - global_x0) * 10)
         obj_terms.append((global_z1 - global_z0) * 10)
 
@@ -836,6 +994,57 @@ class CPSolver:
                 floor_data['candidate'] = candidate
             floor_data['validation'] = validation
 
+            # Conceptual design mode: check if explicit dimensions fall below recommendations
+            if conceptual_design_mode:
+                for idx, room in enumerate(rooms_spec):
+                    r_type = room.get("type", "room")
+                    r_id = room.get("id", f"{r_type}_{idx}")
+                    exact_w = room.get("exact_w_override")
+                    exact_l = room.get("exact_l_override")
+                    if exact_w is not None and exact_l is not None:
+                        mins_table = ROOM_MINIMUMS.get(r_type, _DEFAULT_MIN)
+                        rec_area = mins_table.get("area", 0)
+                        rec_min_dim = mins_table.get("min_dim", 0)
+                        table_origin = mins_table.get("origin", ConstraintOrigin.ARCHITECTURAL_DEFAULT)
+                        # Only warn for architectural defaults, not building code
+                        if table_origin == ConstraintOrigin.ARCHITECTURAL_DEFAULT:
+                            actual_area = exact_w * exact_l
+                            actual_min_dim = min(exact_w, exact_l)
+                            if actual_area < rec_area:
+                                floor_data['conceptual_warnings'].append(
+                                    f"CONCEPTUAL WARNING: Room '{r_id}' ({r_type}) area {actual_area:.1f} sq ft "
+                                    f"is below recommended minimum {rec_area:.1f} sq ft (architectural default). "
+                                    f"This is a conceptual layout, not verified for building-code compliance."
+                                )
+                            if actual_min_dim < rec_min_dim:
+                                floor_data['conceptual_warnings'].append(
+                                    f"CONCEPTUAL WARNING: Room '{r_id}' ({r_type}) minimum dimension {actual_min_dim:.1f} ft "
+                                    f"is below recommended minimum {rec_min_dim:.1f} ft (architectural default). "
+                                    f"This is a conceptual layout, not verified for building-code compliance."
+                                )
+                        # Also check hardcoded per-type minimums
+                        hardcoded_min_dim = 0
+                        if "master" in r_type:
+                            hardcoded_min_dim = 11.0
+                        elif "bedroom" in r_type:
+                            hardcoded_min_dim = 10.0
+                        elif "living" in r_type:
+                            hardcoded_min_dim = 11.0
+                        elif "dining" in r_type:
+                            hardcoded_min_dim = 9.0
+                        elif "kitchen" in r_type:
+                            hardcoded_min_dim = 8.0
+                        elif "bath" in r_type or "toilet" in r_type:
+                            hardcoded_min_dim = 5.0
+                        if hardcoded_min_dim > 0:
+                            actual_min_dim = min(exact_w, exact_l)
+                            if actual_min_dim < hardcoded_min_dim:
+                                floor_data['conceptual_warnings'].append(
+                                    f"CONCEPTUAL WARNING: Room '{r_id}' ({r_type}) minimum dimension {actual_min_dim:.1f} ft "
+                                    f"is below architectural default minimum {hardcoded_min_dim:.1f} ft. "
+                                    f"This is a conceptual layout, not verified for building-code compliance."
+                                )
+
             if not validation['passed']:
                 for e in validation['errors']:
                     logger.info(f"[POST-VALIDATE] {e}")
@@ -874,6 +1083,9 @@ class CPSolver:
                         }
                         floor_data_relaxed['candidate'] = relaxed_candidate
                     floor_data_relaxed['relaxed_recovery'] = True
+                    # Pass through conceptual_warnings collector
+                    if 'conceptual_warnings' in floor_data:
+                        floor_data_relaxed['conceptual_warnings'] = floor_data['conceptual_warnings']
                     result = self._solve_single_topology(floor_data_relaxed, attempt + 1, topology_type)
                     if 'resolved_rooms' in result:
                         return result
@@ -887,8 +1099,19 @@ class CPSolver:
             failing_stage = self._diagnose_model_stages(floor_data)
             logger.info(f"[MODEL DIAGNOSTIC] Final failing stage identified: {failing_stage}")
             if allowed_bounds:
-                total_min = sum(ROOM_MINIMUMS.get(r.get('type', 'room'), _DEFAULT_MIN)['area'] 
-                                for r in rooms_spec if not r.get('is_outdoor'))
+                # Calculate total_min using exact areas in conceptual mode
+                total_min = 0.0
+                for r in rooms_spec:
+                    if r.get('is_outdoor'):
+                        continue
+                    exact_w = r.get('exact_w_override')
+                    exact_l = r.get('exact_l_override')
+                    has_exact = exact_w is not None and exact_l is not None
+                    if conceptual_design_mode and has_exact:
+                        total_min += exact_w * exact_l
+                    else:
+                        total_min += ROOM_MINIMUMS.get(r.get('type', 'room'), _DEFAULT_MIN).get('area', 64)
+
                 slab_w = max(0.1, float(allowed_bounds[2]) - float(allowed_bounds[0]))
                 slab_l = max(0.1, float(allowed_bounds[3]) - float(allowed_bounds[1]))
                 slab_area = slab_w * slab_l
@@ -912,7 +1135,8 @@ class CPSolver:
         plot_l_ft = floor_data.get('plot_length', 40.0)
         rooms_spec = floor_data.get('rooms', [])
         allowed_bounds = floor_data.get('allowed_bounds')
-        
+        conceptual_design_mode = floor_data.get('conceptual_design_mode', False)
+
         stages = [
             "variables_only",
             "inside_boundary",
@@ -922,7 +1146,7 @@ class CPSolver:
             "structural_adjacency",
             "forbidden_adjacency",
         ]
-        
+
         first_failing_stage = "none"
         for final_stage in stages:
             model = cp_model.CpModel()
@@ -934,6 +1158,30 @@ class CPSolver:
                 r_id = room.get("id", f"{r_type}_{idx}")
                 base_min_dim = room.get("target_min_dim") or ROOM_MINIMUMS.get(r_type, _DEFAULT_MIN).get("min_dim", 8)
                 min_dim = to_cp(base_min_dim)
+
+                # Apply hardcoded minimums (respecting conceptual mode)
+                hardcoded_min_dim = 0
+                if "master" in r_type:
+                    hardcoded_min_dim = 11.0
+                elif "bedroom" in r_type:
+                    hardcoded_min_dim = 10.0
+                elif "living" in r_type:
+                    hardcoded_min_dim = 11.0
+                elif "dining" in r_type:
+                    hardcoded_min_dim = 9.0
+                elif "kitchen" in r_type:
+                    hardcoded_min_dim = 8.0
+                elif "bath" in r_type or "toilet" in r_type:
+                    hardcoded_min_dim = 5.0
+
+                exact_w = room.get("exact_w_override")
+                exact_l = room.get("exact_l_override")
+                has_exact_dimensions = exact_w is not None or exact_l is not None
+                conceptual_mode = conceptual_design_mode and has_exact_dimensions
+
+                if hardcoded_min_dim > 0 and not conceptual_mode:
+                    min_dim = max(min_dim, to_cp(hardcoded_min_dim))
+
                 min_dim = max(1, min(min_dim, plot_w, plot_l))
                 
                 if "fixed_rect" in room and final_stage in {"fixed_rooms", "structural_adjacency", "forbidden_adjacency"}:

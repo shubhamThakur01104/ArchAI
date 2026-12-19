@@ -6,9 +6,9 @@ Provides a simple interface for room placement without the full HomeAi pipeline.
 from typing import List, Dict, Any, Optional
 import time
 
-from ..homeai.geometry_engine import LayoutGeometryEngine, CPSolver
+from ..homeai.geometry_engine import LayoutGeometryEngine, CPSolver, COORD_SCALE
 from ..homeai.candidate_contract import LayoutCandidate, SpatialRelation, SolvedRect, CandidateStatus
-from ..homeai.constraint_schema import IntentContract, ConstraintKind, ConstraintStrength, ConstraintOrigin
+from ..homeai.constraint_schema import IntentContract, ConstraintKind, ConstraintStrength, ConstraintOrigin, ArchitecturalConstraint
 from ..homeai.topology_generator import generate_topology_candidates
 from ..homeai.topology_optimizer import optimize_topologies
 from ..homeai.room_minimums import ROOM_MINIMUMS, _DEFAULT_MIN
@@ -22,6 +22,52 @@ class LayoutSolver:
         self.max_workers = max_workers
         self.max_time_seconds = max_time_seconds
 
+    def validate_room_ids(self, rooms: List[Dict[str, Any]], adjacencies: List[Dict[str, str]]) -> List[str]:
+        """Validate that all room IDs in adjacencies exist in rooms list.
+
+        Args:
+            rooms: List of room dicts with 'id' field
+            adjacencies: List of adjacency dicts with 'source' and 'target' fields
+
+        Returns:
+            List of error messages (empty if all valid)
+        """
+        room_ids = {room['id'] for room in rooms}
+        errors = []
+
+        for adj in adjacencies:
+            source = adj.get('source')
+            target = adj.get('target')
+            if source not in room_ids:
+                errors.append(f"Unknown room ID in adjacency: '{source}' (source)")
+            if target not in room_ids:
+                errors.append(f"Unknown room ID in adjacency: '{target}' (target)")
+            if source == target:
+                errors.append(f"Self-referential adjacency: '{source}' cannot be adjacent to itself")
+
+        return errors
+
+    def check_contradictory_constraints(self, required_adjacencies: List[Dict[str, str]],
+                                         forbidden_adjacencies: List[Dict[str, str]]) -> List[str]:
+        """Check for contradictory required/forbidden adjacencies.
+
+        Args:
+            required_adjacencies: List of required adjacency dicts
+            forbidden_adjacencies: List of forbidden adjacency dicts
+
+        Returns:
+            List of error messages (empty if no contradictions)
+        """
+        required_pairs = {frozenset([adj['source'], adj['target']]) for adj in required_adjacencies}
+        forbidden_pairs = {frozenset([adj['source'], adj['target']]) for adj in forbidden_adjacencies}
+
+        errors = []
+        for pair in required_pairs & forbidden_pairs:
+            rooms = list(pair)
+            errors.append(f"Contradictory constraints: rooms {rooms[0]} and {rooms[1]} are both required and forbidden to be adjacent")
+
+        return errors
+
     def solve(self, plot_width: float, plot_length: float, rooms: List[Dict[str, Any]]) -> Dict[str, Any]:
         """
         Solve room placement for given rooms on a rectangular plot.
@@ -34,28 +80,455 @@ class LayoutSolver:
         Returns:
             Dict with 'rooms' (placed rooms), 'status', 'solve_time', 'validation'
         """
+        return self.solve_with_adjacencies(plot_width, plot_length, rooms, [], [])
+
+    def solve_with_adjacencies(self, plot_width: float, plot_length: float,
+                                rooms: List[Dict[str, Any]],
+                                required_adjacencies: List[Dict[str, str]] = None,
+                                forbidden_adjacencies: List[Dict[str, str]] = None,
+                                entrance_room_id: str = None,
+                                entrance_boundary: str = None,
+                                opening_width_ft: float = 3.0,
+                                conceptual_design_mode: bool = False) -> Dict[str, Any]:
+        """
+        Solve room placement with required and forbidden adjacency constraints.
+
+        Args:
+            plot_width: Plot width in feet
+            plot_length: Plot length in feet
+            rooms: List of room dicts with id, type, width, length
+            required_adjacencies: List of dicts with 'source' and 'target' room IDs that must be adjacent
+            forbidden_adjacencies: List of dicts with 'source' and 'target' room IDs that must NOT be adjacent
+            entrance_room_id: Optional room ID designated as the entrance room
+            entrance_boundary: Optional plot boundary for entrance
+            opening_width_ft: Configurable opening width for entrance validation
+            conceptual_design_mode: When True, treats architectural defaults as recommendations
+                for rooms with exact user-specified dimensions, returning warnings instead
+                of hard constraints. Disabled by default for backward compatibility.
+
+        Returns:
+            Dict with 'rooms' (placed rooms), 'status', 'solve_time', 'validation', 'adjacency_validation',
+            and 'conceptual_warnings' (when conceptual_design_mode is enabled)
+        """
+        if required_adjacencies is None:
+            required_adjacencies = []
+        if forbidden_adjacencies is None:
+            forbidden_adjacencies = []
+
         start_time = time.time()
 
-        # Build floor_data for the geometry engine
-        floor_data = self._build_floor_data(plot_width, plot_length, rooms)
+        # Validate inputs
+        validation_errors = []
+        validation_errors.extend(self.validate_room_ids(rooms, required_adjacencies))
+        validation_errors.extend(self.validate_room_ids(rooms, forbidden_adjacencies))
+        validation_errors.extend(self.check_contradictory_constraints(required_adjacencies, forbidden_adjacencies))
 
-        # Run the CP-SAT solver
-        result = self.engine.solve_phase_2_csp(floor_data)
+        if validation_errors:
+            return {
+                'plot': {'width': plot_width, 'length': plot_length},
+                'rooms': [],
+                'status': 'validation_failed',
+                'solve_time': time.time() - start_time,
+                'validation': {'passed': False, 'errors': validation_errors},
+                'adjacency_validation': {'passed': False, 'errors': validation_errors}
+            }
+
+        # Build floor_data for the geometry engine with adjacency constraints
+        base_floor_data = self._build_floor_data_with_adjacencies(
+            plot_width, plot_length, rooms, required_adjacencies, forbidden_adjacencies,
+            entrance_room_id, entrance_boundary, opening_width_ft,
+            conceptual_design_mode
+        )
+
+        # Get all selected topology candidates from the optimizer
+        room_specs = base_floor_data['rooms']
+        contract = self._build_intent_contract(rooms, required_adjacencies, forbidden_adjacencies, entrance_room_id)
+        topo_candidates = generate_topology_candidates(room_specs, contract, count=4)
+        selected = optimize_topologies(topo_candidates, contract, keep=2)
 
         solve_time = time.time() - start_time
+        overall_passed = False
+        all_errors = []
+        placed_rooms = []
+        validation = {'passed': False, 'errors': ['No topology candidates available']}
+        adjacency_validation = {'passed': False, 'errors': ['No topology candidates available']}
+        final_candidate = None
+        conceptual_warnings = []
+        candidate_results = []
 
-        # Extract placed rooms
-        placed_rooms = result.get('resolved_rooms', [])
-        validation = result.get('validation', {})
+        # Try each selected topology candidate in ranked order
+        for idx, topo_candidate in enumerate(selected):
+            candidate = topo_candidate.to_layout_candidate(contract)
+            floor_data = dict(base_floor_data)
+            floor_data['candidate'] = candidate
+            floor_data['attempt'] = idx
+
+            # Run the CP-SAT solver for this topology
+            result = self.engine.solve_phase_2_csp(floor_data)
+
+            placed_rooms = result.get('resolved_rooms', [])
+            validation = result.get('validation', {'passed': False, 'errors': ['Solver infeasible']})
+
+            # Independent adjacency validation (including entrance/circulation)
+            adjacency_validation = self._validate_adjacencies(
+                placed_rooms, required_adjacencies, forbidden_adjacencies,
+                entrance_room_id, entrance_boundary, opening_width_ft,
+                plot_width, plot_length
+            )
+
+            # Combine validation results
+            overall_passed = validation.get('passed', True) and adjacency_validation['passed']
+            all_errors = validation.get('errors', []) + adjacency_validation['errors']
+
+            # Collect conceptual warnings
+            conceptual_warnings = result.get('conceptual_warnings', [])
+
+            # Record candidate attempt result
+            candidate_results.append({
+                'candidate_name': topo_candidate.name,
+                'candidate_id': topo_candidate.candidate_id,
+                'topology_family': topo_candidate.topology_family,
+                'cp_sat_status': 'OPTIMAL' if placed_rooms else 'INFEASIBLE',
+                'geometry_validation_passed': validation.get('passed', False),
+                'geometry_errors': validation.get('errors', []),
+                'adjacency_validation_passed': adjacency_validation['passed'],
+                'adjacency_errors': adjacency_validation['errors'],
+                'overall_passed': overall_passed,
+            })
+
+            if overall_passed:
+                final_candidate = candidate
+                break
+
+        # If none passed, report all attempted topologies with CP-SAT status
+        if not overall_passed:
+            return {
+                'plot': {'width': plot_width, 'length': plot_length},
+                'rooms': [],
+                'status': 'failed',
+                'solve_time': time.time() - start_time,
+                'validation': {'passed': False, 'errors': all_errors or ['All topology candidates failed geometry/adjacency validation']},
+                'adjacency_validation': {'passed': False, 'errors': ['All topology candidates failed']},
+                'candidate': None,
+                'conceptual_warnings': conceptual_warnings,
+                'topology_attempts': candidate_results,
+            }
 
         return {
             'plot': {'width': plot_width, 'length': plot_length},
             'rooms': placed_rooms,
-            'status': 'solved' if placed_rooms else 'failed',
-            'solve_time': solve_time,
-            'validation': validation,
-            'candidate': result.get('candidate')
+            'status': 'solved' if overall_passed else 'failed',
+            'solve_time': time.time() - start_time,
+            'validation': {'passed': overall_passed, 'errors': all_errors},
+            'adjacency_validation': adjacency_validation,
+            'candidate': final_candidate,
+            'conceptual_warnings': conceptual_warnings,
+            'topology_attempts': candidate_results,
         }
+
+    def _build_floor_data_with_adjacencies(self, plot_width: float, plot_length: float,
+                                            rooms: List[Dict[str, Any]],
+                                            required_adjacencies: List[Dict[str, str]],
+                                            forbidden_adjacencies: List[Dict[str, str]],
+                                            entrance_room_id: str = None,
+                                            entrance_boundary: str = None,
+                                            opening_width_ft: float = 3.0,
+                                            conceptual_design_mode: bool = False) -> Dict[str, Any]:
+        """Build floor_data dict expected by geometry_engine with adjacency constraints."""
+
+        # Create room specs with FIXED exact dimensions using fixed_rect
+        room_specs = []
+        for room in rooms:
+            w = room['width']
+            l = room['length']
+            room_specs.append({
+                'id': room['id'],
+                'type': room['type'],
+                'target_area': w * l,
+                'target_min_dim': min(w, l),
+                'exact_w_override': w,
+                'exact_l_override': l,
+                'connections': [],
+                'conceptual_design_mode': conceptual_design_mode,
+            })
+
+        # Build intent contract with adjacency constraints
+        contract = self._build_intent_contract(rooms, required_adjacencies, forbidden_adjacencies, entrance_room_id)
+
+        # Generate topology candidates
+        topo_candidates = generate_topology_candidates(room_specs, contract, count=4)
+
+        # Optimize/select best topologies
+        selected = optimize_topologies(topo_candidates, contract, keep=2)
+
+        # Convert TopologyCandidate to LayoutCandidate for geometry engine
+        candidate = selected[0].to_layout_candidate(contract) if selected else None
+
+        # Add hard_forbidden_pairs to floor_data for CP-SAT solver
+        hard_forbidden_pairs = []
+        for adj in forbidden_adjacencies:
+            # Find room types for the source and target
+            source_type = next(r['type'] for r in room_specs if r['id'] == adj['source'])
+            target_type = next(r['type'] for r in room_specs if r['id'] == adj['target'])
+            hard_forbidden_pairs.append([source_type, target_type])
+
+        return {
+            'plot_width': plot_width,
+            'plot_length': plot_length,
+            'rooms': room_specs,
+            'candidate': candidate,
+            'attempt': 0,
+            'hard_forbidden_pairs': hard_forbidden_pairs,
+            'entrance_room_id': entrance_room_id,
+            'entrance_boundary': entrance_boundary,
+            'opening_width_ft': opening_width_ft,
+            'conceptual_design_mode': conceptual_design_mode,
+        }
+
+    def _build_intent_contract(self, rooms: List[Dict[str, Any]],
+                                required_adjacencies: List[Dict[str, str]],
+                                forbidden_adjacencies: List[Dict[str, str]],
+                                entrance_room_id: str = None) -> IntentContract:
+        """Build intent contract with adjacency constraints."""
+        constraints = []
+
+        # Required adjacency: ADJACENT kind with HARD strength
+        for adj in required_adjacencies:
+            constraints.append(ArchitecturalConstraint(
+                kind=ConstraintKind.ADJACENT,
+                source=adj['source'],
+                target=adj['target'],
+                strength=ConstraintStrength.HARD,
+                origin=ConstraintOrigin.USER,
+                weight=1.0,
+                evidence=f"Required adjacency: {adj['source']} adjacent to {adj['target']}"
+            ))
+
+        # Forbidden adjacency: SEPARATION kind with HARD strength
+        for adj in forbidden_adjacencies:
+            constraints.append(ArchitecturalConstraint(
+                kind=ConstraintKind.SEPARATION,
+                source=adj['source'],
+                target=adj['target'],
+                strength=ConstraintStrength.HARD,
+                origin=ConstraintOrigin.USER,
+                weight=1.0,
+                evidence=f"Forbidden adjacency: {adj['source']} separated from {adj['target']}"
+            ))
+
+        return IntentContract(
+            constraints=constraints,
+            open_plan=False,
+            topology_hint=None,
+            entry_room_id=entrance_room_id or rooms[0]['id'] if rooms else '',
+            optimization_preferences=[],
+            program_id='poc_experiment_adjacency',
+            group_constraints=[]
+        )
+
+    def _validate_adjacencies(self, placed_rooms: List[Dict[str, Any]],
+                               required_adjacencies: List[Dict[str, str]],
+                               forbidden_adjacencies: List[Dict[str, str]],
+                               entrance_room_id: str = None,
+                               entrance_boundary: str = None,
+                               opening_width_ft: float = 3.0,
+                               plot_width: float = None,
+                               plot_length: float = None) -> Dict[str, Any]:
+        """Independently validate required and forbidden adjacencies after solving.
+
+        Required adjacency: shared boundary segment >= 1.0 ft (corner contact alone does not qualify)
+        Forbidden adjacency: no shared boundary (rooms must be separated by at least 1 grid unit)
+        """
+        errors = []
+
+        if not placed_rooms:
+            return {'passed': False, 'errors': ['No rooms placed']}
+
+        # Build lookup
+        rooms_by_id = {r['id']: r for r in placed_rooms}
+
+        def shared_wall_length(room_a: Dict[str, Any], room_b: Dict[str, Any]) -> float:
+            """Calculate shared wall length between two rooms."""
+            TOL = 0.05
+            ax1, az1 = room_a['x'], room_a['z']
+            ax2, az2 = ax1 + room_a['width'], az1 + room_a['length']
+            bx1, bz1 = room_b['x'], room_b['z']
+            bx2, bz2 = bx1 + room_b['width'], bz1 + room_b['length']
+
+            # Vertical wall (left/right touch)
+            if abs(ax2 - bx1) < TOL or abs(bx2 - ax1) < TOL:
+                s, e = max(az1, bz1), min(az2, bz2)
+                return max(0.0, e - s)
+
+            # Horizontal wall (top/bottom touch)
+            if abs(az2 - bz1) < TOL or abs(bz2 - az1) < TOL:
+                s, e = max(ax1, bx1), min(ax2, bx2)
+                return max(0.0, e - s)
+
+            return 0.0
+
+        def is_private_room(room: Dict[str, Any]) -> bool:
+            """Check if a room is a private bedroom or bathroom."""
+            rtype = room['type'].lower()
+            return 'bedroom' in rtype or 'bath' in rtype or 'toilet' in rtype
+
+        def build_access_graph(rooms: List[Dict[str, Any]], min_shared_ft: float = 2.0) -> Dict[str, Set[str]]:
+            """Build a graph of rooms connected by sufficient shared wall for door access."""
+            graph = {r['id']: set() for r in rooms}
+            for i, a in enumerate(rooms):
+                for b in rooms[i + 1:]:
+                    sw = shared_wall_length(a, b)
+                    if sw >= min_shared_ft:
+                        graph[a['id']].add(b['id'])
+                        graph[b['id']].add(a['id'])
+            return graph
+
+        # Validate required adjacencies (shared boundary >= 1.0 ft)
+        for adj in required_adjacencies:
+            source_id = adj['source']
+            target_id = adj['target']
+
+            if source_id not in rooms_by_id or target_id not in rooms_by_id:
+                errors.append(f"Required adjacency validation: room {source_id} or {target_id} not in solution")
+                continue
+
+            source_room = rooms_by_id[source_id]
+            target_room = rooms_by_id[target_id]
+
+            shared_length = shared_wall_length(source_room, target_room)
+            if shared_length < 1.0 - 1e-6:  # Must share at least 1 ft of wall
+                errors.append(
+                    f"Required adjacency FAILED: {source_id} ({source_room['type']}) and "
+                    f"{target_id} ({target_room['type']}) share only {shared_length:.2f} ft of wall "
+                    f"(minimum 1.0 ft required). Corner contact does not qualify."
+                )
+
+        # Validate forbidden adjacencies (no shared boundary - must be separated)
+        for adj in forbidden_adjacencies:
+            source_id = adj['source']
+            target_id = adj['target']
+
+            if source_id not in rooms_by_id or target_id not in rooms_by_id:
+                errors.append(f"Forbidden adjacency validation: room {source_id} or {target_id} not in solution")
+                continue
+
+            source_room = rooms_by_id[source_id]
+            target_room = rooms_by_id[target_id]
+
+            shared_length = shared_wall_length(source_room, target_room)
+            if shared_length > 0.01:  # Any shared wall is a violation
+                errors.append(
+                    f"Forbidden adjacency FAILED: {source_id} ({source_room['type']}) and "
+                    f"{target_id} ({target_room['type']}) share {shared_length:.2f} ft of wall "
+                    f"(must have no shared boundary)."
+                )
+
+        # ---- Entrance and Circulation Validation ----
+
+        # 1. Validate entrance room touches specified boundary with sufficient opening
+        if entrance_room_id and entrance_boundary:
+            if entrance_room_id not in rooms_by_id:
+                errors.append(f"Entrance room '{entrance_room_id}' not found in solution")
+            else:
+                entrance_room = rooms_by_id[entrance_room_id]
+                if not _entrance_touches_boundary(entrance_room, entrance_boundary, plot_width, plot_length, opening_width_ft):
+                    errors.append(
+                        f"Entrance room '{entrance_room_id}' ({entrance_room['type']}) does not touch "
+                        f"the specified '{entrance_boundary}' boundary with sufficient opening ({opening_width_ft} ft). "
+                        f"Room bounds: x={entrance_room['x']:.2f}, z={entrance_room['z']:.2f}, "
+                        f"w={entrance_room['width']:.2f}, l={entrance_room['length']:.2f}"
+                    )
+
+        # 2. Validate reachability from entrance to all required rooms
+        if entrance_room_id and entrance_room_id in rooms_by_id:
+            # Build access graph with configured opening width
+            access_graph = build_access_graph(placed_rooms, min_shared_ft=opening_width_ft)
+            reachable = _bfs_reachable(access_graph, entrance_room_id)
+            unreachable = [r['id'] for r in placed_rooms if r['id'] not in reachable]
+            if unreachable:
+                errors.append(
+                    f"UNREACHABLE from entrance '{entrance_room_id}': {unreachable}. "
+                    f"Access graph edges: {dict((k, list(v)) for k, v in access_graph.items())}"
+                )
+
+        # 3. Validate private rooms are not used as transit
+        if entrance_room_id and entrance_room_id in rooms_by_id:
+            access_graph = build_access_graph(placed_rooms, min_shared_ft=opening_width_ft)
+            for room in placed_rooms:
+                if is_private_room(room):
+                    room_id = room['id']
+                    # Check if this private room is an articulation point for other rooms
+                    blocked_reachable = _bfs_reachable(access_graph, entrance_room_id, blocked=room_id)
+                    all_reachable = _bfs_reachable(access_graph, entrance_room_id)
+                    stranded = all_reachable - {room_id} - blocked_reachable
+                    if stranded:
+                        errors.append(
+                            f"Private room '{room_id}' ({room['type']}) is used as transit route "
+                            f"to reach: {', '.join(sorted(stranded))}"
+                        )
+
+        return {'passed': len(errors) == 0, 'errors': errors}
+
+
+def _entrance_touches_boundary(room: Dict[str, Any], boundary: str,
+                                plot_width: float, plot_length: float,
+                                min_opening_ft: float) -> bool:
+    """Check if entrance room touches the specified plot boundary with sufficient width."""
+    TOL = 0.05
+    x, z = room['x'], room['z']
+    w, l = room['width'], room['length']
+    x2, z2 = x + w, z + l
+    boundary = boundary.lower()
+
+    # Parse coordinate-based boundaries (z=N, x=N)
+    def parse_coord_boundary(b, coord):
+        if b.startswith(coord + '='):
+            try:
+                return float(b[len(coord)+1:])
+            except ValueError:
+                return None
+        return None
+
+    z_val = parse_coord_boundary(boundary, 'z')
+    x_val = parse_coord_boundary(boundary, 'x')
+
+    # Helper to compare with tolerance
+    def coord_match(val, target):
+        return val is not None and abs(val - target) < 1e-6
+
+    if boundary in ('south', 'front') or coord_match(z_val, 0.0):
+        # Room must touch z=0 boundary
+        if abs(z) > TOL:
+            return False
+        return w >= min_opening_ft
+    elif boundary in ('north', 'back') or coord_match(z_val, plot_length):
+        if abs(z2 - plot_length) > TOL:
+            return False
+        return w >= min_opening_ft
+    elif boundary in ('west', 'left') or coord_match(x_val, 0.0):
+        if abs(x) > TOL:
+            return False
+        return l >= min_opening_ft
+    elif boundary in ('east', 'right') or coord_match(x_val, plot_width):
+        if abs(x2 - plot_width) > TOL:
+            return False
+        return l >= min_opening_ft
+    return False
+
+
+def _bfs_reachable(graph: Dict[str, Set[str]], start: str, blocked: str = None) -> Set[str]:
+    """BFS to find reachable rooms from start, optionally blocking a node."""
+    if start not in graph or start == blocked:
+        return set()
+    visited = {start}
+    queue = [start]
+    while queue:
+        node = queue.pop(0)
+        for neighbor in graph.get(node, set()):
+            if neighbor != blocked and neighbor not in visited:
+                visited.add(neighbor)
+                queue.append(neighbor)
+    return visited
 
     def _build_floor_data(self, plot_width: float, plot_length: float, rooms: List[Dict[str, Any]]) -> Dict[str, Any]:
         """Build floor_data dict expected by geometry_engine."""

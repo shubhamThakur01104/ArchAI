@@ -24,6 +24,7 @@ class ConstraintKind(str, Enum):
     BETWEEN = "between"
     OPEN_FLOW = "open_flow"
     EXCLUSIVE_ACCESS = "exclusive_access"
+    ENTRANCE_BOUNDARY = "entrance_boundary"
 
 
 class ConstraintStrength(str, Enum):
