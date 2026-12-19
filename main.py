@@ -194,7 +194,7 @@ def verify(path):
     print("\nAll verification checks PASSED.")
 
 def main():
-    output_dir = "output"
+    output_dir = "output/floorplans"
     os.makedirs(output_dir, exist_ok=True)
 
     # Create a 12 x 14 bedroom.

@@ -27,7 +27,7 @@ from .validation import (
     MAX_DIMENSION,
 )
 
-OUTPUT_DIR = Path("output")
+OUTPUT_DIR = Path("output/floorplans")
 MAX_ROOMS = 20
 MAX_PLOT_DIMENSION = 5000  # feet
 

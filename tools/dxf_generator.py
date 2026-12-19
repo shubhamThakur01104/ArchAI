@@ -21,7 +21,7 @@ from .validation import (
     validate_room_name,
 )
 
-OUTPUT_DIR = Path("output")
+OUTPUT_DIR = Path("output/floorplans")
 
 
 def create_room_dxf(name: str, width: float, length: float) -> Dict[str, Any]:

@@ -148,3 +148,45 @@ After any ICM changes, all existing tests must pass:
 - `python main.py` (single-room DXF generation)
 
 Application runtime behavior must remain unchanged.
+
+---
+
+## Clean-Root Policy (Permanent)
+
+**The project root must remain clean, organized and free from generated artifacts, temporary files, diagnostic scripts and unnecessary documentation.**
+
+### Mandatory File Placement Rules
+
+| Category | Destination |
+|----------|-------------|
+| All unit/integration/regression/benchmark/diagnostic test scripts | `tests/` |
+| Exploratory and experimental scripts | `experiments/` |
+| Generated DXF, SVG, floor plan JSON files | `output/floorplans/` |
+| Generated HTML previews, PNG images, screenshots | `output/previews/` |
+| Result files, benchmark results, diagnostic reports, execution summaries | `output/results/` |
+| Execution logs, error logs, debugging logs | `output/logs/` |
+| Reference designs and supporting materials | `references/` |
+| Persistent AI context, project knowledge, workflow contracts, progress records | `.icm/` |
+
+### Root Directory Restrictions
+
+Only essential project entry points, dependency manifests, configuration files, repository metadata, primary documentation and established top-level directories are permitted in the root.
+
+**Never create in the root:**
+- Test or diagnostic scripts
+- Result files (`result.txt`, etc.)
+- Generated floor plans
+- Temporary files
+- Debugging logs
+- Benchmark outputs
+- Redundant implementation reports
+- Temporary HTML previews
+- Duplicate documentation
+
+Before creating any file, determine its correct destination and check whether an equivalent file already exists. If the appropriate destination is unclear, ask for approval rather than creating the file in the root.
+
+### Enforcement
+
+- After any task, verify: test discovery works, all regression tests pass (85 tests), `python main.py` generates valid DXF in `output/floorplans/`
+- No misplaced generated artifacts may remain in the root
+- Do not modify solver logic, architectural behavior, benchmark requirements or unrelated application functionality

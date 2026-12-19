@@ -169,11 +169,15 @@ class LayoutSolver:
             placed_rooms = result.get('resolved_rooms', [])
             validation = result.get('validation', {'passed': False, 'errors': ['Solver infeasible']})
 
+            # Build lookup with original room specs (which contain assigned_to, bathroom_role, etc.)
+            orig_rooms_by_id = {r['id']: r for r in rooms}
+
             # Independent adjacency validation (including entrance/circulation)
             adjacency_validation = self._validate_adjacencies(
                 placed_rooms, required_adjacencies, forbidden_adjacencies,
                 entrance_room_id, entrance_boundary, opening_width_ft,
-                plot_width, plot_length
+                plot_width, plot_length,
+                orig_rooms_by_id
             )
 
             # Combine validation results
@@ -297,46 +301,52 @@ class LayoutSolver:
         """Build intent contract with adjacency constraints."""
         constraints = []
 
-        # Build room lookup for ensuite detection
+        # Build room lookup for explicit ensuite ownership detection
         rooms_by_id = {r['id']: r for r in rooms}
 
         # Required adjacency: ADJACENT kind with HARD strength
-        # Also detect ensuite relationships (bathroom attached to bedroom)
+        # EXCLUSIVE_ACCESS is ONLY created when explicitly specified by user
+        # via bathroom_role="attached", assigned_to, or attached_to_id fields
         for adj in required_adjacencies:
             source_room = rooms_by_id.get(adj['source'], {})
             target_room = rooms_by_id.get(adj['target'], {})
             source_type = source_room.get('type', '').lower()
             target_type = target_room.get('type', '').lower()
 
-            # Check if this is an ensuite relationship (bathroom attached to bedroom)
-            is_ensuite = (
-                ('bath' in source_type or 'toilet' in source_type) and 'bed' in target_type
-            ) or (
-                ('bath' in target_type or 'toilet' in target_type) and 'bed' in source_type
-            )
+            # Check for EXPLICIT ensuite ownership (user-specified, not inferred from types)
+            is_ensuite = False
+            bedroom_id = None
+            bathroom_id = None
 
-            # Also check explicit bathroom_role or assigned_to fields
-            if not is_ensuite:
-                bathroom = source_room if 'bath' in source_type or 'toilet' in source_type else target_room
-                bedroom = target_room if 'bed' in target_type else source_room
-                if bathroom.get('bathroom_role') == 'attached' or bathroom.get('assigned_to') or bathroom.get('attached_to_id'):
+            # Check if source is bathroom with explicit ownership pointing to target bedroom
+            if ('bath' in source_type or 'toilet' in source_type) and 'bed' in target_type:
+                if source_room.get('bathroom_role') == 'attached' or source_room.get('assigned_to') == adj['target'] or source_room.get('attached_to_id') == adj['target']:
                     is_ensuite = True
+                    bedroom_id = adj['target']
+                    bathroom_id = adj['source']
+
+            # Check if target is bathroom with explicit ownership pointing to source bedroom
+            elif ('bath' in target_type or 'toilet' in target_type) and 'bed' in source_type:
+                if target_room.get('bathroom_role') == 'attached' or target_room.get('assigned_to') == adj['source'] or target_room.get('attached_to_id') == adj['source']:
+                    is_ensuite = True
+                    bedroom_id = adj['source']
+                    bathroom_id = adj['target']
 
             if is_ensuite:
-                # Use EXCLUSIVE_ACCESS for ensuite - creates HARD strength "attached" edge
-                # Direction: bedroom -> bathroom
-                bedroom_id = adj['source'] if 'bed' in source_type else adj['target']
-                bathroom_id = adj['target'] if 'bath' in target_type or 'toilet' in target_type else adj['source']
+                # Use EXCLUSIVE_ACCESS for explicitly assigned ensuite - creates HARD strength "attached" edge
+                # Direction: bathroom (exclusive room) -> bedroom (owner)
+                # The optimizer expects source=exclusive room, target=owner
                 constraints.append(ArchitecturalConstraint(
                     kind=ConstraintKind.EXCLUSIVE_ACCESS,
-                    source=bedroom_id,
-                    target=bathroom_id,
+                    source=bathroom_id,
+                    target=bedroom_id,
                     strength=ConstraintStrength.HARD,
                     origin=ConstraintOrigin.USER,
                     weight=1.0,
-                    evidence=f"Ensuite: {bedroom_id} has exclusive access to {bathroom_id}"
+                    evidence=f"Ensuite (explicit): {bathroom_id} has exclusive access via {bedroom_id}"
                 ))
             else:
+                # Regular required adjacency - rooms must share a wall (ADJACENT)
                 constraints.append(ArchitecturalConstraint(
                     kind=ConstraintKind.ADJACENT,
                     source=adj['source'],
@@ -376,7 +386,8 @@ class LayoutSolver:
                                entrance_boundary: str = None,
                                opening_width_ft: float = 3.0,
                                plot_width: float = None,
-                               plot_length: float = None) -> Dict[str, Any]:
+                               plot_length: float = None,
+                               orig_rooms_by_id: Dict[str, Any] = None) -> Dict[str, Any]:
         """Independently validate required and forbidden adjacencies after solving.
 
         Required adjacency: shared boundary segment >= 1.0 ft (corner contact alone does not qualify)
@@ -387,8 +398,12 @@ class LayoutSolver:
         if not placed_rooms:
             return {'passed': False, 'errors': ['No rooms placed']}
 
-        # Build lookup
-        rooms_by_id = {r['id']: r for r in placed_rooms}
+        # Build lookup for placed rooms
+        placed_rooms_by_id = {r['id']: r for r in placed_rooms}
+
+        # Use original room specs for ensuite metadata (assigned_to, bathroom_role, etc.)
+        if orig_rooms_by_id is None:
+            orig_rooms_by_id = placed_rooms_by_id
 
         def shared_wall_length(room_a: Dict[str, Any], room_b: Dict[str, Any]) -> float:
             """Calculate shared wall length between two rooms."""
@@ -415,6 +430,38 @@ class LayoutSolver:
             rtype = room['type'].lower()
             return 'bedroom' in rtype or 'bath' in rtype or 'toilet' in rtype
 
+        def is_explicit_ensuite_bathroom(room: Dict[str, Any], all_rooms: Dict[str, Any]) -> tuple:
+            """
+            Check if a bathroom is an explicitly assigned ensuite.
+            Returns (is_ensuite, owner_bedroom_id) tuple.
+            """
+            rtype = room['type'].lower()
+            if 'bath' in rtype or 'toilet' in rtype:
+                owner_id = room.get('assigned_to') or room.get('attached_to_id')
+                if owner_id and owner_id in all_rooms:
+                    owner_room = all_rooms[owner_id]
+                    owner_type = owner_room.get('type', '').lower()
+                    if 'bed' in owner_type:
+                        # Check if bathroom explicitly points to this bedroom
+                        if owner_id == room.get('assigned_to') or owner_id == room.get('attached_to_id'):
+                            return True, owner_id
+            return False, None
+
+        def is_ensuite_owner(room: Dict[str, Any], all_rooms: Dict[str, Any]) -> bool:
+            """
+            Check if a bedroom is the explicit owner of an ensuite bathroom.
+            Returns True if this bedroom has a bathroom explicitly assigned to it.
+            """
+            rtype = room['type'].lower()
+            if 'bed' in rtype:
+                room_id = room['id']
+                for other_room in all_rooms.values():
+                    other_type = other_room.get('type', '').lower()
+                    if 'bath' in other_type or 'toilet' in other_type:
+                        if other_room.get('assigned_to') == room_id or other_room.get('attached_to_id') == room_id:
+                            return True
+            return False
+
         def build_access_graph(rooms: List[Dict[str, Any]], min_shared_ft: float = 2.0) -> Dict[str, Set[str]]:
             """Build a graph of rooms connected by sufficient shared wall for door access."""
             graph = {r['id']: set() for r in rooms}
@@ -431,12 +478,12 @@ class LayoutSolver:
             source_id = adj['source']
             target_id = adj['target']
 
-            if source_id not in rooms_by_id or target_id not in rooms_by_id:
+            if source_id not in placed_rooms_by_id or target_id not in placed_rooms_by_id:
                 errors.append(f"Required adjacency validation: room {source_id} or {target_id} not in solution")
                 continue
 
-            source_room = rooms_by_id[source_id]
-            target_room = rooms_by_id[target_id]
+            source_room = placed_rooms_by_id[source_id]
+            target_room = placed_rooms_by_id[target_id]
 
             shared_length = shared_wall_length(source_room, target_room)
             if shared_length < 1.0 - 1e-6:  # Must share at least 1 ft of wall
@@ -451,12 +498,12 @@ class LayoutSolver:
             source_id = adj['source']
             target_id = adj['target']
 
-            if source_id not in rooms_by_id or target_id not in rooms_by_id:
+            if source_id not in placed_rooms_by_id or target_id not in placed_rooms_by_id:
                 errors.append(f"Forbidden adjacency validation: room {source_id} or {target_id} not in solution")
                 continue
 
-            source_room = rooms_by_id[source_id]
-            target_room = rooms_by_id[target_id]
+            source_room = placed_rooms_by_id[source_id]
+            target_room = placed_rooms_by_id[target_id]
 
             shared_length = shared_wall_length(source_room, target_room)
             if shared_length > 0.01:  # Any shared wall is a violation
@@ -470,10 +517,10 @@ class LayoutSolver:
 
         # 1. Validate entrance room touches specified boundary with sufficient opening
         if entrance_room_id and entrance_boundary:
-            if entrance_room_id not in rooms_by_id:
+            if entrance_room_id not in placed_rooms_by_id:
                 errors.append(f"Entrance room '{entrance_room_id}' not found in solution")
             else:
-                entrance_room = rooms_by_id[entrance_room_id]
+                entrance_room = placed_rooms_by_id[entrance_room_id]
                 if not _entrance_touches_boundary(entrance_room, entrance_boundary, plot_width, plot_length, opening_width_ft):
                     errors.append(
                         f"Entrance room '{entrance_room_id}' ({entrance_room['type']}) does not touch "
@@ -483,7 +530,7 @@ class LayoutSolver:
                     )
 
         # 2. Validate reachability from entrance to all required rooms
-        if entrance_room_id and entrance_room_id in rooms_by_id:
+        if entrance_room_id and entrance_room_id in placed_rooms_by_id:
             # Build access graph with configured opening width
             access_graph = build_access_graph(placed_rooms, min_shared_ft=opening_width_ft)
             reachable = _bfs_reachable(access_graph, entrance_room_id)
@@ -494,21 +541,74 @@ class LayoutSolver:
                     f"Access graph edges: {dict((k, list(v)) for k, v in access_graph.items())}"
                 )
 
-        # 3. Validate private rooms are not used as transit
-        if entrance_room_id and entrance_room_id in rooms_by_id:
+        # 3. Validate private rooms are not used as transit (except explicit ensuites for their owners)
+        if entrance_room_id and entrance_room_id in placed_rooms_by_id:
             access_graph = build_access_graph(placed_rooms, min_shared_ft=opening_width_ft)
             for room in placed_rooms:
                 if is_private_room(room):
                     room_id = room['id']
-                    # Check if this private room is an articulation point for other rooms
-                    blocked_reachable = _bfs_reachable(access_graph, entrance_room_id, blocked=room_id)
-                    all_reachable = _bfs_reachable(access_graph, entrance_room_id)
-                    stranded = all_reachable - {room_id} - blocked_reachable
-                    if stranded:
-                        errors.append(
-                            f"Private room '{room_id}' ({room['type']}) is used as transit route "
-                            f"to reach: {', '.join(sorted(stranded))}"
-                        )
+
+                    # Check if this bedroom is the explicit owner of an ensuite bathroom
+                    is_ensuite_owner_room = is_ensuite_owner(room, orig_rooms_by_id)
+
+                    # Check if this is an explicitly assigned ensuite bathroom
+                    is_ensuite, owner_id = is_explicit_ensuite_bathroom(room, orig_rooms_by_id)
+
+                    if is_ensuite and owner_id in access_graph:
+                        # For ensuite bathrooms: only block transit if OTHER rooms (not owner)
+                        # would be stranded. Owner's access through ensuite is permitted.
+                        blocked_reachable = _bfs_reachable(access_graph, entrance_room_id, blocked=room_id)
+                        all_reachable = _bfs_reachable(access_graph, entrance_room_id)
+                        stranded = all_reachable - {room_id} - blocked_reachable
+
+                        # Remove owner from stranded if owner's only path is through this ensuite
+                        if owner_id in stranded:
+                            # Check if owner has alternative paths
+                            owner_reachable_without = _bfs_reachable(access_graph, entrance_room_id, blocked=room_id)
+                            if owner_id not in owner_reachable_without:
+                                # Owner would be stranded - this is the intended ensuite access, allow it
+                                stranded = stranded - {owner_id}
+
+                        if stranded:
+                            errors.append(
+                                f"Ensuite bathroom '{room_id}' ({room['type']}) is used as transit route "
+                                f"to reach unauthorized rooms: {', '.join(sorted(stranded))}"
+                            )
+                    elif is_ensuite_owner_room:
+                        # Bedroom that owns an explicit ensuite - allow transit to its ensuite
+                        # Check if the only stranded room is its own ensuite
+                        blocked_reachable = _bfs_reachable(access_graph, entrance_room_id, blocked=room_id)
+                        all_reachable = _bfs_reachable(access_graph, entrance_room_id)
+                        stranded = all_reachable - {room_id} - blocked_reachable
+
+                        # Find this bedroom's ensuite bathrooms
+                        owned_ensuites = []
+                        for other_room in orig_rooms_by_id.values():
+                            other_type = other_room.get('type', '').lower()
+                            if ('bath' in other_type or 'toilet' in other_type) and (other_room.get('assigned_to') == room_id or other_room.get('attached_to_id') == room_id):
+                                owned_ensuites.append(other_room['id'])
+
+                        # Remove owned ensuites from stranded (they're allowed to be accessed through owner)
+                        for ens in owned_ensuites:
+                            if ens in stranded:
+                                stranded.discard(ens)
+
+                        if stranded:
+                            errors.append(
+                                f"Private room '{room_id}' ({room['type']}) is used as transit route "
+                                f"to reach: {', '.join(sorted(stranded))}"
+                            )
+                    elif is_private_room(room):
+                        # Regular private room (bedroom or common bathroom) - block all transit
+                        room_id = room['id']
+                        blocked_reachable = _bfs_reachable(access_graph, entrance_room_id, blocked=room_id)
+                        all_reachable = _bfs_reachable(access_graph, entrance_room_id)
+                        stranded = all_reachable - {room_id} - blocked_reachable
+                        if stranded:
+                            errors.append(
+                                f"Private room '{room_id}' ({room['type']}) is used as transit route "
+                                f"to reach: {', '.join(sorted(stranded))}"
+                            )
 
         return {'passed': len(errors) == 0, 'errors': errors}
 

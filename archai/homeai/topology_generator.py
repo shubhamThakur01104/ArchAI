@@ -234,8 +234,11 @@ def _required_edges(rooms: Sequence[dict], contract: IntentContract) -> List[Top
     for constraint in contract.constraints:
         if not constraint.target or constraint.kind not in {
             ConstraintKind.DIRECT_CONNECTION, ConstraintKind.OPEN_FLOW,
-            ConstraintKind.EXCLUSIVE_ACCESS,
+            ConstraintKind.EXCLUSIVE_ACCESS, ConstraintKind.ADJACENT,
         }:
+            continue
+        # Only treat as required if HARD strength (user-specified required adjacency)
+        if constraint.kind == ConstraintKind.ADJACENT and constraint.strength != ConstraintStrength.HARD:
             continue
         sources = _resolve_refs(constraint.source, rooms)
         targets = _resolve_refs(constraint.target, rooms)
@@ -244,9 +247,16 @@ def _required_edges(rooms: Sequence[dict], contract: IntentContract) -> List[Top
         # An explicit instance id is exact. A repeated type reference is paired
         # deterministically rather than connected to every duplicate.
         for source, target in zip(sources, targets if len(targets) > 1 else targets * len(sources)):
+            if constraint.kind == ConstraintKind.OPEN_FLOW:
+                intent = "open_flow"
+            elif constraint.kind == ConstraintKind.ADJACENT:
+                # Required adjacency (HARD) creates traversable access - use direct_door
+                intent = "direct_door"
+            else:
+                intent = "direct_door"
             result.append(TopologyEdge(
                 source, target,
-                intent="open_flow" if constraint.kind == ConstraintKind.OPEN_FLOW else "direct_door",
+                intent=intent,
                 origin=constraint.origin.value,
                 strength=constraint.strength.value,
                 weight=constraint.weight,
@@ -280,9 +290,14 @@ def _enforce_exclusive_ownership(
             continue
         sources, targets = _resolve_refs(constraint.source, rooms), _resolve_refs(constraint.target, rooms)
         for source, target in zip(sources, targets if len(targets) > 1 else targets * len(sources)):
-            result = [item for item in result if source not in (item.source, item.target)]
+            # source = exclusive room (e.g., bathroom), target = owner (e.g., bedroom)
+            exclusive_room = source
+            owner = target
+            # Remove all edges connecting the exclusive room to anything except its owner
+            result = [item for item in result if not (exclusive_room in (item.source, item.target) and owner not in (item.source, item.target))]
+            # Add the exclusive owner edge
             result.append(TopologyEdge(
-                source, target, intent="attached", origin=constraint.origin.value,
+                exclusive_room, owner, intent="attached", origin=constraint.origin.value,
                 strength="hard", weight=constraint.weight, reason="exclusive_owner",
             ))
     return dedupe_edges(result)
