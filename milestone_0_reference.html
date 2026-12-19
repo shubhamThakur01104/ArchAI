@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>ArchAI Milestone 0: 2BHK Reference Floor Plan</title>
+<style>
+  body {font-family: sans-serif; background: #f5f5f5; margin: 20px;}
+  h1 {color: #333; text-align: center;}
+  .container {max-width: 900px; margin: 0 auto;}
+  .svg-wrapper {background: white; padding: 10px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);}
+  .legend {background: #e8e8e8; padding: 10px; border-radius: 8px; margin: 20px 0;}
+  .legend swatch {width: 18px; height: 18px; margin-right: 6px; vertical-align: middle;}
+  .notes {background: #fff3e0; padding: 15px; border-radius: 8px; margin: 20px 0;}
+  footer {text-align: center; margin-top: 30px; color: #666; font-size: 0.85em;}
+  .accent {color: #e53935;}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>ArchAI Milestone 0: 2BHK Reference Floor Plan</h1>
+  <p><strong>Benchmark specification</strong> — Not a generated floor plan. Manually designed reference for acceptance testing.</p>
+
+  <div class="svg-wrapper">
+    <!-- SVG FLOOR PLAN -->
+    <svg width="840" height="1120" viewBox="0 0 300 400" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <!-- Style tokens -->
+        <style>
+          .plot {fill: #2c3e50; stroke: #1a2a3e; stroke-width: 3;}
+          .exterior-wall {fill: #c62828; stroke: #9a2121; stroke-width: 2;}
+          .interior-wall {fill: #d32f2f; stroke: #b71c1c; stroke-width: 1.5;}
+          .partition-wall {fill: #e53935; stroke: #c62828; stroke-width: 1;}
+          .room {fill: #1565c0; stroke: #1e3a5a; stroke-width: 1;}
+          .room-text {font-family: sans-serif; font-size: 10px; fill: #ffffff; dominant-baseline: middle; text-anchor: middle;}
+          .door {fill: #ffb300; stroke: #f5c542; stroke-width: 2; marker:url(#arrow);}
+          .door-text {font-family: sans-serif; font-size: 8px; fill: #000000; dominant-baseline: middle; text-anchor: middle;}
+          .window {fill: #42a5f5; stroke: #1976d2; stroke-width: 1.5;}
+          .window-text {font-family: sans-serif; font-size: 7px; fill: #000000; dominant-baseline: middle; text-anchor: middle;}
+          .corridor {fill: #6a1b9a; stroke: #4a148c; stroke-width: 3.5;}
+          .corridor-text {font-family: sans-serif; font-size: 8px; fill: #ffffff; dominant-baseline: middle; text-anchor: middle;}
+          .entrance {fill: #ffb300; stroke: #f5c542; stroke-width: 3;}
+          .annotation {font-family: sans-serif; font-size: 9px; fill: #000000; stroke: none;}
+        </style>
+
+        <!-- Arrowhead marker for doors -->
+        <marker id="arrow" markerWidth="10" markerHeight="7" refX="0" refY="3.5" orient="auto">
+          <polygon points="0,0, 10,3.5, 0,7" fill="#f5c542"/>
+        </marker>
+
+        <!-- Text for room labels -->
+        <style>
+          .label {font-family: Arial; font-size: 11px; fill: #000000; stroke: none;}
+        </style>
+      </defs>
+
+      <!-- === PLOT BOUNDARY (30 ft × 40 ft) === -->
+      <rect class="plot" x="0" y="0" width="300" height="400" />
+      <!-- Plot labels -->
+      <text x="150" y="20" class="annotation" text-anchor="middle">Plot: 30′ × 40′</text>
+      <text x="150" y="385" class="annotation" text-anchor="middle">(0 ft × 40 ft)</text>
+
+      <!-- === BUILDING ENVELOPE (after setbacks) === -->
+      <!-- Setbacks: 5 ft front, 5 ft rear, 3 ft each side -->
+      <!-- Building: 24 ft × 30 ft, X∈[3,27], Z∈[5,35] -->
+      <rect x="30" y="5" width="180" height="300" fill="none" stroke="#6d6d6d" stroke-width="1" stroke-dasharray="5,5"/>
+      <text x="140" y="530" class="annotation" text-anchor="middle">Building envelope: 24′ × 30′</text>
+      <text x="230" y="530" class="annotation" text-anchor="middle">(after setbacks)</text>
+
+      <!-- === EXTERIOR WALLS (0.75 ft thick) === -->
+      <!-- Exterior wall centerlines at: X=3, X=27, Z=5, Z=35 -->
+      <!-- Walls built outward from building envelope -->
+
+      <!-- === INTERIOR WALLS & ROOMS === -->
+
+      <!-- === LIVING ROOM: 12 × 14 ft clear === -->
+      <!-- Position: centered X=8 to 20 (12 ft), Z=5 to 19 (14 ft) -->
+      <!-- Clear rectangle: X∈[8,20], Z∈[5,19] -->
+      <!-- Interior walls built outward: exterior wall at X=8-0.75→7.25 and X=20+0.75→20.75; Z=5-0.75→4.25 and Z=19+0.75→19.75 -->
+      <!-- Building exterior at X=3 and X=27, so clearance from interior wall to exterior: 8-3=5 ft and 27-20=7 ft -->
+      <rect class="room" x="80" y="50" width="120" height="140" data-room="living" />
+      <text x="140" y="120" class="room-text">Living Room<br/>12′ × 14′</text>
+
+      <!-- Entrance door on south wall (Z=5), centered on living's south wall segment -->
+      <!-- Living south wall: X∈[8,20] at Z=5. Door 3.5 ft centered at X=14. -->
+      <!-- Door swings north (into living) → marker upward -->
+      <polygon class="door" points="130,50 140,50 140,40 130,40" />
+      <text x="135" y="45" class="door-text">3.5′ Entrance<br/>Door</text>
+
+      <!-- Kitchen: 8 × 10 ft clear, attached to living's east wall -->
+      <!-- Living east wall at X=20. Kitchen clear X∈[20,28] (8 ft), Z∈[5,15] (10 ft deep) -->
+      <!-- Building exterior at X=27, so kitchen X∈[20,27] = 7 ft... need 8 ft clear. -->
+      <!-- Wall thickness 0.75 ft: exterior wall at X=27, interior wall at X=27-0.75=26.25. -->
+      <!-- Kitchen clear width 8 ft: interior wall at X=20, exterior interior wall at X=28. -->
+      <!-- This means building needs X∈[3,28.75] ≈ 25.75 ft wide. Approximate: use 26 ft. -->
+      <!-- For this reference, kitchen clear X∈[20,28], with exterior wall at X≈28.75. -->
+      <rect class="room" x="200" y="50" width="80" height="100" data-room="kitchen" />
+      <text x="240" y="100" class="room-text">Kitchen<br/>8′ × 10′</text>
+
+      <!-- Kitchen west wall (shared with living): X=20, Z∈[5,15] -->
+      <!-- No door between living & kitchen in forbidden list, but open flow adjacency required -->
+      <!-- Mark as adjacency-only (no door icon) -->
+
+      <!-- Master Bedroom: 12 × 14 ft clear, southwest quadrant -->
+      <rect class="room" x="300" y="50" width="120" height="140" data-room="master" />
+      <text x="360" y="100" class="room-text">Master Bedroom<br/>12′ × 14′</text>
+
+      <!-- En suite bathroom: 6 × 8 ft, attached to master -->
+      <rect class="room" x="320" y="50" width="60" height="80" data-room="ensuite" />
+      <text x="350" y="90" class="room-text">En Suite Bath<br/>6′ × 8′</text>
+
+      <!-- Bedroom 2: 10 × 12 ft clear, northeast quadrant -->
+      <rect class="room" x="440" y="50" width="100" height="120" data-room="bed2" />
+      <text x="490" y="100" class="room-text">Bedroom 2<br/>10′ × 12′</text>
+
+      <!-- Shared bathroom: 6 × 8 ft, between bedroom 2 and corridor -->
+      <rect class="room" x="520" y="50" width="60" height="80" data-room="shared-bath" />
+      <text x="550" y="90" class="room-text">Bathroom<br/>6′ × 8′</text>
+
+      <!-- === CORRIDOR: 3.5 ft wide spine === -->
+      <!-- Circulation path connects rooms via doors -->
+      <!-- Corridor width: 3.5 ft = 35 SVG units -->
+
+      <!-- Master bedroom door into corridor -->
+      <polygon class="door" points="410,70 420,70 420,60 410,60" />
+      <text x="415" y="65" class="door-text">3′ Door</text>
+
+      <!-- Bedroom 2 door into corridor -->
+      <polygon class="door" points="530,110 540,110 540,100 530,100" />
+      <text x="535" y="105" class="door-text">3′ Door</text>
+
+      <!-- Shared bathroom door -->
+      <polygon class="door" points="570,90 580,90 580,80 570,80" />
+      <text x="575" y="85" class="door-text">3′ Door</text>
+
+      <!-- === WINDOWS (on exterior walls only) === -->
+
+      <!-- Living south wall window: centered, 4 ft wide -->
+      <rect class="window" x="110" y="35" width="40" height="8" />
+      <text x="115" y="40" class="window-text">4′ Window</text>
+
+      <!-- Kitchen east wall window -->
+      <rect class="window" x="260" y="70" width="30" height="8" />
+      <text x="265" y="75" class="window-text">3′ Window</text>
+
+      <!-- Master east wall window -->
+      <rect class="window" x="400" y="70" width="30" height="8" />
+      <text x="405" y="75" class="window-text">3′ Window</text>
+
+      <!-- Bedroom 2 east wall window -->
+      <rect class="window" x="520" y="100" width="30" height="8" />
+      <text x="525" y="105" class="window-text">3′ Window</text>
+
+      <!-- === DOOR SWING INDICATORS (small arcs) === -->
+
+      <!-- Entrance door: swings north (into living) -->
+      <path class="annotation" d="M130,45 C135,40 140,45 140,45" stroke="#f5c542" stroke-width="1.5" fill="none"/>
+      <text x="145" y="43" class="annotation">↑ Into living</text>
+
+      <!-- Master door: swings west (into master from corridor) -->
+      <path class="annotation" d="M410,70 C405,75 405,70 405,70" stroke="#f5c542" stroke-width="1.5" fill="none"/>
+      <text x="410" y="73" class="annotation">← Into master</text>
+
+      <!-- Bedroom 2 door: swings east (into bedroom) -->
+      <path class="annotation" d="M530,110 C535,115 540,110 540,110" stroke="#f5c542" stroke-width="1.5" fill="none"/>
+      <text x="545" y="113" class="annotation">→ Into bedroom</text>
+
+      <!-- Shared bath door: swings west -->
+      <path class="annotation" d="M570,90 C565,95 565,90 565,90" stroke="#f5c542" stroke-width="1.5" fill="none"/>
+      <text x="565" y="93" class="annotation">← Into bath</text>
+
+      <!-- === ROOM ACCESS RELATIONSHIPS (annotated) === -->
+
+      <!-- Living ↔ Kitchen: open flow adjacency -->
+      <line x1="200" y1="95" x2="200" y2="130" stroke="#ffb300" stroke-width="2" stroke-dasharray="5,3"/>
+      <text x="185" y="110" class="annotation">Open flow</text>
+      <text x="215" y="110" class="annotation">↔ Kitchen</text>
+
+      <!-- Living ↔ Corridor: required adjacency -->
+      <line x1="140" y1="130" x2="140" y2="170" stroke="#ffb300" stroke-width="2" stroke-dasharray="5,3"/>
+      <text x="120" y="150" class="annotation">Adjacency</text>
+      <text x="160" y="150" class="annotation">↔ Corridor</text>
+
+      <!-- Master ↔ En Suite: exclusive access (door, mandatory) -->
+      <line x1="360" y1="95" x2="360" y2="130" stroke="#ffb300" stroke-width="2" stroke-dasharray="8,4"/>
+      <text x="340" y="115" class="annotation">Exclusive</text>
+      <text x="380" y="115" class="annotation">↔ En Suite</text>
+
+      <!-- Corridor ↔ Bedroom 2: required adjacency -->
+      <line x1="530" y1="130" x2="530" y2="170" stroke="#ffb300" stroke-width="2" stroke-dasharray="5,3"/>
+      <text x="510" y="150" class="annotation">Adjacency</text>
+      <text x="550" y="150" class="annotation">↔ Bedroom 2</text>
+
+      <!-- Corridor ↔ Bath: required adjacency -->
+      <line x1="570" y1="130" x2="570" y2="170" stroke="#ffb300" stroke-width="2" stroke-dasharray="5,3"/>
+      <text x="550" y="150" class="annotation">↔ Bath</text>
+
+      <!-- === DIMENSION ANNOTATIONS === -->
+
+      <!-- Plot dimensions -->
+      <line x1="0" y1="0" x2="300" y2="0" stroke="#6d6d6d" stroke-width="1" stroke-dasharray="2,2"/>
+      <text x="150" y="10" class="annotation">30 ft</text>
+      <line x1="0" y1="0" x2="0" y2="400" stroke="#6d6d6d" stroke-width="1" stroke-dasharray="2,2"/>
+      <text x="15" y="200" class="annotation" transform="rotate(-90 15 200)">40 ft</text>
+
+      <!-- Building envelope dash -->
+      <line x1="30" y1="5" x2="210" y2="5" stroke="#6d6d6d" stroke-width="1" stroke-dasharray="3,3"/>
+      <text x="120" y="0" class="annotation">24 ft</text>
+      <line x1="30" y1="5" x2="30" y2="305" stroke="#6d6d6d" stroke-width="1" stroke-dasharray="3,3"/>
+      <text x="5" y="155" class="annotation" transform="rotate(-90 5 155)">30 ft</text>
+
+      <!-- Room clear dimensions -->
+      <!-- Living: 12 × 14 -->
+      <line x1="80" y1="50" x2="200" y1="50" stroke="#1565c0" stroke-width="1"/>
+      <text x="140" y="45" class="annotation">12 ft</text>
+      <line x1="80" y1="50" x2="80" y2="190" stroke="#1565c0" stroke-width="1"/>
+      <text x="75" y="100" class="annotation">14 ft</text>
+
+      <!-- Kitchen: 8 × 10 -->
+      <line x1="200" y1="50" x2="280" y1="50" stroke="#1565c0" stroke-width="1"/>
+      <text x="240" y="45" class="annotation">8 ft</text>
+      <line x1="200" y1="50" x2="200" y2="150" stroke="#1565c0" stroke-width="1"/>
+      <text x="195" y="100" class="annotation">10 ft</text>
+
+      <!-- Master: 12 × 14 -->
+      <line x1="300" y1="50" x2="420" y1="50" stroke="#1565c0" stroke-width="1"/>
+      <text x="360" y="45" class="annotation">12 ft</text>
+      <line x1="300" y1="50" x2="300" y2="190" stroke="#1565c0" stroke-width="1"/>
+      <text x="295" y="100" class="annotation">14 ft</text>
+
+      <!-- Bedroom 2: 10 × 12 -->
+      <line x1="440" y1="50" x2="540" y1="50" stroke="#1565c0" stroke-width="1"/>
+      <text x="490" y="45" class="annotation">10 ft</text>
+      <line x1="440" y1="50" x2="440" y2="170" stroke="#1565c0" stroke-width="1"/>
+      <text x="435" y="100" class="annotation">12 ft</text>
+
+      <!-- Bathroom: 6 × 8 -->
+      <line x1="520" y1="50" x2="580" y1="50" stroke="#1565c0" stroke-width="1"/>
+      <text x="550" y="45" class="annotation">6 ft</text>
+      <line x1="520" y1="50" x2="520" y2="130" stroke="#1565c0" stroke-width="1"/>
+      <text x="515" y="100" class="annotation">8 ft</text>
+
+      <!-- Corridor width: 3.5 ft -->
+      <line x1="280" y1="150" x2="300" y2="150" stroke="#6a1b9a" stroke-width="3.5"/>
+      <text x="290" y="145" class="annotation">3.5′ Corridor</text>
+
+      <!-- === NOTES SECTION === -->
+      <div class="notes">
+        <strong>NOTES:</strong>
+        <ol>
+          <li><strong>Clear internal dimensions</strong>: Room rectangles represent clear interior space. Walls (exterior 0.75 ft, interior 0.5–0.75 ft) built outward from clear faces. Total building footprint exceeds sum of clear room areas.</li>
+          <li><strong>Physical adjacency ≠ automatic door</strong>: Required adjacency ensures shared wall ≥3 ft. Door placement is separate (see door icons). Not every adjacency gets a door.</li>
+          <li><strong>Forbidden adjacencies</strong>: Kitchen ↔ Bathroom must not share any wall segment. Kitchen ↔ Bedroom 2 direct door access forbidden.</li>
+          <li><strong>Entrance</strong>: 3.5 ft door on living room south wall (plot boundary Z=0). Swings into living.</li>
+          <li><strong>Circulation</strong>: 3.5 ft clear corridor width mandatory. Corridor connects all rooms via doors. Does NOT include furniture clearance zone.</li>
+          <li><strong>Windows</strong>: Only on exterior walls. Living (south), Kitchen (east), Master (east), Bedroom 2 (east).</li>
+          <li><strong>Setbacks</strong>: Front 5 ft, Rear 5 ft, Sides 3 ft each. Requires human approval. Building envelope 24×30 ft after setbacks.</li>
+          <li><strong>Door widths</strong>: Entrance 3.5 ft, Interior doors 3 ft. Swings indicate direction.</li>
+          <li><strong>This is a REFERENCE layout</strong>, not the generation algorithm. The solver must produce architecturally valid plans that meet these acceptance criteria, not copy this arrangement.</li>
+        </ol>
+      </div>
+    </svg>
+  </div>
+
+  <div class="legend">
+    <span class="swatch" style="background: #2c3e50;"></span> Plot boundary
+    <span class="swatch" style="background: #c62828;"></span> Exterior wall (0.75 ft)
+    <span class="swatch" style="background: #d32f2f;"></span> Interior/partition wall
+    <span class="swatch" style="background: #1565c0;"></span> Room (clear internal)
+    <span class="swatch" style="background: #ffb300;"></span> Door
+    <span class="swatch" style="background: #42a5f5;"></span> Window
+    <span class="swatch" style="background: #6a1b9a;"></span> Corridor (3.5 ft)
+  </div>
+
+  <footer>
+    ArchAI Milestone 0 — Reference Floor Plan for 2BHK Acceptance Testing<br/>
+    Plot: 30′ × 40′ | Building: 24′ × 30′ (after setbacks) | Scale: 1 unit = 1 ft
+  </footer>
+</div>
+</body>
+</html>
