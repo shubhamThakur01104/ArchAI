@@ -415,6 +415,27 @@ def generate_floorplan(
     adjacency_validation = result.get("adjacency_validation", {"passed": True, "errors": []})
     conceptual_warnings = result.get("conceptual_warnings", [])
 
+    # Build the actual architectural drawing before publishing success.
+    from archai.layout.drawing_intent import plan_drawing_inputs
+    from archai.layout.drawing_pipeline import build_drawing
+    drawing_dir = output_dir / base_name
+    validate_output_path(output_dir, drawing_dir / 'floorplan.dxf')
+    try:
+        inputs = plan_drawing_inputs(
+            placed_rooms, validated_plot_width, validated_plot_length,
+            entrance_room=entrance_room_id, road_side=entrance_boundary,
+            allowed_bounds=envelope, ownership=explicit_ownership)
+        drawing = build_drawing(
+            validated_plot_width, validated_plot_length, placed_rooms, drawing_dir,
+            allowed_bounds=envelope, **inputs)
+    except Exception as exc:
+        return _error_result("error", f"Architectural drawing failed: {exc}", start_time,
+                             rooms=placed_rooms, validation=validation_result)
+    dxf_path = drawing_dir / 'floorplan.dxf'
+    dxf_success = dxf_path.is_file()
+    if not dxf_success:
+        return _error_result("error", "DXF export failed", start_time)
+
     # Save JSON
     json_data = {
         "plot": {"width": validated_plot_width, "length": validated_plot_length},
@@ -428,12 +449,9 @@ def generate_floorplan(
         "conceptual_warnings": conceptual_warnings,
         "conceptual_mode": conceptual_design_mode,
     }
-    json_path.write_text(json.dumps(json_data, indent=2))
-
-    # Export DXF
-    dxf_success = export_layout_dxf(validated_plot_width, validated_plot_length, placed_rooms, str(dxf_path), allowed_bounds=envelope)
-    if not dxf_success:
-        return _error_result("error", "DXF export failed", start_time)
+    json_data['drawing'] = drawing
+    json_data['auto_added_rooms'] = result.get('auto_added_rooms', [])
+    json_path.write_text(json.dumps(json_data, indent=2), encoding='utf-8')
 
     return {
         "success": True,
@@ -446,7 +464,12 @@ def generate_floorplan(
         "adjacency_validation": adjacency_validation,
         "conceptual_warnings": conceptual_warnings,
         "conceptual_mode": conceptual_design_mode,
+        "drawing_requires_review": drawing["requires_review"],
+        "auto_added_rooms": result.get("auto_added_rooms", []),
         "output_files": {
+            "report_path": str(drawing_dir / "report.json"),
+            "svg_path": str(drawing_dir / "floorplan.svg"),
+            "html_path": str(drawing_dir / "floorplan.html"),
             "json_path": str(json_path),
             "dxf_path": str(dxf_path) if dxf_success else None,
         },
