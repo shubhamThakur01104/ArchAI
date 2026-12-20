@@ -89,7 +89,7 @@ class LayoutSolver:
                                 entrance_room_id: str = None,
                                 entrance_boundary: str = None,
                                 opening_width_ft: float = 3.0,
-                                conceptual_design_mode: bool = False) -> Dict[str, Any]:
+                                conceptual_design_mode: bool = False, *, allowed_bounds=None) -> Dict[str, Any]:
         """
         Solve room placement with required and forbidden adjacency constraints.
 
@@ -142,6 +142,9 @@ class LayoutSolver:
 
         # Get all selected topology candidates from the optimizer
         room_specs = base_floor_data['rooms']
+        if allowed_bounds is not None:
+            base_floor_data['allowed_bounds'] = allowed_bounds
+
         contract = self._build_intent_contract(rooms, required_adjacencies, forbidden_adjacencies, entrance_room_id)
         topo_candidates = generate_topology_candidates(room_specs, contract, count=4)
         selected = optimize_topologies(topo_candidates, contract, keep=2)
@@ -169,6 +172,13 @@ class LayoutSolver:
             placed_rooms = result.get('resolved_rooms', [])
             validation = result.get('validation', {'passed': False, 'errors': ['Solver infeasible']})
 
+            from .validator import validate_physical_geometry
+            envelope = result.get('allowed_bounds', allowed_bounds)
+            physical = validate_physical_geometry(plot_width, plot_length, placed_rooms, allowed_bounds=envelope)
+            validation = dict(validation)
+            validation['passed'] = validation.get('passed', False) and physical['valid']
+            validation['errors'] = list(validation.get('errors', [])) + physical['errors']
+
             # Build lookup with original room specs (which contain assigned_to, bathroom_role, etc.)
             orig_rooms_by_id = {r['id']: r for r in rooms}
 
@@ -177,7 +187,7 @@ class LayoutSolver:
                 placed_rooms, required_adjacencies, forbidden_adjacencies,
                 entrance_room_id, entrance_boundary, opening_width_ft,
                 plot_width, plot_length,
-                orig_rooms_by_id
+                orig_rooms_by_id, allowed_bounds=envelope
             )
 
             # Combine validation results
@@ -226,6 +236,7 @@ class LayoutSolver:
             'validation': {'passed': overall_passed, 'errors': all_errors},
             'adjacency_validation': adjacency_validation,
             'candidate': final_candidate,
+            'allowed_bounds': envelope,
             'conceptual_warnings': conceptual_warnings,
             'topology_attempts': candidate_results,
         }
@@ -414,7 +425,7 @@ class LayoutSolver:
                                opening_width_ft: float = 3.0,
                                plot_width: float = None,
                                plot_length: float = None,
-                               orig_rooms_by_id: Dict[str, Any] = None) -> Dict[str, Any]:
+                               orig_rooms_by_id: Dict[str, Any] = None, *, allowed_bounds=None) -> Dict[str, Any]:
         """Independently validate required and forbidden adjacencies after solving.
 
         Required adjacency: shared boundary segment >= 1.0 ft (corner contact alone does not qualify)
@@ -524,7 +535,7 @@ class LayoutSolver:
                 errors.append(f"Entrance room '{entrance_room_id}' not found in solution")
             else:
                 entrance_room = placed_rooms_by_id[entrance_room_id]
-                if not _entrance_touches_boundary(entrance_room, entrance_boundary, plot_width, plot_length, opening_width_ft):
+                if not _entrance_touches_boundary(entrance_room, entrance_boundary, plot_width, plot_length, opening_width_ft, allowed_bounds=allowed_bounds):
                     errors.append(
                         f"Entrance room '{entrance_room_id}' ({entrance_room['type']}) does not touch "
                         f"the specified '{entrance_boundary}' boundary with sufficient opening ({opening_width_ft} ft). "
@@ -621,9 +632,10 @@ class LayoutSolver:
 
 def _entrance_touches_boundary(room: Dict[str, Any], boundary: str,
                                 plot_width: float, plot_length: float,
-                                min_opening_ft: float) -> bool:
+                                min_opening_ft: float, *, allowed_bounds=None) -> bool:
     """Check if entrance room touches the specified plot boundary with sufficient width."""
-    TOL = 0.05
+    TOL = 0.125 + 1e-6
+    bx, bz, bX, bZ = allowed_bounds or (0, 0, plot_width, plot_length)
     x, z = room['x'], room['z']
     w, l = room['width'], room['length']
     x2, z2 = x + w, z + l
@@ -647,19 +659,19 @@ def _entrance_touches_boundary(room: Dict[str, Any], boundary: str,
 
     if boundary in ('south', 'front') or coord_match(z_val, 0.0):
         # Room must touch z=0 boundary
-        if abs(z) > TOL:
+        if abs(z - (bz + 0.75)) > TOL:
             return False
         return w >= min_opening_ft
     elif boundary in ('north', 'back') or coord_match(z_val, plot_length):
-        if abs(z2 - plot_length) > TOL:
+        if abs(z2 - (bZ - 0.75)) > TOL:
             return False
         return w >= min_opening_ft
     elif boundary in ('west', 'left') or coord_match(x_val, 0.0):
-        if abs(x) > TOL:
+        if abs(x - (bx + 0.75)) > TOL:
             return False
         return l >= min_opening_ft
     elif boundary in ('east', 'right') or coord_match(x_val, plot_width):
-        if abs(x2 - plot_width) > TOL:
+        if abs(x2 - (bX - 0.75)) > TOL:
             return False
         return l >= min_opening_ft
     return False
