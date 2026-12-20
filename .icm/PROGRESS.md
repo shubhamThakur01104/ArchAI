@@ -139,3 +139,8 @@
 - Master corrections: 4ac275c restores main.py and vertical dimension angle; f1f9d81 selects unique privacy-safe door tree; a7277db removes post-solver coordinate nudging; a98e344 fixes electrical test import. Source changes confirmed, runtime results not yet verified.
 - Next: local Claude Code pulls master, runs full suite and generates CASE A editable DXF. User inspects in LibreCAD before further benchmarks. Advanced modules and knowledge engine remain unverified end-to-end.
 - ICM synchronization is documentation-only; use ROOT_MAP.md and relevant context files. Preserve output/.projects and design_knowledge/.compiled during cleanup.
+
+## Post-correction regression batch (2026-12-21)
+- Local report at 0f037df: 155 passed, 15 failed, no collection errors. CASE A generated valid editable DXF with independent bathroom access; LibreCAD visual review pending.
+- 817ed2d restores floorplan TOOL_SPEC and registration. Standalone entry selection in drawing_intent.py and ec1ee54/a7e3d16 permit standalone private room entrance without relaxing multi-room privacy. 27ba767 reserves conservative furniture clearance for bounds-only doors. 13c1bfd restores successful response elapsed time.
+- Runtime testing deferred to Claude Code. Remaining blockers: solver exception versus structured failure contract; bedroom+kitchen-only request lacks safe public hub; common-bath test assumes adjacency means exclusive access; exterior wall assertions contradict exterior footprint; legacy zero-gap DXF fixture conflicts with physical partition spacing. Do not weaken tests or physical rules to force green results. Obtain explicit contract decisions before changing these behaviors.
