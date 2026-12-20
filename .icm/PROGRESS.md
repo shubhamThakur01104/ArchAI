@@ -79,3 +79,9 @@
 - agent.py registers the tool and instructs the agent to request explicit designer inputs. No solver or drawing pipeline changes.
 - Electrical and plumbing integrated as opt-in postprocessing; logical associations only, no engineered wiring or pipe routes. Independent overlays do not coordinate cross-service clashes. Source DXF and JSON are assumed to belong to the same generation; room geometry verification does not establish opening/furniture consistency after manual edits.
 - Runtime and visual verification deferred; no tests or sample DXFs generated.
+
+## Multistorey and staircase integration (2026-12-20)
+- Branch feature/multistorey-stairs based on feature/building-services.
+- Added tools/multistorey_planner.py and agent registration; reuse plan_building, plan_stair and export_floor_stairs for saved solved floors with explicit elevations, footprint bounds and aligned reservations.
+- Verify saved room geometry, common plot dimensions and available obstacle bounds; export separate stair DXFs and building JSON report. No solver changes or automatic staircase reservation, slab cutting, headroom or egress verification. Coordinate alignment and footprint inputs require designer confirmation.
+- Implementation only; runtime and visual checks deferred. No tests, dependencies or sample drawings added.
