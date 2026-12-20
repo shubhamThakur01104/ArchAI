@@ -3,6 +3,7 @@
 **Purpose:** Independent verification of solved layouts (dimensions, bounds, overlaps) and of wall/boundary geometry, separate from the solver's own model.
 
 ## Implementation paths
+- `archai/layout/rule_verification.py:verify_architectural_rules()` — model-level ARC-001–012 diagnostics, called by `drawing_pipeline.py:build_drawing()`; unified package gates known violations.
 - `archai/layout/validator.py` — `validate_layout`, `validate_room_dimensions`, `validate_bounds`, `validate_no_overlaps`
 - `archai/homeai/geometry_validator.py` — independent physical geometry validation module
 - `archai/layout/drawing_quality.py` — `evaluate_drawing(report, plot_width, plot_length, *, window_required=())`
@@ -24,6 +25,9 @@
 - All dimensions in feet; tolerances 0.01 ft; exact-match within quarter-foot precision
 - Validation is independent of the solver — solver constraints do not substitute for validation
 - Collision checks use opening geometry (swing bounds, furniture footprints)
+
+## Verification status
+- Prior local report: standalone DXF checks passed; full generation blocked by mirrored door pairs. Post-fix regression and LibreCAD checks pending. Rule diagnostics distinguish known violations from unverified checks.
 
 ## Known limitations
 - Conceptual design mode treats architectural defaults as recommendations only; not verified for building-code compliance
