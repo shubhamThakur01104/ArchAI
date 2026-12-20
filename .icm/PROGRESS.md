@@ -121,3 +121,7 @@
 ## Unified project generation (2026-12-21)
 - feature/unified-project based on feature/conversational-revisions. tools/unified_project.py coordinates one validated architectural source and optional electrical, plumbing, structural, elevation, quantity and cost stages; records per-stage failures and unique package manifest. Agent approve package CODE generates base and missing-input manifest, then existing tools handle explicit designer inputs on same folder. Direct Python package API accepts module options.
 - Agent does not yet consolidate subsequent standalone stage outputs into the initial manifest. Single-storey conceptual only; no cross-discipline clash checking or engineering approval. No tests or sample DXFs generated.
+
+## Architectural rule verification (2026-12-21)
+- feature/architectural-verification based on feature/unified-project. Rule diagnostics ARC-001–012 use actual opening hosts, privacy-safe graph, cut wall cells and existing circulation diagnostics. Unsupported visual and ventilation checks explicitly unverified. Drawing report flags known violations; unified package blocks downstream generation on known violations or missing rule report. No solver changes. Rulebook remains on separate docs branch.
+- No statutory compliance, visual certification or automatic repair implied. Runtime and LibreCAD checks deferred.
