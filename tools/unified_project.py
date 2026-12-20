@@ -29,6 +29,14 @@ def generate_project_package(request, options=None):
         stages.update({k:{"status":"blocked"} for k in modules})
         summary["error"]="Architectural DXF verification failed"
         return summary
+    saved=json.loads(Path(result["output_files"]["report_path"]).read_text(encoding="utf-8"))
+    rules=saved.get("architectural_rules")
+    summary["architectural_rules"]=rules
+    if not rules or rules["known_violations"]:
+        stages.update({k:{"status":"blocked"} for k in (*modules,"cost")})
+        summary["status"]="architectural_review_required"
+        summary["source_dxf"]=str(base)
+        return summary
     folder=base.parent.name
     summary["source_dxf"]=str(base)
     summary["floorplan_folder"]=folder
