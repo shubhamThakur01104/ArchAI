@@ -6,6 +6,7 @@ into a single tool for natural language floorplan generation.
 
 import json
 import time
+from tempfile import TemporaryDirectory
 from pathlib import Path
 from typing import Dict, Any, List
 
@@ -44,14 +45,18 @@ def _next_sequence(output_dir: Path) -> int:
     return highest + 1
 
 
-def _build_result_folder(plot_width: float, plot_length: float, room_count: int,
-                        entrance_boundary: str) -> str:
-    """Build the result folder name: <sequence>_<layout>_<plot-size>_<facing>."""
-    layout = {1: "1BHK", 2: "2BHK", 3: "3BHK", 4: "4BHK"}.get(
-        room_count, f"{room_count}_rooms")
-    facing = (entrance_boundary or "South").strip().title()
-    plot_size = f"{plot_width:.0f}x{plot_length:.0f}"
-    return f"{_next_sequence(output_dir=Path(OUTPUT_DIR))}_{layout}_{plot_size}_{facing}"
+def _build_result_folder(plot_width: float, plot_length: float, rooms: List[Dict[str, Any]],
+                         entrance_boundary: str, sequence: int) -> str:
+    """Name a result using room types and the actual entrance direction."""
+    types = [r["type"].strip().lower() for r in rooms]
+    bedrooms = sum("bed" in t for t in types)
+    complete_home = (bedrooms and any("living" in t for t in types)
+                     and any("kitchen" in t for t in types)
+                     and any("bath" in t or "toilet" in t for t in types))
+    layout = f"{bedrooms}BHK" if complete_home else f"{len(rooms)}Room"
+    facing = entrance_boundary.title()
+    plot_size = f"{plot_width:g}x{plot_length:g}"
+    return f"{sequence:02d}_{layout}_{plot_size}_{facing}"
 
 
 def generate_floorplan(
@@ -405,38 +410,51 @@ def generate_floorplan(
     output_dir = OUTPUT_DIR
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    folder_name = _build_result_folder(
-        validated_plot_width, validated_plot_length, len(placed_rooms), entrance_boundary)
-
-    result_dir = output_dir / folder_name
-    result_dir.mkdir(exist_ok=True)
-
-    # DXF under result dir
-    dxf_path = result_dir / "floorplan.dxf"
-
-    # Include adjacency validation in results
     adjacency_validation = result.get("adjacency_validation", {"passed": True, "errors": []})
     conceptual_warnings = result.get("conceptual_warnings", [])
 
-    # Build the actual architectural drawing before publishing success.
     from archai.layout.drawing_intent import plan_drawing_inputs
     from archai.layout.drawing_pipeline import build_drawing
-    drawing_dir = result_dir
-    validate_output_path(output_dir, drawing_dir / 'floorplan.dxf')
     try:
         inputs = plan_drawing_inputs(
             placed_rooms, validated_plot_width, validated_plot_length,
             entrance_room=entrance_room_id, road_side=entrance_boundary,
             allowed_bounds=envelope, ownership=explicit_ownership)
-        drawing = build_drawing(
-            validated_plot_width, validated_plot_length, placed_rooms, drawing_dir,
-            allowed_bounds=envelope, **inputs)
+        # Stage only this run's files; failed drawing attempts leave no result folder.
+        with TemporaryDirectory(prefix=".pending_", dir=output_dir) as staging:
+            stage = Path(staging)
+            drawing = build_drawing(
+                validated_plot_width, validated_plot_length, placed_rooms, stage,
+                allowed_bounds=envelope, **inputs)
+            if not (stage / "floorplan.dxf").is_file():
+                raise ValueError("DXF export failed")
+            sequence = _next_sequence(output_dir)
+            for _ in range(10):
+                folder_name = _build_result_folder(
+                    validated_plot_width, validated_plot_length, placed_rooms,
+                    drawing["entrance_side"], sequence)
+                result_dir = output_dir / folder_name
+                validate_output_path(output_dir, result_dir)
+                try:
+                    result_dir.mkdir(exist_ok=False)
+                    break
+                except FileExistsError:
+                    sequence = _next_sequence(output_dir)
+            else:
+                raise ValueError("Could not reserve a unique result folder")
+            for old, new in (
+                ("floorplan.dxf", f"{folder_name}.dxf"),
+                ("floorplan.svg", f"{folder_name}.svg"),
+                ("floorplan.html", f"{folder_name}.html"),
+                ("report.json", f"{folder_name}_report.json"),
+            ):
+                (stage / old).rename(result_dir / new)
     except Exception as exc:
         return _error_result("error", f"Architectural drawing failed: {exc}", start_time,
                              rooms=placed_rooms, validation=validation_result)
+    drawing_dir = result_dir
+    dxf_path = result_dir / f"{folder_name}.dxf"
     dxf_success = dxf_path.is_file()
-    if not dxf_success:
-        return _error_result("error", "DXF export failed", start_time)
 
     # Save JSON
     json_data = {
@@ -453,7 +471,7 @@ def generate_floorplan(
     }
     json_data['drawing'] = drawing
     json_data['auto_added_rooms'] = result.get('auto_added_rooms', [])
-    json_path = result_dir / "floorplan.json"
+    json_path = result_dir / f"{folder_name}.json"
     validate_output_path(output_dir, json_path)
     json_path.write_text(json.dumps(json_data, indent=2), encoding='utf-8')
 
@@ -471,9 +489,9 @@ def generate_floorplan(
         "drawing_requires_review": drawing["requires_review"],
         "auto_added_rooms": result.get("auto_added_rooms", []),
         "output_files": {
-            "report_path": str(drawing_dir / "report.json"),
-            "svg_path": str(drawing_dir / "floorplan.svg"),
-            "html_path": str(drawing_dir / "floorplan.html"),
+            "report_path": str(drawing_dir / f"{folder_name}_report.json"),
+            "svg_path": str(drawing_dir / f"{folder_name}.svg"),
+            "html_path": str(drawing_dir / f"{folder_name}.html"),
             "json_path": str(json_path),
             "dxf_path": str(dxf_path) if dxf_success else None,
         },
