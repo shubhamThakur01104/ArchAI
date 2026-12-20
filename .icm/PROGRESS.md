@@ -85,3 +85,9 @@
 - Added tools/multistorey_planner.py and agent registration; reuse plan_building, plan_stair and export_floor_stairs for saved solved floors with explicit elevations, footprint bounds and aligned reservations.
 - Verify saved room geometry, common plot dimensions and available obstacle bounds; export separate stair DXFs and building JSON report. No solver changes or automatic staircase reservation, slab cutting, headroom or egress verification. Coordinate alignment and footprint inputs require designer confirmation.
 - Implementation only; runtime and visual checks deferred. No tests, dependencies or sample drawings added.
+
+## Structural and estimation integration (2026-12-20)
+- Branch feature/structure-estimation based on feature/multistorey-stairs.
+- Added tools/construction_planner.py and agent registration: explicit structural grid/member dimensions, conflict reporting, separate conceptual structural DXF, quantity and optional rate-based cost report.
+- Current drawing report lacks wall cells; reconstruct default wall geometry and compare saved opening bounds before takeoff. Not a measured DXF takeoff; no automatic concrete volume aggregation, member sizing, structural analysis or market rate lookup.
+- Structural export blocked on reported geometry conflicts. No solver or drawing pipeline changes; runtime/visual verification deferred, no tests or sample drawings added.
