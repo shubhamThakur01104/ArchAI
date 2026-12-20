@@ -128,4 +128,7 @@
 
 ## Architectural knowledge engine (2026-12-21)
 - feature/architectural-knowledge based on feature/architectural-verification. Natural-language Markdown and conversational proposals, exact source quotations, explicit confirmation, local compiled records, opposing adjacency conflict checks and agent request gate for required unconditional layout minima and adjacency. No solver edits.
-- Unsupported required rules block agent generation; no rule replacement/removal workflow yet. Preferences advisory, conditions and elevation geometry unsupported, direct Python/CAD APIs bypass gate. Runtime tests deferred.
+- Unsupported required rules block agent generation; rule replacement/removal added on feature/knowledge-revisions. Preferences advisory, conditions and elevation geometry unsupported, direct Python/CAD APIs bypass gate. Runtime tests deferred.
+
+## Knowledge revisions
+- Append-only replacement and retirement events, explicit confirmation, stale proposal detection, active rules and history commands. Single-user storage; concurrent confirmation not atomic across processes. Runtime verification deferred.
