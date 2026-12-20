@@ -16,6 +16,7 @@ from dotenv import load_dotenv
 from openai import OpenAI, APITimeoutError, APIConnectionError, RateLimitError
 
 from tools.registry import registry, ToolSpec
+from tools.requirements_interview import RequirementsInterview
 from tools.dxf_generator import TOOL_SPECS as DXF_TOOL_SPECS, calculate_area, create_room_dxf
 from tools.floorplan_generator import TOOL_SPEC as FLOORPLAN_TOOL_SPEC, generate_floorplan
 from tools.cad_tools import TOOL_SPECS as CAD_TOOL_SPECS
@@ -97,6 +98,9 @@ You have access to the following tools:
 
 **Single Room DXF (Legacy - creates new file each time):**
 2. create_room_dxf(name, width, length) - Create a DXF drawing of a single rectangular room with dimensions, labels, and area
+
+**Requirements interview (mandatory for multi-room generation):**
+Call update_requirements with only newly supplied or explicitly proposed values. Preserve prior answers. Ask relevant missing questions in small groups: occupants, accessibility, parking, floors, kitchen style, ventilation, Vastu, budget and future expansion when relevant. Record unsupported or conflicting requirements in unresolved; never remove them without user agreement. Proposed room sizes and assumptions must be shown before approval. When ready, show the entire request and context, and tell the user to type approve followed by the returned approval code. Never call generate_floorplan before that explicit user action. After approval pass exactly the saved request, without adding defaults. For a new project reset the interview.
 
 **Multi-room Floorplan Layout:**
 3. generate_floorplan(plot_width, plot_length, rooms, required_adjacencies, forbidden_adjacencies) - Generate a multi-room floorplan layout on a rectangular plot
@@ -198,6 +202,7 @@ class ArchAIAgent:
         self.messages: List[Dict[str, Any]] = [
             {"role": "system", "content": SYSTEM_PROMPT}
         ]
+        self.requirements = RequirementsInterview()
         self.max_tool_iterations = 5  # Prevent infinite loops
 
     def add_user_message(self, content: str) -> None:
@@ -227,7 +232,7 @@ class ArchAIAgent:
             resp = self.client.chat.completions.create(
                 model=MODEL,
                 messages=self.messages,
-                tools=tools or registry.to_openai_tools(),
+                tools=tools or (registry.to_openai_tools() + [{"type":"function","function":{"name":"update_requirements","description":"Update or inspect session requirements; unresolved is the complete list of unsupported or conflicting requirements still awaiting resolution.","parameters":{"type":"object","properties":{"request":{"type":"object"},"context":{"type":"object"},"unresolved":{"type":"array","items":{"type":"string"}},"reset":{"type":"boolean"}}}}}]),
                 tool_choice=tool_choice,
             )
             elapsed = time.perf_counter() - start_time
@@ -262,6 +267,10 @@ class ArchAIAgent:
         start_time = time.perf_counter()
         logger.info("Tool execution started: %s(args=%s)", name, args)
         try:
+            if name == "update_requirements":
+                return self.requirements.update(**args)
+            if name == "generate_floorplan" and not self.requirements.authorize(args):
+                return {"success": False, "error": "Requirements approval required or arguments differ from approved request", "interview": self.requirements.status()}
             result = registry.execute(name, args)
             elapsed = time.perf_counter() - start_time
             logger.info("Tool execution completed: %s in %.2fs -> %s", name, elapsed, "success" if result.get("success") else "error")
@@ -280,7 +289,12 @@ class ArchAIAgent:
 
         Returns the final assistant response.
         """
-        self.add_user_message(user_input)
+        if self.requirements.confirm(user_input):
+            self.add_user_message(user_input)
+            self.messages.append({"role":"system","content":"User approved the current requirements. Call generate_floorplan with exactly this request: " + json.dumps(self.requirements.request)})
+        else:
+            self.requirements.approved = False
+            self.add_user_message(user_input)
 
         iterations = 0
         while iterations < self.max_tool_iterations:
