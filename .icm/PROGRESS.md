@@ -117,3 +117,7 @@
 ## Conversational design revisions (2026-12-21)
 - feature/conversational-revisions based on feature/project-memory. Scoped room resize/add/remove, bathroom ownership and adjacency edits via tools/design_revision.py; agent proposes revised requirements, records snapshots and requires fresh approval through existing generation gate. Original DXFs preserved by existing generator.
 - Removal rejects dependent entrance, ownership and adjacency references. Whole-layout regeneration, not direct CAD editing or position locking; downstream drawings need regeneration. Existing generic tools are not a security boundary. Runtime and visual verification deferred; no tests or samples added.
+
+## Unified project generation (2026-12-21)
+- feature/unified-project based on feature/conversational-revisions. tools/unified_project.py coordinates one validated architectural source and optional electrical, plumbing, structural, elevation, quantity and cost stages; records per-stage failures and unique package manifest. Agent approve package CODE generates base and missing-input manifest, then existing tools handle explicit designer inputs on same folder. Direct Python package API accepts module options.
+- Agent does not yet consolidate subsequent standalone stage outputs into the initial manifest. Single-storey conceptual only; no cross-discipline clash checking or engineering approval. No tests or sample DXFs generated.
