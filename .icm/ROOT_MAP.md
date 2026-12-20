@@ -65,6 +65,7 @@ Load only context documents a request names. Each is 20–40 lines.
 | Structural systems | `structural-systems.md` | `structural_*.py`, `staircase*.py` |
 | Multistorey layouts | `multistorey-staircase.md` | `archai/layout/multistorey.py` |
 | Quantity & cost estimation | `estimation-quantity.md` | `quantity_estimation.py`, `estimation_pipeline.py`, `cost_estimation.py` |
+| Exterior elevation | `drawing-exports.md` | `archai/layout/elevation.py`, `tools/elevation_generator.py` |
 | LibreCAD integration | `librecad-integration.md` | `tools/cad_tools.py` |
 
 ---
