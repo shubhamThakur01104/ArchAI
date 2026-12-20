@@ -72,3 +72,10 @@
 - ARC-010: furniture reserves doorway approach and conservative actual swing bounds, includes far-edge off-grid candidates; existing optimizer and circulation checks retained. Not a continuous accessibility certification.
 - Source inspection confirms existing drawing_pipeline calls door/window placement and cut_openings. No duplicate integration added; actual door connectivity remains Claude's work.
 - Implementation only; no runtime tests or DXFs generated. Verify with Claude and reconcile progress before merge.
+
+## Building services integration (2026-12-20)
+- Branch feature/building-services based on feature/drawing-refinements; no merges.
+- tools/building_services.py exposes generate_building_services for a saved solved floorplan, verifies base room geometry and reuses electrical/plumbing pipelines for separate editable overlays and a JSON report in a unique services subfolder.
+- agent.py registers the tool and instructs the agent to request explicit designer inputs. No solver or drawing pipeline changes.
+- Electrical and plumbing integrated as opt-in postprocessing; logical associations only, no engineered wiring or pipe routes. Independent overlays do not coordinate cross-service clashes. Source DXF and JSON are assumed to belong to the same generation; room geometry verification does not establish opening/furniture consistency after manual edits.
+- Runtime and visual verification deferred; no tests or sample DXFs generated.
