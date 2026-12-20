@@ -64,3 +64,11 @@
 - Native dimensions retained; smaller dimension text/arrows, decimal-foot precision, quick-text disabled in header, separate room name/size/area layers, adaptive label and dimension sizing.
 - Related permanent rule: ARC-011; LES-005 (docs/permanent-rulebook, not merged).
 - Status: implemented, not runtime or visually verified. No tests or sample DXFs generated per user instruction. Claude Code will generate and verify drawings later; reconcile this progress entry with its active work before merging.
+
+## Drawing refinement batch (2026-12-20)
+- Branch feature/drawing-refinements builds on feature/dxf-annotations; neither merged.
+- ARC-008 / LES-004: merge contiguous same-layer collinear DXF wall boundary segments after shared-edge cancellation; preserve gaps and layer transitions. Does not change physical wall cells or guarantee all junction defects resolved.
+- ARC-007: window placement tries alternate exposed spans when full-thickness cut validation rejects the first candidate; no change to opening policy or requested widths.
+- ARC-010: furniture reserves doorway approach and conservative actual swing bounds, includes far-edge off-grid candidates; existing optimizer and circulation checks retained. Not a continuous accessibility certification.
+- Source inspection confirms existing drawing_pipeline calls door/window placement and cut_openings. No duplicate integration added; actual door connectivity remains Claude's work.
+- Implementation only; no runtime tests or DXFs generated. Verify with Claude and reconcile progress before merge.
