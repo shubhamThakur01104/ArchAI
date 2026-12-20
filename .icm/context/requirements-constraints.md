@@ -33,3 +33,6 @@
 
 ## Conversational revisions
 - tools/design_revision.py: scoped edits on copied requirements, existing feasibility checks and fresh approval. Agent requires active project and saves changed snapshots. Natural language interpretation remains LLM-driven. No direct DXF edits or automatic rollback.
+
+## Architectural knowledge
+- tools/design_knowledge.py reads domain Markdown, validates LLM proposals, persists explicitly confirmed rules and checks agent generation requests. See design_knowledge/README.md for supported mappings and limitations.
