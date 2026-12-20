@@ -90,7 +90,7 @@ def generate_floorplan(
         opening_width_ft: Width of the entrance opening in feet (default 3.0).
         conceptual_design_mode: If True, treat architectural defaults as recommendations only;
             not verified for building-code compliance.
-        setbacks: Optional dict with 'left', 'right', 'front', 'back' keys in feet.
+        setbacks: Optional dict with 'south', 'north', 'west', 'east' keys in feet.
 
     Returns:
         Dict with floorplan results including room coordinates, validation results, and
@@ -522,3 +522,143 @@ def _error_result(
         "output_files": {},
         "solve_time_seconds": round(time.time() - start_time, 3),
     }
+
+# Public tool contract; registration is shared by direct callers and the agent.
+from .registry import registry
+
+TOOL_SPEC = {
+    "name": "generate_floorplan",
+    "description": "Generate an editable architectural floorplan from approved room dimensions and constraints in feet.",
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "plot_width": {
+                "type": "number"
+            },
+            "plot_length": {
+                "type": "number"
+            },
+            "rooms": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "id": {
+                            "type": "string"
+                        },
+                        "type": {
+                            "type": "string"
+                        },
+                        "width": {
+                            "type": "number"
+                        },
+                        "length": {
+                            "type": "number"
+                        },
+                        "bathroom_role": {
+                            "type": "string",
+                            "enum": [
+                                "attached",
+                                "common"
+                            ]
+                        },
+                        "assigned_to": {
+                            "type": "string"
+                        },
+                        "attached_to_id": {
+                            "type": "string"
+                        }
+                    },
+                    "required": [
+                        "id",
+                        "type",
+                        "width",
+                        "length"
+                    ],
+                    "additionalProperties": False
+                }
+            },
+            "required_adjacencies": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "source": {
+                            "type": "string"
+                        },
+                        "target": {
+                            "type": "string"
+                        }
+                    },
+                    "required": [
+                        "source",
+                        "target"
+                    ],
+                    "additionalProperties": False
+                }
+            },
+            "forbidden_adjacencies": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "source": {
+                            "type": "string"
+                        },
+                        "target": {
+                            "type": "string"
+                        }
+                    },
+                    "required": [
+                        "source",
+                        "target"
+                    ],
+                    "additionalProperties": False
+                }
+            },
+            "entrance_room_id": {
+                "type": "string"
+            },
+            "entrance_boundary": {
+                "type": "string"
+            },
+            "opening_width_ft": {
+                "type": "number"
+            },
+            "conceptual_design_mode": {
+                "type": "boolean"
+            },
+            "setbacks": {
+                "type": "object",
+                "properties": {
+                    "south": {
+                        "type": "number",
+                        "minimum": 0
+                    },
+                    "north": {
+                        "type": "number",
+                        "minimum": 0
+                    },
+                    "west": {
+                        "type": "number",
+                        "minimum": 0
+                    },
+                    "east": {
+                        "type": "number",
+                        "minimum": 0
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "required": [
+            "plot_width",
+            "plot_length",
+            "rooms"
+        ],
+        "additionalProperties": False
+    },
+    "function": generate_floorplan,
+}
+if registry.get(TOOL_SPEC["name"]) is None:
+    registry.register(**TOOL_SPEC)
