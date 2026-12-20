@@ -1,5 +1,7 @@
 """Architect-confirmed local knowledge. Only explicitly supported rules are executable."""
 import json
+import hashlib
+import time
 from pathlib import Path
 from uuid import uuid4
 from copy import deepcopy
@@ -21,20 +23,35 @@ class DesignKnowledge:
         if path.stat().st_size>64000: raise ValueError("Split instructions into smaller batches")
         return path.read_text(encoding="utf-8")
 
-    def rules(self):
+    def history(self):
         records=[]
         for path in sorted(self.store.glob("*.json")):
             if path.is_symlink(): raise ValueError("Linked knowledge record")
-            records.extend(json.loads(path.read_text(encoding="utf-8"))["rules"])
-        return records
+            record=json.loads(path.read_text(encoding="utf-8"))
+            records.append(record)
+        return sorted(records,key=lambda r:(r.get("created_ns",0),r.get("code","")))
 
-    def propose(self, domain, source, rules):
+    def rules(self):
+        history=self.history()
+        retired={rid for record in history for rid in record.get("retire",[])}
+        return [r for record in history for r in record["rules"] if r["id"] not in retired]
+
+    def revision(self):
+        return hashlib.sha256(json.dumps(self.history(),sort_keys=True).encode()).hexdigest()
+
+    def propose(self, domain, source, rules, retire=None):
         self.pending=None
         if domain not in DOMAINS or not isinstance(source,str) or not source.strip() or len(source)>64000:
             raise ValueError("Invalid source")
-        if not isinstance(rules,list) or not 1<=len(rules)<=50: raise ValueError("Provide 1 to 50 rules")
+        retire=[] if retire is None else retire
+        active={r["id"]:r for r in self.rules()}
+        if not isinstance(retire,list) or any(not isinstance(i,str) or i not in active for i in retire) or len(set(retire))!=len(retire):
+            raise ValueError("Select unique active rule IDs")
+        if not isinstance(rules,list) or len(rules)>50 or not (rules or retire): raise ValueError("Provide rules or explicit retirements")
+        if any(active[i]["domain"]!=domain for i in retire): raise ValueError("Revise one domain at a time")
         compiled=[]
         for raw in rules:
+            if not isinstance(raw,dict): raise ValueError("Rule must be an object")
             r=deepcopy(raw)
             if not isinstance(r.get("quote"),str) or not r["quote"].strip() or r["quote"] not in source:
                 raise ValueError("Each rule needs an exact source quotation")
@@ -49,11 +66,11 @@ class DesignKnowledge:
                 elif r["source_type"]==r["target_type"]: supported=False
             r.update(id=uuid4().hex,domain=domain,supported=supported)
             compiled.append(r)
-        conflicts=self.conflicts(self.rules()+compiled)
+        conflicts=self.conflicts([r for r in active.values() if r["id"] not in retire]+compiled)
         if conflicts: return dict(success=False,conflicts=conflicts,rules=compiled)
         code=uuid4().hex[:8]
-        self.pending=dict(code=code,domain=domain,source=source,rules=compiled)
-        return dict(success=True,approval_code=code,rules=compiled,unsupported=[r for r in compiled if not r["supported"]])
+        self.pending=dict(code=code,domain=domain,source=source,rules=compiled,retire=retire,base_revision=self.revision())
+        return dict(success=True,approval_code=code,rules=compiled,retiring=[active[i] for i in retire],unsupported=[r for r in compiled if not r["supported"]])
 
     @staticmethod
     def conflicts(rules):
@@ -67,14 +84,16 @@ class DesignKnowledge:
     def confirm(self, code):
         if not self.pending or code!=self.pending["code"]: raise ValueError("No matching pending knowledge proposal")
         record=self.pending
-        if self.conflicts(self.rules()+record["rules"]): raise ValueError("Conflicting confirmed rules")
+        if record["base_revision"]!=self.revision(): raise ValueError("Knowledge changed; propose again")
+        if self.conflicts([r for r in self.rules() if r["id"] not in record["retire"]]+record["rules"]): raise ValueError("Conflicting confirmed rules")
+        record["created_ns"]=time.time_ns()
         self.store.mkdir(parents=True,exist_ok=True)
         path=self.store/(uuid4().hex+".json")
         temp=path.with_suffix(".pending")
         with temp.open("x",encoding="utf-8") as f: json.dump(record,f,ensure_ascii=False,allow_nan=False)
         temp.rename(path)
         self.pending=None
-        return dict(success=True,saved=len(record["rules"]))
+        return dict(success=True,saved=len(record["rules"]),retired=len(record["retire"]))
 
     def check(self, request):
         """Check explicit request; do not silently alter approved dimensions or constraints."""
