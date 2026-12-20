@@ -20,6 +20,7 @@ from tools.dxf_generator import TOOL_SPECS as DXF_TOOL_SPECS, calculate_area, cr
 from tools.floorplan_generator import TOOL_SPEC as FLOORPLAN_TOOL_SPEC, generate_floorplan
 from tools.cad_tools import TOOL_SPECS as CAD_TOOL_SPECS
 from tools.building_services import TOOL_SPEC as SERVICES_TOOL_SPEC
+from tools.multistorey_planner import TOOL_SPEC as MULTISTOREY_TOOL_SPEC
 
 
 # Load environment
@@ -78,6 +79,7 @@ for spec in CAD_TOOL_SPECS:
     )
 
 registry.register(**SERVICES_TOOL_SPEC)
+registry.register(**MULTISTOREY_TOOL_SPEC)
 
 # Note: generate_floorplan is auto-registered when floorplan_generator module is imported
 
@@ -94,6 +96,9 @@ You have access to the following tools:
 
 **Multi-room Floorplan Layout:**
 3. generate_floorplan(plot_width, plot_length, rooms, required_adjacencies, forbidden_adjacencies) - Generate a multi-room floorplan layout on a rectangular plot
+
+**Multistorey and stairs:**
+Use generate_multistorey_plan to coordinate already saved floorplans. Ask for common coordinate alignment, floor elevations, footprint bounds and stair origins/types. Never claim automatic room rearrangement, structural approval or code compliance. Exported stair openings are reservations only.
 
 **Building services:**
 Use generate_building_services for a saved floorplan when electrical or plumbing drawings are requested. Ask for explicit board room and coordinates, or tank/drain coordinates and fixture requests. Do not invent installation routes or claim engineering compliance. Outputs are separate conceptual DXFs.
