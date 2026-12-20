@@ -1,6 +1,7 @@
 """Deterministic furniture packing in clear room rectangles, in feet."""
 from math import isfinite, floor
 from archai.layout.opening_geometry import intersection
+from archai.layout.door_collision import swing_bounds
 
 KINDS = {'bed', 'sofa', 'table', 'wardrobe', 'counter'}
 
@@ -17,9 +18,18 @@ def place_furniture(rooms, requests, *, openings=(), clearance_ft=0.5, grid_ft=0
         raise ValueError('Invalid rooms')
     reserved=[]
     for o in openings:
-        if o['kind']=='door':
-            x,z,X,Z=o['bounds']; d=o['width_ft']+clearance_ft
-            reserved.append((x-d,z-d,X+d,Z+d))
+        if o['kind'] != 'door':
+            continue
+        x,z,X,Z=o['bounds']
+        # Keep the doorway approach clear on both sides, and reserve the
+        # actual conservative swing envelope only on the swinging side.
+        d=o['width_ft']
+        if o['rotation']==90:
+            reserved.append((x-d,z-clearance_ft,X+d,Z+clearance_ft))
+        else:
+            reserved.append((x-clearance_ft,z-d,X+clearance_ft,Z+d))
+        for a,b,A,B in swing_bounds(o):
+            reserved.append((a-clearance_ft,b-clearance_ft,A+clearance_ft,B+clearance_ft))
     placed=[]; unplaced=[]; occupied=[]; seen=set()
     for f in requests:
         rid=f['room_id']; w,l=float(f['width']),float(f['length'])
@@ -28,9 +38,12 @@ def place_furniture(rooms, requests, *, openings=(), clearance_ft=0.5, grid_ft=0
         seen.add(f['id']); a,b,A,B=rects[rid]; best=None
         for rot,u,v in ((0,w,l),(90,l,w)):
             nx=floor((A-a-u-2*clearance_ft)/grid_ft+1e-9); nz=floor((B-b-v-2*clearance_ft)/grid_ft+1e-9)
-            for i in range(nx+1):
-                for j in range(nz+1):
-                    x=a+clearance_ft+i*grid_ft; z=b+clearance_ft+j*grid_ft
+            if nx<0 or nz<0: continue
+            # Include the far wall even when the usable span is off-grid.
+            xs=sorted({a+clearance_ft+i*grid_ft for i in range(nx+1)} | {A-u-clearance_ft})
+            zs=sorted({b+clearance_ft+j*grid_ft for j in range(nz+1)} | {B-v-clearance_ft})
+            for i,x in enumerate(xs):
+                for j,z in enumerate(zs):
                     bounds=(x,z,x+u,z+v)
                     if any(intersection(bounds,p) for p in reserved+occupied): continue
                     score=(min(x-a,z-b,A-x-u,B-z-v),rot,i,j)

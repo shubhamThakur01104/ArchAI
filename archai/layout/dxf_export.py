@@ -7,16 +7,27 @@ from archai.layout.architectural_symbols import draw_north_arrow
 from archai.layout.wall_generator import generate_walls
 
 DIMSTYLE_NAME = 'ArchDims'
+TEXT_STYLE_NAME = 'Standard'
+
+
+def _format_feet(value):
+    """Match the dimension style's decimal-foot precision without float noise."""
+    return f'{value:.3f}'.rstrip('0').rstrip('.')
+
 
 
 def configure_document():
     doc = ezdxf.new('R2010')
     doc.units = ezdxf.units.FT
+    doc.header['$QTEXTMODE'] = 0
+    doc.header['$LUNITS'] = 2
+    doc.header['$LUPREC'] = 3
     doc.linetypes.add('DASHED_PLOT', pattern=[0.75, 0.5, -0.25])
     # ACI 7 adapts to light and dark CAD backgrounds. Avoid fixed black RGB.
     for name, color, weight in (
         ('PLOT', 1, 25), ('WALLS_EXTERIOR', 7, 50),
         ('WALLS_INTERIOR', 7, 35), ('ROOM_LABELS', 7, 25),
+        ('ROOM_SIZES', 7, 18), ('ROOM_AREAS', 7, 13),
         ('DIMENSIONS', 7, 18), ('DIM_BUILDING', 7, 18),
         ('DIM_PLOT', 7, 18), ('DIM_CLEARANCES', 7, 13),
         ('DOORS', 7, 25), ('WINDOWS', 5, 25),
@@ -26,9 +37,9 @@ def configure_document():
     doc.layers.get('PLOT').dxf.linetype='DASHED_PLOT'
     style=doc.dimstyles.new(DIMSTYLE_NAME)
     # Coordinates are feet, not inches: decimal feet with an explicit suffix.
-    for key, value in dict(dimtxt=.36, dimasz=.20, dimexo=.12,
-                           dimexe=.15, dimdec=3, dimzin=8, dimtad=1,
-                           dimscale=1, dimlunit=2, dimgap=.10,
+    for key, value in dict(dimtxt=.25, dimasz=.15, dimexo=.08,
+                           dimexe=.10, dimdec=3, dimzin=8, dimtad=1,
+                           dimscale=1, dimlunit=2, dimlfac=1, dimgap=.08,
                            dimpost='<> ft').items():
         setattr(style.dxf,key,value)
         doc.header['$'+key.upper()]=value
@@ -56,12 +67,33 @@ def draw_wall_outlines(msp,walls):
         for a,b in zip(zs,zs[1:]):
             if z<=a<b<=Z:
                 for y in (x,X): edges.setdefault(((y,a),(y,b)),[]).append(layer)
+    # Merge contiguous collinear boundary segments on the same layer.
+    # Never bridge an opening or merge across a layer transition.
+    runs={}
     for (a,b),layers in edges.items():
-        if len(layers)==1: msp.add_line(a,b,dxfattribs={'layer':layers[0]})
+        if len(layers)!=1: continue
+        horizontal=a[1]==b[1]
+        fixed=a[1] if horizontal else a[0]
+        axis=0 if horizontal else 1
+        runs.setdefault((layers[0],horizontal,fixed),[]).append((a[axis],b[axis]))
+    for (layer,horizontal,fixed),spans in sorted(runs.items()):
+        merged=[]
+        for lo,hi in sorted(spans):
+            if merged and lo==merged[-1][1]:
+                merged[-1]=(merged[-1][0],hi)
+            else:
+                merged.append((lo,hi))
+        for lo,hi in merged:
+            a,b=((lo,fixed),(hi,fixed)) if horizontal else ((fixed,lo),(fixed,hi))
+            msp.add_line(a,b,dxfattribs={'layer':layer})
 
 
-def draw_dimension(msp,p1,p2,base,angle=0,*,layer="DIMENSIONS"):
-    dim=msp.add_linear_dim(base=base,p1=p1,p2=p2,angle=angle,dimstyle=DIMSTYLE_NAME,dxfattribs={'layer':layer})
+def draw_dimension(msp,p1,p2,base,angle=0,*,layer="DIMENSIONS",text_scale=1.0):
+    # Keep native editable DIMENSION entities; never replace measurements with text.
+    override = {'dimtxt': .25 * text_scale, 'dimasz': .15 * text_scale,
+                'dimgap': .08 * text_scale} if text_scale != 1.0 else {}
+    dim=msp.add_linear_dim(base=base,p1=p1,p2=p2,angle=angle,dimstyle=DIMSTYLE_NAME,
+                           override=override,dxfattribs={'layer':layer})
     dim.render()
     return dim.dimension
 
@@ -75,20 +107,28 @@ def draw_room(msp,room):
     draw_rectangle(msp,(x,z,x+w,z+l),layer)
     # Individual TEXT entities are editable and widely supported in LibreCAD.
     name = ' '.join(str(room.get('name') or room['id']).replace('_', ' ').replace('-', ' ').split()).title()
-    lines = (name, f'{w:g} x {l:g} ft', f'{w*l:g} sq ft')
-    heights = (.48, .36, .32)
-    # Fit the entire label stack inside narrow rooms, with a conservative
-    # width estimate; preserve the original room geometry.
-    scale = min(1.0, (w*.78)/max(len(t)*h*.8 for t,h in zip(lines,heights)), l*.22)
-    cx, cz = x+w/2, z+l/2
-    for text, height, offset in zip(lines, heights, (.52, 0, -.48)):
-        _center_text(msp, text, (cx, cz+offset*scale), height*scale, 'ROOM_LABELS')
-    draw_dimension(msp,(x,z),(x+w,z),(x,z+min(.85,l*.15)))
-    draw_dimension(msp,(x,z),(x,z+l),(x+min(.85,w*.15),z),90)
+    lines = (name, f'{_format_feet(w)} x {_format_feet(l)} ft',
+             f'{_format_feet(w*l)} sq ft')
+    heights = (.40, .30, .25)
+    offsets = (.46, 0, -.40)
+    layers = ('ROOM_LABELS', 'ROOM_SIZES', 'ROOM_AREAS')
+    # Reserve a strip along the left and bottom for clear-room dimensions.
+    # Fit labels in the remaining rectangle; scale the entire stack uniformly.
+    inset_x, inset_z = min(.65, w*.18), min(.65, l*.18)
+    label_left, label_bottom = x+inset_x, z+inset_z
+    available_w, available_l = w-inset_x, l-inset_z
+    scale = min(1.0, available_w*.85/max(len(t)*h*.85 for t,h in zip(lines,heights)),
+                available_l*.70/1.19)
+    cx, cz = label_left+available_w/2, label_bottom+available_l/2
+    for text, height, offset, text_layer in zip(lines, heights, offsets, layers):
+        _center_text(msp, text, (cx, cz+offset*scale), height*scale, text_layer)
+    dim_scale = min(1.0, w/4, l/4)
+    draw_dimension(msp,(x,z),(x+w,z),(x,z+inset_z*.55),text_scale=dim_scale)
+    draw_dimension(msp,(x,z),(x,z+l),(x+inset_x*.55,z),90,text_scale=dim_scale)
 
 
 def _center_text(msp, text, point, height, layer):
-    return msp.add_text(text, dxfattribs={'layer':layer, 'height':height}).set_placement(
+    return msp.add_text(text, dxfattribs={'layer':layer, 'height':height, 'style':TEXT_STYLE_NAME}).set_placement(
         point, align=TextEntityAlignment.MIDDLE_CENTER)
 
 
