@@ -19,7 +19,7 @@
 | 5 | Physical wall generation | Module exists; integrated in pipeline | `wall_generator.py` (`generate_walls`) | Wall DXF layer/annotations pending |
 | 6 | Door placement | Module exists; integrated in pipeline | `door_placement.py` (`place_doors`) | Not exposed as a tool phase |
 | 7 | Window placement | Module exists; integrated in pipeline | `window_placement.py` (`place_windows`) | Not exposed as a tool phase |
-| 8 | Dimensions & annotations | Partial — DXF dimensions exist; annotation pipeline partial | `dxf_export.py:draw_dimension()` | Full annotation layer pending |
+| 8 | Dimensions & annotations | Annotation readability improvements implemented; runtime/visual verification pending | `dxf_export.py:draw_dimension()` | Claude Code runtime and LibreCAD verification pending |
 | 9 | Visual preview & CAD export | DXF verified; SVG/HTML export exists; visual preview basic | `dxf_export.py`, `svg_export.py` | No interactive viewer |
 | 10 | End-to-end evaluation | Pending | — | No benchmark suite / CI |
 
@@ -58,3 +58,9 @@
 | 2026-12-19 | Documentation consolidation | README/SYSTEM_KNOWLEDGE/PROGRESS created/updated |
 | 2026-12-19 | LibreCAD automation PoC | ezdxf DXF create/verify/modify works; LibreCAD has no automation API |
 | 2026-12-20 | ICM modular context restructure | 11 context docs; ROOT_MAP sole mandatory doc; source unmodified |
+
+## DXF annotation batch (2026-12-20)
+- Branch: feature/dxf-annotations. Exporter only; solver, wall/opening geometry and drawing pipeline unchanged.
+- Native dimensions retained; smaller dimension text/arrows, decimal-foot precision, quick-text disabled in header, separate room name/size/area layers, adaptive label and dimension sizing.
+- Related permanent rule: ARC-011; LES-005 (docs/permanent-rulebook, not merged).
+- Status: implemented, not runtime or visually verified. No tests or sample DXFs generated per user instruction. Claude Code will generate and verify drawings later; reconcile this progress entry with its active work before merging.
