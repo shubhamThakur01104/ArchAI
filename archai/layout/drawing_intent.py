@@ -27,7 +27,11 @@ def _build_door_connections(rooms, plot_width, plot_length, walls, entrance_room
 
     entry = entrance_room or next((rid for rid in public if by_id[rid]['type'] in
                                    ('living', 'living_room', 'foyer', 'entrance_lobby')), public[0] if public else None)
-    if entry not in public:
+    if len(by_id) == 1 and not owners:
+        entry = entrance_room or next(iter(by_id))
+        if entry not in by_id:
+            raise ValueError('Unknown entrance room')
+    elif entry not in public:
         raise ValueError('A non-private entrance room is required')
 
     # Ownership is supplied by the validated request; retain explicit room metadata
@@ -107,7 +111,11 @@ def plan_drawing_inputs(rooms, plot_width, plot_length, *, entrance_room=None,
 
     entry = entrance_room or next((rid for rid in public if by_id[rid]['type'] in
                                    ('living', 'living_room', 'foyer', 'entrance_lobby')), public[0] if public else None)
-    if entry not in public:
+    if len(by_id) == 1 and not owners:
+        entry = entrance_room or next(iter(by_id))
+        if entry not in by_id:
+            raise ValueError('Unknown entrance room')
+    elif entry not in public:
         raise ValueError('A non-private entrance room is required')
 
     for r in rooms:
