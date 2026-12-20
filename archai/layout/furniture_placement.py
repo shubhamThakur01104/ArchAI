@@ -24,6 +24,10 @@ def place_furniture(rooms, requests, *, openings=(), clearance_ft=0.5, grid_ft=0
         # Keep the doorway approach clear on both sides, and reserve the
         # actual conservative swing envelope only on the swinging side.
         d=o['width_ft']
+        # Bounds-only callers lack swing metadata; reserve both sides.
+        if not all(k in o for k in ('rotation','origin','wall_thickness')):
+            reserved.append((x-d-clearance_ft,z-d-clearance_ft,X+d+clearance_ft,Z+d+clearance_ft))
+            continue
         if o['rotation']==90:
             reserved.append((x-d,z-clearance_ft,X+d,Z+clearance_ft))
         else:
