@@ -22,6 +22,7 @@ from tools.cad_tools import TOOL_SPECS as CAD_TOOL_SPECS
 from tools.building_services import TOOL_SPEC as SERVICES_TOOL_SPEC
 from tools.multistorey_planner import TOOL_SPEC as MULTISTOREY_TOOL_SPEC
 from tools.construction_planner import TOOL_SPEC as CONSTRUCTION_TOOL_SPEC
+from tools.elevation_generator import TOOL_SPEC as ELEVATION_TOOL_SPEC
 
 
 # Load environment
@@ -82,6 +83,7 @@ for spec in CAD_TOOL_SPECS:
 registry.register(**SERVICES_TOOL_SPEC)
 registry.register(**MULTISTOREY_TOOL_SPEC)
 registry.register(**CONSTRUCTION_TOOL_SPEC)
+registry.register(**ELEVATION_TOOL_SPEC)
 
 # Note: generate_floorplan is auto-registered when floorplan_generator module is imported
 
@@ -98,6 +100,9 @@ You have access to the following tools:
 
 **Multi-room Floorplan Layout:**
 3. generate_floorplan(plot_width, plot_length, rooms, required_adjacencies, forbidden_adjacencies) - Generate a multi-room floorplan layout on a rectangular plot
+
+**Exterior elevations:**
+Use generate_elevation for saved floorplans; ask for wall height and opening sill/head levels. Front defaults to entrance side. Decorative features require explicit elevation coordinates. Do not claim 3D or structural design.
 
 **Construction planning:**
 Use generate_construction_plan for saved floorplans. Request engineer-supplied structural grid and member dimensions, explicit wall and opening heights, and user-supplied unit rates. Report conflicts and unpriced items; never invent member sizing, claim safety or present estimates as complete quotations.
