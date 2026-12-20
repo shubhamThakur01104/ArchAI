@@ -7,14 +7,14 @@ from archai.layout.door_placement import place_doors
 from archai.layout.entrance_placement import place_entrance
 from archai.layout.window_placement import place_windows
 from archai.layout.opening_geometry import cut_openings
-from archai.layout.furniture_placement import place_furniture
-from archai.layout.door_collision import detect_collisions
+from archai.layout.furniture_optimizer import optimize_furniture
+from archai.layout.drawing_quality import evaluate_drawing
 from archai.layout.dxf_export import export_layout_dxf, verify_dxf_geometry
 from archai.layout.svg_export import export_layout_html, export_layout_svg
 from archai.layout.architectural_symbols import draw_door, draw_window, draw_furniture
 
 
-def build_drawing(plot_width, plot_length, rooms, output_dir, *, entrance_room, road_side, connections, window_requests, furniture_requests=(), private_rooms=(), ensuite_owners=None, allowed_bounds=None):
+def build_drawing(plot_width, plot_length, rooms, output_dir, *, entrance_room, road_side, connections, window_requests, furniture_requests=(), private_rooms=(), ensuite_owners=None, allowed_bounds=None, max_attempts=12, passage_ft=2.5, grid_ft=.25):
     """Generate a conceptual drawing; report unresolved collisions and furniture.
 
     The solver supplies room rectangles and explicit access connections.
@@ -27,9 +27,10 @@ def build_drawing(plot_width, plot_length, rooms, output_dir, *, entrance_room, 
     specs=doors+[entrance]
     specs+=place_windows(rooms,walls,window_requests,existing_openings=specs)
     cut=cut_openings(walls,specs)
-    furniture=place_furniture(rooms,furniture_requests,openings=cut['openings'])
+    optimized=optimize_furniture(rooms,cut,furniture_requests,max_attempts=max_attempts,passage_ft=passage_ft,grid_ft=grid_ft)
+    furniture=optimized['furniture']
     symbols=[f['symbol'] for f in furniture['placed']]
-    collisions=detect_collisions(cut,furniture['placed'])
+    collisions=optimized['collisions']
     out=Path(output_dir); out.mkdir(parents=True,exist_ok=True)
     dxf=out/'floorplan.dxf'
     export_layout_dxf(plot_width,plot_length,rooms,dxf,walls_data=cut)
@@ -47,5 +48,9 @@ def build_drawing(plot_width, plot_length, rooms, output_dir, *, entrance_room, 
     export_layout_svg(plot_width,plot_length,rooms,cut,out/'floorplan.svg',furniture=symbols)
     export_layout_html(plot_width,plot_length,rooms,cut,out/'floorplan.html',furniture=symbols)
     report=dict(rooms=rooms,openings=cut['openings'],furniture=furniture,collisions=collisions,dxf_check=check,conceptual=True,requires_review=bool(collisions or furniture['unplaced']))
+    report['circulation']=optimized['circulation']
+    report['optimization']={k:optimized[k] for k in ('score','attempts','improved','requires_review')}
+    report['quality']=evaluate_drawing(report,plot_width,plot_length,window_required=window_requests)
+    report['requires_review']=bool(optimized['requires_review'] or report['quality']['requires_review'])
     (out/'report.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
     return report
