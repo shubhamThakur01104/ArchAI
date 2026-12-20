@@ -24,3 +24,6 @@
 ## Known limitations
 - No natural-language → constraint parser (Architext does text→layout, not text→constraints)
 - No Vastu/directional constraint implementation (per project restrictions)
+## Conversational interview
+- `tools/requirements_interview.py` — session-local request, context, unresolved requirements and explicit approval gate.
+- `agent.py` — update_requirements tool and generation authorization. Context is not a solver constraint; unsupported requirements require explicit resolution. Direct generator API unchanged.
