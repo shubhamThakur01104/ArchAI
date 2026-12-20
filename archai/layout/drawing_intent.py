@@ -30,99 +30,67 @@ def _build_door_connections(rooms, plot_width, plot_length, walls, entrance_room
     if entry not in public:
         raise ValueError('A non-private entrance room is required')
 
-    # Build edges from partitions with minimum door width
-    edges = []
-    for p in walls['partitions']:
-        a, b = p['room_ids']
-        x, z, X, Z = p['bounds']
-        span = max(X - x, Z - z)
-        if span >= 4.0:  # minimum door width
-            edges.append((a, b, span))
+    # Ownership is supplied by the validated request; retain explicit room metadata
+    # for callers that invoke this helper directly.
+    for r in rooms:
+        if r.get("bathroom_role") == "attached":
+            owner = r.get("assigned_to") or r.get("attached_to_id")
+            if not owner or (r["id"] in owners and owners[r["id"]] != owner):
+                raise ValueError("Missing or conflicting ensuite owner")
+            owners[r["id"]] = owner
+    for bath, owner in owners.items():
+        if bath not in by_id or owner not in by_id or not any(
+            t in by_id[bath]["type"].lower() for t in ("bath", "toilet")
+        ) or "bed" not in by_id[owner]["type"].lower():
+            raise ValueError("Invalid ensuite ownership")
 
-    # Build bidirectional access graph
-    def shared_wall_len(ra, rb):
-        ax1, az1 = ra['x'], ra['z']
-        ax2, az2 = ax1 + ra['width'], az1 + ra['length']
-        bx1, bz1 = rb['x'], rb['z']
-        bx2, bz2 = bx1 + rb['width'], bz1 + rb['length']
-        if abs(ax2 - bx1) < 0.05 or abs(bx2 - ax1) < 0.05:
-            return max(0.0, min(az2, bz2) - max(az1, bz1))
-        if abs(az2 - bz1) < 0.05 or abs(bz2 - az1) < 0.05:
-            return max(0.0, min(ax2, bx2) - max(ax1, bx1))
-        return 0.0
+    def kind(rid):
+        return by_id[rid]["type"].lower()
 
-    graph = {rid: set() for rid in by_id}
-    for a, b, span in edges:
-        graph[a].add(b)
-        graph[b].add(a)
+    def hub(rid):
+        return any(t in kind(rid) for t in ("living", "corridor", "lobby", "foyer", "hallway", "passage"))
 
-    # Determine explicit ensuite ownership
-    explicit_ownership = {}
-    for room in rooms:
-        rt = room.get('type', '').lower()
-        if 'bath' in rt:
-            bw = room.get('bathroom_role')
-            at = room.get('assigned_to')
-            aid = room.get('attached_to_id')
-            if bw == "attached" and (at or aid):
-                owner = at or aid
-                if owner in by_id and 'bed' in by_id[owner]['type'].lower():
-                    explicit_ownership[room['id']] = owner
+    def allowed(a, b):
+        if a in owners or b in owners:
+            return all(owners.get(r, other) == other for r, other in ((a,b),(b,a)))
+        if a in private and b in private:
+            return False
+        if a in private or b in private:
+            p, other = (a,b) if a in private else (b,a)
+            if "kitchen" in kind(other):
+                return False
+            return hub(other)
+        return True
 
-    ensuite_bathrooms = set()
-    bedroom_owners = {}
-    for bath_id, owner_id in explicit_ownership.items():
-        if 'bath' in by_id[bath_id]['type'].lower().__contains__('bath'):
-            ensuite_bathrooms.add(bath_id)
-            if owner_id in by_id and 'bed' in by_id[owner_id]['type'].lower().__contains__('bed'):
-                bedroom_owners.setdefault(owner_id, set()).add(bath_id)
+    # Each partition contributes at most one undirected candidate per room pair.
+    spans = {}
+    for p in walls["partitions"]:
+        a, b = sorted(p["room_ids"])
+        x, z, X, Z = p["bounds"]
+        span = max(X-x, Z-z)
+        if a != b and span >= 4.0 and allowed(a,b):
+            spans[a,b] = max(span, spans.get((a,b),0.0))
 
-    # Traverse door network from entrance with circulation rules
-    # Build ALL allowed door connections (not just a tree) - rooms can have
-    # multiple doors (e.g. bedroom to both living and kitchen)
-    allowed_edges = []  # list of (u, v, span, connection_type)
-    for a, b, span in edges:
-        for u, v in ((a, b), (b, a)):
-            # Rule: Kitchen must not serve as transit to bedroom/bathroom
-            is_u_kitchen = by_id[u]['type'].lower().__contains__('kitchen')
-            is_v_bed_or_bath = by_id[v]['type'].lower().__contains__('bedroom') or \
-                              by_id[v]['type'].lower().__contains__('bath')
-            if is_u_kitchen and is_v_bed_or_bath:
-                continue
-
-            # Rule: Private room must not serve as transit to unrelated private room
-            is_v_private = _is_private_room(v, by_id)
-            is_u_private = _is_private_room(u, by_id)
-            if is_v_private and is_u_private and u != v:
-                # Allow only if explicit ensuite connection
-                if v in ensuite_bathrooms and u in bedroom_owners.get(v, set()):
-                    pass  # explicit ensuite, allow
-                else:
-                    continue  # private -> unrelated private forbidden
-
-            # Rule: Attached bathroom accessible from assigned bedroom
-            # (if v is ensuite bathroom, it must connect to its owner bedroom)
-
-            # Rule: Bedroom accessible from living/corridor/lobby
-            # Allow bedroom access from public rooms or ensuite owners
-
-            allowed_edges.append((u, v, span))
-
-    # Build connectivity from allowed edges (full graph, not tree)
-    # A door network must connect ALL rooms; it can be a spanning tree or full graph
-    # For physical door placement, ALL shared walls with span >= 4.0 should have doors
-    # (unless circulation rules forbid them)
+    # Connect public rooms first, then private leaves, then owned bathrooms.
+    # Private rooms are never used as a bridge between public spaces.
+    reached = {entry}
     connections = []
-    for u, v, span in allowed_edges:
-        connections.append((u, v))
-
-    if len(connections) == 0:
-        raise ValueError('No privacy-safe physical door network for: all rooms')
-
-    # Verify all rooms are reachable via the allowed door network
-    # (they should be, since we kept all allowed edges)
-    # Check for any room that might be isolated by circulation rules
-
+    for targets in (set(public)-{entry}, private-set(owners), set(owners)):
+        remaining = targets-reached
+        while remaining:
+            candidates = []
+            for (a,b), span in spans.items():
+                for u,v in ((a,b),(b,a)):
+                    if u in reached and v in remaining:
+                        candidates.append((-span,u,v))
+            if not candidates:
+                raise ValueError("No privacy-safe physical door network for: "+", ".join(sorted(remaining)))
+            _, u, v = min(candidates)
+            connections.append((u,v))
+            reached.add(v)
+            remaining.remove(v)
+    if reached != set(by_id):
+        raise ValueError("Unreachable rooms: "+", ".join(sorted(set(by_id)-reached)))
     return connections
 
 
@@ -142,13 +110,18 @@ def plan_drawing_inputs(rooms, plot_width, plot_length, *, entrance_room=None,
     if entry not in public:
         raise ValueError('A non-private entrance room is required')
 
+    for r in rooms:
+        if r.get('bathroom_role') == 'attached':
+            owner = r.get('assigned_to') or r.get('attached_to_id')
+            if not owner or (r['id'] in owners and owners[r['id']] != owner):
+                raise ValueError('Missing or conflicting ensuite owner')
+            owners[r['id']] = owner
     walls = generate_walls(rooms, plot_width, plot_length, allowed_bounds=allowed_bounds)
     connections = _build_door_connections(
         rooms, plot_width, plot_length, walls, entrance_room, road_side,
-        allowed_bounds, ownership)
+        allowed_bounds, owners)
 
     by_id = {r['id']: r for r in rooms}
-    owners = dict(ownership or {})
     private = {rid for rid, r in by_id.items()
                if any(t in r['type'].lower() for t in ('bed', 'bath', 'toilet'))}
 
