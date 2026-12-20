@@ -109,3 +109,7 @@
 ## Automatic design correction (2026-12-21)
 - feature/automatic-correction based on feature/feasibility-alternatives. Added tools/design_correction.py and agent approval mode. Baseline plus at most two room-order retries; geometry/access/DXF gate, non-worsening defect metrics, explicit unresolved status and output paths. No solver changes or overwritten drawings.
 - Regeneration only, not targeted geometry repair or existing DXF editing. No runtime tests or sample DXFs; visual verification deferred.
+
+## Persistent project memory (2026-12-21)
+- feature/project-memory: local append-only JSON events under gitignored output/.projects; explicit project commands, requirement snapshots and generation history. Fresh approval on reopen, conversation reset on switch. No solver changes.
+- Single-user local storage; no encryption, concurrent-session coordination, artifact copying or automatic migration. Generated paths may become stale. Runtime verification deferred.
