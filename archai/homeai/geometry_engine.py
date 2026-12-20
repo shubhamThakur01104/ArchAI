@@ -714,10 +714,10 @@ class CPSolver:
                     s3 = model.NewBoolVar(f'fsep_a_{id_a}_{id_b}')
                     s4 = model.NewBoolVar(f'fsep_b_{id_a}_{id_b}')
 
-                    model.add(a['x'] + a['w'] + 1 <= b['x']).OnlyEnforceIf(s1)
-                    model.add(b['x'] + b['w'] + 1 <= a['x']).OnlyEnforceIf(s2)
-                    model.add(a['z'] + a['l'] + 1 <= b['z']).OnlyEnforceIf(s3)
-                    model.add(b['z'] + b['l'] + 1 <= a['z']).OnlyEnforceIf(s4)
+                    model.add(a['x'] + a['w'] + to_cp(0.375) + 1 <= b['x']).OnlyEnforceIf(s1)
+                    model.add(b['x'] + b['w'] + to_cp(0.375) + 1 <= a['x']).OnlyEnforceIf(s2)
+                    model.add(a['z'] + a['l'] + to_cp(0.375) + 1 <= b['z']).OnlyEnforceIf(s3)
+                    model.add(b['z'] + b['l'] + to_cp(0.375) + 1 <= a['z']).OnlyEnforceIf(s4)
 
                     model.add_bool_or([s1, s2, s3, s4])
                     forbidden_count += 1
@@ -809,20 +809,20 @@ class CPSolver:
                 # Map boundary aliases to canonical names
                 if boundary in ('south', 'front') or coord_match(z_val, 0.0):
                     # Room must touch z=0 boundary (south edge)
-                    model.Add(entrance_room['z'] == to_cp(0.75))
+                    model.Add(entrance_room['z'] == math.ceil(float((allowed_bounds or (0,0,plot_w_ft,plot_l_ft))[1]) * COORD_SCALE) + to_cp(0.75))
                     # Room width must be at least the opening width
                     model.Add(entrance_room['w'] >= min_opening)
                 elif boundary in ('north', 'back') or coord_match(z_val, plot_l_ft):
                     # Room must touch z=plot_l boundary (north edge)
-                    model.Add(entrance_room['z_end'] == plot_l - to_cp(0.75))
+                    model.Add(entrance_room['z_end'] == math.floor(float((allowed_bounds or (0,0,plot_w_ft,plot_l_ft))[3]) * COORD_SCALE) - to_cp(0.75))
                     model.Add(entrance_room['w'] >= min_opening)
                 elif boundary in ('west', 'left') or coord_match(x_val, 0.0):
                     # Room must touch x=0 boundary (west edge)
-                    model.Add(entrance_room['x'] == to_cp(0.75))
+                    model.Add(entrance_room['x'] == math.ceil(float((allowed_bounds or (0,0,plot_w_ft,plot_l_ft))[0]) * COORD_SCALE) + to_cp(0.75))
                     model.Add(entrance_room['l'] >= min_opening)
                 elif boundary in ('east', 'right') or coord_match(x_val, plot_w_ft):
                     # Room must touch x=plot_w boundary (east edge)
-                    model.Add(entrance_room['x_end'] == plot_w - to_cp(0.75))
+                    model.Add(entrance_room['x_end'] == math.floor(float((allowed_bounds or (0,0,plot_w_ft,plot_l_ft))[2]) * COORD_SCALE) - to_cp(0.75))
                     model.Add(entrance_room['l'] >= min_opening)
                 # If boundary is not recognized, no entrance constraint is added
 
@@ -1419,24 +1419,10 @@ class CPSolver:
 
     @staticmethod
     def _shared_wall(a, b):
-        """Length of shared wall between two AABBs (0 if they don't touch)."""
-        TOL = 0.05
-        ax1, az1 = a['x'], a['z']
-        ax2, az2 = ax1 + a['width'], az1 + a['length']
-        bx1, bz1 = b['x'], b['z']
-        bx2, bz2 = bx1 + b['width'], bz1 + b['length']
-
-        # Vertical wall (left/right touch)
-        if abs(ax2 - bx1) < TOL or abs(bx2 - ax1) < TOL:
-            s, e = max(az1, bz1), min(az2, bz2)
-            return max(0.0, e - s)
-
-        # Horizontal wall (top/bottom touch)
-        if abs(az2 - bz1) < TOL or abs(bz2 - az1) < TOL:
-            s, e = max(ax1, bx1), min(ax2, bx2)
-            return max(0.0, e - s)
-
-        return 0.0
+        from .candidate_contract import SolvedRect, shared_wall_overlap
+        def rect(r):
+            return SolvedRect(x=r['x'], z=r['z'], width=r['width'], length=r['length'])
+        return shared_wall_overlap(rect(a), rect(b))
 
 
 def score_layout(nodes: List[Any], plot_w: float, plot_l: float) -> float:
