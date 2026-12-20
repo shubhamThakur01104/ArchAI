@@ -125,3 +125,7 @@
 ## Architectural rule verification (2026-12-21)
 - feature/architectural-verification based on feature/unified-project. Rule diagnostics ARC-001–012 use actual opening hosts, privacy-safe graph, cut wall cells and existing circulation diagnostics. Unsupported visual and ventilation checks explicitly unverified. Drawing report flags known violations; unified package blocks downstream generation on known violations or missing rule report. No solver changes. Rulebook remains on separate docs branch.
 - No statutory compliance, visual certification or automatic repair implied. Runtime and LibreCAD checks deferred.
+
+## Architectural knowledge engine (2026-12-21)
+- feature/architectural-knowledge based on feature/architectural-verification. Natural-language Markdown and conversational proposals, exact source quotations, explicit confirmation, local compiled records, opposing adjacency conflict checks and agent request gate for required unconditional layout minima and adjacency. No solver edits.
+- Unsupported required rules block agent generation; no rule replacement/removal workflow yet. Preferences advisory, conditions and elevation geometry unsupported, direct Python/CAD APIs bypass gate. Runtime tests deferred.
