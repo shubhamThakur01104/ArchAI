@@ -105,3 +105,7 @@
 ## Feasibility and alternatives (2026-12-21)
 - feature/feasibility-alternatives: necessary area/envelope/adjacency checks, bounded room-order search via existing generator, deduplication and transparent ranking. Cardinal setback keys corrected to match generator.
 - Explicit approve alternatives CODE required. At most four attempts; solver may return identical layouts. Duplicate files retained. No solver changes, runtime tests or sample DXFs.
+
+## Automatic design correction (2026-12-21)
+- feature/automatic-correction based on feature/feasibility-alternatives. Added tools/design_correction.py and agent approval mode. Baseline plus at most two room-order retries; geometry/access/DXF gate, non-worsening defect metrics, explicit unresolved status and output paths. No solver changes or overwritten drawings.
+- Regeneration only, not targeted geometry repair or existing DXF editing. No runtime tests or sample DXFs; visual verification deferred.
