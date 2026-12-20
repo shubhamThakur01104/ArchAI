@@ -27,3 +27,6 @@
 ## Conversational interview
 - `tools/requirements_interview.py` — session-local request, context, unresolved requirements and explicit approval gate.
 - `agent.py` — update_requirements tool and generation authorization. Context is not a solver constraint; unsupported requirements require explicit resolution. Direct generator API unchanged.
+
+## Persistent projects
+- tools/project_memory.py stores local requirement snapshots and generation events in output/.projects (gitignored). Agent commands /project new NAME, list, open ID, history, close. Reopening restores requirements but not approval or chat history.
