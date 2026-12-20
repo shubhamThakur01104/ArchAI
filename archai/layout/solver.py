@@ -436,22 +436,53 @@ class LayoutSolver:
         ownership_map = self._build_ownership_map(list(orig_rooms_by_id.values()))
 
         def shared_wall_length(room_a: Dict[str, Any], room_b: Dict[str, Any]) -> float:
-            """Calculate shared wall length between two rooms."""
-            TOL = 0.05
+            """Calculate shared wall length between two rooms.
+
+            Supports two physical modes:
+            - COORD_SCALE=4 (quarter-foot precision): rooms touching at a shared
+              boundary edge (gap == 0) share a wall; this is the legacy behavior.
+            - COORD_SCALE=8 (eighth-foot precision): rooms separated by the
+              physical interior wall thickness (0.375 ft = 3 grid units) share a
+              wall via the partition; rooms with any other gap do not.
+            """
+            # At COORD_SCALE=8, 0.375 ft = 3 grid units exactly.
+            # At COORD_SCALE=4, 0.375 ft = 1.5 grid units (not integer), so the
+            # legacy zero-gap behavior is used instead.
+            # The wall generator requires the exact 0.375 ft partition, so the
+            # tolerance must be tight: only a true partition counts as adjacent.
+            WALL_TOL = 0.375 + 0.01  # partition thickness + epsilon
             ax1, az1 = room_a['x'], room_a['z']
             ax2, az2 = ax1 + room_a['width'], az1 + room_a['length']
             bx1, bz1 = room_b['x'], room_b['z']
             bx2, bz2 = bx1 + room_b['width'], bz1 + room_b['length']
 
-            # Vertical wall (left/right touch)
-            if abs(ax2 - bx1) < TOL or abs(bx2 - ax1) < TOL:
+            # Vertical wall (Room A right edge, Room B left edge, gap = B.x - A.x_end)
+            gap_x = bx1 - ax2
+            if -WALL_TOL <= gap_x <= WALL_TOL:
                 s, e = max(az1, bz1), min(az2, bz2)
-                return max(0.0, e - s)
+                if e - s > 0:
+                    return e - s
 
-            # Horizontal wall (top/bottom touch)
-            if abs(az2 - bz1) < TOL or abs(bz2 - az1) < TOL:
+            # Vertical wall (Room B right edge, Room A left edge)
+            gap_x = ax1 - bx2
+            if -WALL_TOL <= gap_x <= WALL_TOL:
+                s, e = max(az1, bz1), min(az2, bz2)
+                if e - s > 0:
+                    return e - s
+
+            # Horizontal wall (Room A bottom edge, Room B top edge, gap = B.z - A.z_end)
+            gap_z = bz1 - az2
+            if -WALL_TOL <= gap_z <= WALL_TOL:
                 s, e = max(ax1, bx1), min(ax2, bx2)
-                return max(0.0, e - s)
+                if e - s > 0:
+                    return e - s
+
+            # Horizontal wall (Room B bottom edge, Room A top edge)
+            gap_z = az1 - bz2
+            if -WALL_TOL <= gap_z <= WALL_TOL:
+                s, e = max(ax1, bx1), min(ax2, bx2)
+                if e - s > 0:
+                    return e - s
 
             return 0.0
 

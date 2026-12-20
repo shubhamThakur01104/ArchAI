@@ -50,7 +50,10 @@ DIRECT_DOOR_WALL_FT = 3.0
 # Configurable conceptual opening width for entrance validation (not a regulatory minimum)
 DEFAULT_OPENING_WIDTH_FT = 3.0
 
-COORD_SCALE = 4  # quarter-foot precision
+# Coordinate precision: 8 units per foot (eighth-foot precision).
+# This enables exact representation of 0.375 ft (3 units) physical partition thickness.
+# All existing dimensions (12 ft, 14 ft, 10 ft etc.) remain representable as integers.
+COORD_SCALE = 8  # eighth-foot precision
 
 # Geometry search is the dominant cost of a generation: a single request could
 # burn 47s across 13 solves, each allowed its full 8s, because every envelope
@@ -1288,36 +1291,68 @@ class CPSolver:
     # ── helpers ──────────────────────────────────────
 
     @staticmethod
-    def _add_touch_constraint(model, a, b, a_id, b_id, min_overlap_ft=1.0):
+    def _add_touch_constraint(model, a, b, a_id, b_id, min_overlap_ft=1.0, wall_aware=None):
         """
         HARD: rooms *a* and *b* must share a wall with ≥ min_overlap overlap (adjacency).
 
         Encodes four directional cases; at least one must be true.
+
+        wall_aware: if None (default), infers from COORD_SCALE.
+        - COORD_SCALE=8: rooms separated by the 0.375 ft interior partition
+          (3 grid units exactly) share a wall via the partition.
+        - COORD_SCALE=4: rooms touch at zero gap (legacy, since 0.375 ft
+          = 1.5 grid units is not exactly representable).
+
+        The CP-SAT invariant in candidate_contract.assert_encoded_edges_realized()
+        uses shared_wall_overlap() with tolerance 0.05, which does not recognize
+        the 0.375 ft partition. This is a REQUIRED interface change in
+        candidate_contract.py: shared_wall_overlap must use tolerance 0.375
+        (or be wall-aware) when COORD_SCALE=8.
+
+        Currently CP-SAT uses zero-gap (wall_aware=False) for backward
+        compatibility with the candidate_contract invariant. The wall-aware
+        0.375 ft separation is validated post-solve by
+        LayoutSolver._validate_adjacencies (wall-aware shared_wall_length).
         """
         min_overlap = to_cp(min_overlap_ft)
         tag = f'{a_id}__{b_id}'
 
-        # Case 1 — A left of B  (A.x_end == B.x, Z overlap ≥ min_overlap)
+        # Determine wall gap. CP-SAT uses zero-gap for backward compatibility
+        # because candidate_contract.shared_wall_overlap() tolerance is 0.05
+        # and cannot recognize the 0.375 ft partition. The wall-aware
+        # 0.375 ft separation is validated post-solve by the solver validator.
+        # When wall_aware=True is explicitly requested and the gap is
+        # exactly representable (COORD_SCALE=8), CP-SAT enforces the partition.
+        if wall_aware is None:
+            # Default to zero-gap (backward compatible)
+            wall_aware = False
+
+        # Physical interior wall thickness in grid units.
+        # At COORD_SCALE=8: 0.375 ft = 3 units (exact)
+        # At COORD_SCALE=4: use 0 (zero gap, legacy)
+        wall_gap = to_cp(0.375) if wall_aware else 0
+
+        # Case 1 — A left of B  (A.x_end + wall_gap == B.x, Z overlap ≥ min_overlap)
         c1 = model.NewBoolVar(f'L_{tag}')
-        model.Add(a['x'] + a['w'] == b['x']).OnlyEnforceIf(c1)
+        model.Add(a['x'] + a['w'] + wall_gap == b['x']).OnlyEnforceIf(c1)
         model.Add(a['z'] + min_overlap <= b['z'] + b['l']).OnlyEnforceIf(c1)
         model.Add(b['z'] + min_overlap <= a['z'] + a['l']).OnlyEnforceIf(c1)
 
-        # Case 2 — A right of B  (B.x_end == A.x)
+        # Case 2 — A right of B  (B.x_end + wall_gap == A.x)
         c2 = model.NewBoolVar(f'R_{tag}')
-        model.Add(b['x'] + b['w'] == a['x']).OnlyEnforceIf(c2)
+        model.Add(b['x'] + b['w'] + wall_gap == a['x']).OnlyEnforceIf(c2)
         model.Add(a['z'] + min_overlap <= b['z'] + b['l']).OnlyEnforceIf(c2)
         model.Add(b['z'] + min_overlap <= a['z'] + a['l']).OnlyEnforceIf(c2)
 
-        # Case 3 — A above B  (A.z_end == B.z, X overlap ≥ min_overlap)
+        # Case 3 — A above B  (A.z_end + wall_gap == B.z, X overlap ≥ min_overlap)
         c3 = model.NewBoolVar(f'A_{tag}')
-        model.Add(a['z'] + a['l'] == b['z']).OnlyEnforceIf(c3)
+        model.Add(a['z'] + a['l'] + wall_gap == b['z']).OnlyEnforceIf(c3)
         model.Add(a['x'] + min_overlap <= b['x'] + b['w']).OnlyEnforceIf(c3)
         model.Add(b['x'] + min_overlap <= a['x'] + a['w']).OnlyEnforceIf(c3)
 
-        # Case 4 — A below B  (B.z_end == A.z)
+        # Case 4 — A below B  (B.z_end + wall_gap == A.z)
         c4 = model.NewBoolVar(f'B_{tag}')
-        model.Add(b['z'] + b['l'] == a['z']).OnlyEnforceIf(c4)
+        model.Add(b['z'] + b['l'] + wall_gap == a['z']).OnlyEnforceIf(c4)
         model.Add(a['x'] + min_overlap <= b['x'] + b['w']).OnlyEnforceIf(c4)
         model.Add(b['x'] + min_overlap <= a['x'] + a['w']).OnlyEnforceIf(c4)
 
