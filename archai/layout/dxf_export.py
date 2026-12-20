@@ -2,6 +2,8 @@
 from pathlib import Path
 from collections import Counter
 import ezdxf
+from ezdxf.enums import TextEntityAlignment
+from archai.layout.architectural_symbols import draw_north_arrow
 from archai.layout.wall_generator import generate_walls
 
 DIMSTYLE_NAME = 'ArchDims'
@@ -11,12 +13,23 @@ def configure_document():
     doc = ezdxf.new('R2010')
     doc.units = ezdxf.units.FT
     doc.linetypes.add('DASHED_PLOT', pattern=[0.75, 0.5, -0.25])
-    for name, aci, rgb, weight in [('PLOT',1,(198,40,40),35), ('WALLS_EXTERIOR',7,(0,0,0),50), ('WALLS_INTERIOR',8,(51,51,51),35), ('ROOM_LABELS',7,(0,0,0),18), ('DIMENSIONS',6,(106,27,154),35), ('DOORS',7,(0,0,0),25), ('WINDOWS',5,(40,80,150),25)]:
-        layer=doc.layers.add(name,color=aci,lineweight=weight)
-        layer.rgb=rgb
+    # ACI 7 adapts to light and dark CAD backgrounds. Avoid fixed black RGB.
+    for name, color, weight in (
+        ('PLOT', 1, 25), ('WALLS_EXTERIOR', 7, 50),
+        ('WALLS_INTERIOR', 7, 35), ('ROOM_LABELS', 7, 25),
+        ('DIMENSIONS', 7, 18), ('DIM_BUILDING', 7, 18),
+        ('DIM_PLOT', 7, 18), ('DIM_CLEARANCES', 7, 13),
+        ('DOORS', 7, 25), ('WINDOWS', 5, 25),
+        ('FURNITURE', 8, 13), ('ANNOTATIONS', 7, 25),
+    ):
+        doc.layers.add(name, color=color, lineweight=weight)
     doc.layers.get('PLOT').dxf.linetype='DASHED_PLOT'
     style=doc.dimstyles.new(DIMSTYLE_NAME)
-    for key,value in dict(dimtxt=.25,dimasz=.15,dimexo=.1,dimexe=.1,dimdec=3,dimtad=1,dimscale=1,dimlunit=2,dimgap=.08).items():
+    # Coordinates are feet, not inches: decimal feet with an explicit suffix.
+    for key, value in dict(dimtxt=.36, dimasz=.20, dimexo=.12,
+                           dimexe=.15, dimdec=3, dimzin=8, dimtad=1,
+                           dimscale=1, dimlunit=2, dimgap=.10,
+                           dimpost='<> ft').items():
         setattr(style.dxf,key,value)
         doc.header['$'+key.upper()]=value
     doc.header['$DIMSTYLE']=DIMSTYLE_NAME
@@ -47,8 +60,8 @@ def draw_wall_outlines(msp,walls):
         if len(layers)==1: msp.add_line(a,b,dxfattribs={'layer':layers[0]})
 
 
-def draw_dimension(msp,p1,p2,base,angle=0):
-    dim=msp.add_linear_dim(base=base,p1=p1,p2=p2,angle=angle,dimstyle=DIMSTYLE_NAME,dxfattribs={'layer':'DIMENSIONS'})
+def draw_dimension(msp,p1,p2,base,angle=0,*,layer="DIMENSIONS"):
+    dim=msp.add_linear_dim(base=base,p1=p1,p2=p2,angle=angle,dimstyle=DIMSTYLE_NAME,dxfattribs={'layer':layer})
     dim.render()
     return dim.dimension
 
@@ -60,9 +73,49 @@ def draw_room(msp,room):
     if layer not in doc.layers:
         doc.layers.add(layer,color=8,lineweight=9).off()
     draw_rectangle(msp,(x,z,x+w,z+l),layer)
-    msp.add_mtext(str(room['id']).replace('\\','/').replace('{','(').replace('}',')')+f'\\P{w:g} x {l:g} ft\\P{w*l:g} sq ft',dxfattribs={'layer':'ROOM_LABELS','char_height':.25,'insert':(x+w/2,z+l/2),'attachment_point':5})
-    draw_dimension(msp,(x,z),(x+w,z),(x,z+.45))
-    draw_dimension(msp,(x,z),(x,z+l),(x+.45,z),90)
+    # Individual TEXT entities are editable and widely supported in LibreCAD.
+    name = ' '.join(str(room.get('name') or room['id']).replace('_', ' ').replace('-', ' ').split()).title()
+    lines = (name, f'{w:g} x {l:g} ft', f'{w*l:g} sq ft')
+    heights = (.48, .36, .32)
+    # Fit the entire label stack inside narrow rooms, with a conservative
+    # width estimate; preserve the original room geometry.
+    scale = min(1.0, (w*.78)/max(len(t)*h*.8 for t,h in zip(lines,heights)), l*.22)
+    cx, cz = x+w/2, z+l/2
+    for text, height, offset in zip(lines, heights, (.52, 0, -.48)):
+        _center_text(msp, text, (cx, cz+offset*scale), height*scale, 'ROOM_LABELS')
+    draw_dimension(msp,(x,z),(x+w,z),(x,z+min(.85,l*.15)))
+    draw_dimension(msp,(x,z),(x,z+l),(x+min(.85,w*.15),z),90)
+
+
+def _center_text(msp, text, point, height, layer):
+    return msp.add_text(text, dxfattribs={'layer':layer, 'height':height}).set_placement(
+        point, align=TextEntityAlignment.MIDDLE_CENTER)
+
+
+def draw_site_annotations(msp, plot_width, plot_length, walls):
+    """Dimension actual wall extents and plot, without changing geometry."""
+    w, h = float(plot_width), float(plot_length)
+    records = walls['walls']
+    if records:
+        x = min(r['bounds'][0] for r in records)
+        z = min(r['bounds'][1] for r in records)
+        X = max(r['bounds'][2] for r in records)
+        Z = max(r['bounds'][3] for r in records)
+        draw_dimension(msp,(x,Z),(X,Z),(x,h+1.5),layer='DIM_BUILDING')
+        draw_dimension(msp,(X,z),(X,Z),(w+1.5,z),90,layer='DIM_BUILDING')
+        # These are actual clear distances to plot edges, not regulatory setbacks.
+        for a,b in ((0,x),(X,w)):
+            if b-a > .01:
+                draw_dimension(msp,(a,z),(b,z),(a,-1.5),layer='DIM_CLEARANCES')
+        for a,b in ((0,z),(Z,h)):
+            if b-a > .01:
+                draw_dimension(msp,(x,a),(x,b),(-1.5,a),90,layer='DIM_CLEARANCES')
+    draw_dimension(msp,(0,h),(w,h),(0,h+3.5),layer='DIM_PLOT')
+    draw_dimension(msp,(w,0),(w,h),(w+3.5,0),90,layer='DIM_PLOT')
+    # The geometry engine uses positive Z as north, mapped to DXF positive Y.
+    draw_north_arrow(msp,(-4,h-3),size=2,rotation=0)
+    _center_text(msp,'FLOOR PLAN - CONCEPTUAL',(w/2,-4),.55,'ANNOTATIONS')
+    _center_text(msp,'Dimensions in feet',(w/2,-4.8),.34,'ANNOTATIONS')
 
 
 def export_layout_dxf(plot_width,plot_length,rooms,output_path,*,walls_data=None,allowed_bounds=None):
@@ -71,6 +124,7 @@ def export_layout_dxf(plot_width,plot_length,rooms,output_path,*,walls_data=None
     draw_rectangle(msp,(0,0,plot_width,plot_length),'PLOT')
     draw_wall_outlines(msp,walls)
     for room in rooms: draw_room(msp,room)
+    draw_site_annotations(msp,plot_width,plot_length,walls)
     Path(output_path).parent.mkdir(parents=True,exist_ok=True)
     doc.saveas(output_path)
     return True
