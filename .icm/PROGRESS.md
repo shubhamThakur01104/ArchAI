@@ -113,3 +113,7 @@
 ## Persistent project memory (2026-12-21)
 - feature/project-memory: local append-only JSON events under gitignored output/.projects; explicit project commands, requirement snapshots and generation history. Fresh approval on reopen, conversation reset on switch. No solver changes.
 - Single-user local storage; no encryption, concurrent-session coordination, artifact copying or automatic migration. Generated paths may become stale. Runtime verification deferred.
+
+## Conversational design revisions (2026-12-21)
+- feature/conversational-revisions based on feature/project-memory. Scoped room resize/add/remove, bathroom ownership and adjacency edits via tools/design_revision.py; agent proposes revised requirements, records snapshots and requires fresh approval through existing generation gate. Original DXFs preserved by existing generator.
+- Removal rejects dependent entrance, ownership and adjacency references. Whole-layout regeneration, not direct CAD editing or position locking; downstream drawings need regeneration. Existing generic tools are not a security boundary. Runtime and visual verification deferred; no tests or samples added.
