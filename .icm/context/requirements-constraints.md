@@ -30,3 +30,6 @@
 
 ## Persistent projects
 - tools/project_memory.py stores local requirement snapshots and generation events in output/.projects (gitignored). Agent commands /project new NAME, list, open ID, history, close. Reopening restores requirements but not approval or chat history.
+
+## Conversational revisions
+- tools/design_revision.py: scoped edits on copied requirements, existing feasibility checks and fresh approval. Agent requires active project and saves changed snapshots. Natural language interpretation remains LLM-driven. No direct DXF edits or automatic rollback.
