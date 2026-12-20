@@ -6,7 +6,7 @@ Provides a simple interface for room placement without the full HomeAi pipeline.
 from typing import List, Dict, Any, Optional
 import time
 
-from ..homeai.geometry_engine import LayoutGeometryEngine, CPSolver, COORD_SCALE
+from ..homeai.geometry_engine import LayoutGeometryEngine, CPSolver, COORD_SCALE, SOLVE_DEADLINE, solve_deadline_passed
 from ..homeai.candidate_contract import LayoutCandidate, SpatialRelation, SolvedRect, CandidateStatus
 from ..homeai.constraint_schema import IntentContract, ConstraintKind, ConstraintStrength, ConstraintOrigin, ArchitecturalConstraint
 from ..homeai.topology_generator import generate_topology_candidates
@@ -90,6 +90,26 @@ class LayoutSolver:
                                 entrance_boundary: str = None,
                                 opening_width_ft: float = 3.0,
                                 conceptual_design_mode: bool = False, *, allowed_bounds=None, auto_corridor=True) -> Dict[str, Any]:
+        """Apply one shared deadline across topology and corridor attempts."""
+        current = SOLVE_DEADLINE.get()
+        deadline = time.monotonic() + max(0.001, self.max_time_seconds)
+        token = SOLVE_DEADLINE.set(min(current, deadline) if current is not None else deadline)
+        try:
+            return self._solve_with_adjacencies(
+                plot_width, plot_length, rooms, required_adjacencies, forbidden_adjacencies,
+                entrance_room_id, entrance_boundary, opening_width_ft, conceptual_design_mode,
+                allowed_bounds=allowed_bounds, auto_corridor=auto_corridor)
+        finally:
+            SOLVE_DEADLINE.reset(token)
+
+    def _solve_with_adjacencies(self, plot_width: float, plot_length: float,
+                                rooms: List[Dict[str, Any]],
+                                required_adjacencies: List[Dict[str, str]] = None,
+                                forbidden_adjacencies: List[Dict[str, str]] = None,
+                                entrance_room_id: str = None,
+                                entrance_boundary: str = None,
+                                opening_width_ft: float = 3.0,
+                                conceptual_design_mode: bool = False, *, allowed_bounds=None, auto_corridor=True) -> Dict[str, Any]:
         """
         Solve room placement with required and forbidden adjacency constraints.
 
@@ -166,13 +186,19 @@ class LayoutSolver:
 
         # Try each selected topology candidate in ranked order
         for idx, topo_candidate in enumerate(selected):
+            if solve_deadline_passed():
+                break
             candidate = topo_candidate.to_layout_candidate(contract)
             floor_data = dict(base_floor_data)
             floor_data['candidate'] = candidate
             floor_data['attempt'] = idx
 
             # Run the CP-SAT solver for this topology
-            result = self.engine.solve_phase_2_csp(floor_data)
+            try:
+                result = self.engine.solve_phase_2_csp(floor_data)
+            except RuntimeError as exc:
+                all_errors.append(str(exc))
+                continue
 
             placed_rooms = result.get('resolved_rooms', [])
             validation = result.get('validation', {'passed': False, 'errors': ['Solver infeasible']})
@@ -229,6 +255,8 @@ class LayoutSolver:
                 corridor_id += '_1'
             # Conceptual clear passage: 3.5 ft wide, alternate compact lengths.
             for width, length in ((3.5, 8.0), (3.5, 12.0), (8.0, 3.5), (12.0, 3.5)):
+                if solve_deadline_passed():
+                    break
                 corridor = {'id': corridor_id, 'type': 'corridor', 'width': width, 'length': length}
                 retry = self.solve_with_adjacencies(
                     plot_width, plot_length, list(rooms) + [corridor],
@@ -236,6 +264,8 @@ class LayoutSolver:
                     entrance_boundary, opening_width_ft, conceptual_design_mode,
                     allowed_bounds=allowed_bounds, auto_corridor=False)
                 candidate_results.extend(retry.get('topology_attempts', []))
+                if retry.get('status') != 'solved':
+                    all_errors.extend(retry.get('validation', {}).get('errors', []))
                 if retry.get('status') == 'solved':
                     retry['auto_added_rooms'] = [corridor]
                     retry['topology_attempts'] = candidate_results
@@ -249,7 +279,7 @@ class LayoutSolver:
                 'rooms': [],
                 'status': 'failed',
                 'solve_time': time.time() - start_time,
-                'validation': {'passed': False, 'errors': all_errors or ['All topology candidates failed geometry/adjacency validation']},
+                'validation': {'passed': False, 'timeout': solve_deadline_passed(), 'errors': all_errors or ['All topology candidates failed geometry/adjacency validation']},
                 'adjacency_validation': {'passed': False, 'errors': ['All topology candidates failed']},
                 'candidate': None,
                 'conceptual_warnings': conceptual_warnings,
