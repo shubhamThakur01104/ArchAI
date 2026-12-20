@@ -24,6 +24,8 @@ Never load broad source trees (`archai/**/*.py`) for ordinary explanation — fe
 
 @./.icm/DEVELOPMENT_RULES.md
 
+For architectural generation and debugging, read `.icm/ARCHITECTURAL_RULES.md` and relevant entries in `.icm/LESSONS_LEARNED.md`.
+
 ## Routing Table
 
 | User Request | Required Context | Optional | Output |
