@@ -6,6 +6,7 @@ Provides a simple interface for room placement without the full HomeAi pipeline.
 from typing import List, Dict, Any, Optional
 import time
 from math import ceil
+from dataclasses import replace
 
 from ..homeai.geometry_engine import LayoutGeometryEngine, CPSolver, COORD_SCALE, SOLVE_DEADLINE, solve_deadline_passed
 from ..homeai.candidate_contract import LayoutCandidate, SpatialRelation, SolvedRect, CandidateStatus
@@ -190,6 +191,13 @@ class LayoutSolver:
             if solve_deadline_passed():
                 break
             candidate = topo_candidate.to_layout_candidate(contract)
+            # Realize the selected access topology with room for a 3 ft door
+            # and the drawing pipeline's two 0.5 ft end clearances.
+            for rid, relation in candidate.relations_by_id.items():
+                if relation.creates_access and (relation.topology_edge or relation.is_hard):
+                    candidate.relations_by_id[rid] = replace(
+                        relation, strength='hard',
+                        required_overlap_ft=max(4.0, relation.required_overlap_ft))
             floor_data = dict(base_floor_data)
             floor_data['candidate'] = candidate
             floor_data['attempt'] = idx
@@ -222,9 +230,39 @@ class LayoutSolver:
                 orig_rooms_by_id, allowed_bounds=envelope
             )
 
+            # Reject candidates that cannot realize the actual drawing openings.
+            if validation.get('passed', False) and adjacency_validation['passed']:
+                from .drawing_intent import plan_drawing_inputs
+                from .wall_generator import generate_walls
+                from .door_placement import place_doors
+                from .entrance_placement import place_entrance
+                try:
+                    inputs = plan_drawing_inputs(
+                        placed_rooms, plot_width, plot_length,
+                        entrance_room=entrance_room_id, road_side=entrance_boundary,
+                        allowed_bounds=envelope, ownership=self._build_ownership_map(rooms))
+                    walls = generate_walls(placed_rooms, plot_width, plot_length, allowed_bounds=envelope)
+                    doors = place_doors(
+                        walls, inputs['connections'], entrance_room=inputs['entrance_room'],
+                        room_ids=[r['id'] for r in placed_rooms],
+                        private_rooms=inputs['private_rooms'], ensuite_owners=inputs['ensuite_owners'])
+                    entrance_errors = []
+                    for side in ([inputs['road_side']] if inputs['road_side'] else ['south', 'west', 'east', 'north']):
+                        try:
+                            place_entrance(placed_rooms, walls, inputs['entrance_room'],
+                                           side, plot_width, plot_length, existing_openings=doors)
+                            break
+                        except ValueError as exc:
+                            entrance_errors.append(str(exc))
+                    else:
+                        raise ValueError('; '.join(entrance_errors))
+                except ValueError as exc:
+                    adjacency_validation['passed'] = False
+                    adjacency_validation['errors'].append(f'Physical door connectivity: {exc}')
+
             # Combine validation results
             overall_passed = validation.get('passed', True) and adjacency_validation['passed']
-            all_errors = validation.get('errors', []) + adjacency_validation['errors']
+            all_errors.extend(validation.get('errors', []) + adjacency_validation['errors'])
 
             # Collect conceptual warnings
             conceptual_warnings = result.get('conceptual_warnings', [])
@@ -300,7 +338,7 @@ class LayoutSolver:
             'rooms': placed_rooms,
             'status': 'solved' if overall_passed else 'failed',
             'solve_time': time.time() - start_time,
-            'validation': {'passed': overall_passed, 'errors': all_errors},
+            'validation': {'passed': overall_passed, 'errors': []},
             'adjacency_validation': adjacency_validation,
             'candidate': final_candidate,
             'allowed_bounds': envelope,
