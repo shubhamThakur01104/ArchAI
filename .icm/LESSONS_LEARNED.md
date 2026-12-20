@@ -62,3 +62,9 @@ Persistent defect history. Status: observed / suspected / implemented-reported /
 
 ## Entry template
 Date / lesson ID / related rule IDs / problem and evidence / confirmed or suspected root cause / rejected approaches / implemented or required solution / verification status and evidence / remaining limitations.
+
+## LES-010 — Tool registration and regression contracts
+- Reported agent import failed because floorplan TOOL_SPEC disappeared. Restore schema and registration together (817ed2d); verify direct registry and agent import separately.
+- Standalone room entrance is not private-room transit; scope exception to exactly one room. Bounds-only door records require conservative clearance rather than invented swing metadata.
+- Shared-wall adjacency is not exclusive door access. Legacy zero-gap fixtures and contradictory exterior wall assertions must not override physical geometry. Preserve structured solver diagnostics pending API contract decision.
+- Status: source fixes committed; runtime and visual verification pending.
