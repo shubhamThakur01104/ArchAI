@@ -9,7 +9,7 @@ QUESTIONS = {
     "entrance_boundary": "Which side faces the road: north, south, east or west?",
     "rooms": "Which rooms do you need, with clear dimensions in feet? I can propose sizes for your approval.",
     "entrance_room_id": "Which room should receive the main entrance?",
-    "setbacks": "What front, back, left and right setbacks apply? Confirm zero only for a conceptual no-setback design.",
+    "setbacks": "What north, south, east and west setbacks apply? Confirm zero only for a conceptual no-setback design.",
 }
 OPTIONAL = {"required_adjacencies", "forbidden_adjacencies", "opening_width_ft", "conceptual_design_mode"}
 CONTEXT = {"occupants", "floors", "parking", "kitchen_style", "accessibility", "vastu", "ventilation", "budget", "future_expansion"}
@@ -86,18 +86,26 @@ class RequirementsInterview:
             errors.append("Entrance room must exist in room schedule")
         setbacks=r.get("setbacks")
         if setbacks is not None:
-            if not isinstance(setbacks,dict) or set(setbacks)!={"front","back","left","right"}:
+            if not isinstance(setbacks,dict) or set(setbacks)!={"north","south","east","west"}:
                 errors.append("Specify all four setbacks")
             else:
                 from math import isfinite
                 if any(isinstance(v,bool) or not isinstance(v,(int,float)) or not isfinite(v) or v<0 for v in setbacks.values()):
                     errors.append("Setbacks must be finite nonnegative feet")
+        feasibility=None
+        if not (questions or errors):
+            from tools.layout_alternatives import assess_feasibility
+            try:
+                feasibility=assess_feasibility(r)
+                errors.extend(feasibility["errors"])
+            except (ValueError, TypeError, KeyError) as exc:
+                errors.append(str(exc))
         ready=not (questions or errors or self.unresolved)
         if ready and self.token is None:
             self.token=uuid4().hex[:8]
         return dict(success=True,ready=ready,approved=self.approved,request=deepcopy(r),
                     context=deepcopy(self.context),questions=list(dict.fromkeys(questions)),
-                    errors=errors,unresolved=list(self.unresolved),approval_code=self.token if ready else None)
+                    errors=errors,feasibility=feasibility,unresolved=list(self.unresolved),approval_code=self.token if ready else None)
 
     def confirm(self, text):
         if self.token and text.strip()==f"approve {self.token}" and self.status()["ready"]:
