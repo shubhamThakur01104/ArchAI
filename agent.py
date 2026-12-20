@@ -19,6 +19,7 @@ from tools.registry import registry, ToolSpec
 from tools.dxf_generator import TOOL_SPECS as DXF_TOOL_SPECS, calculate_area, create_room_dxf
 from tools.floorplan_generator import TOOL_SPEC as FLOORPLAN_TOOL_SPEC, generate_floorplan
 from tools.cad_tools import TOOL_SPECS as CAD_TOOL_SPECS
+from tools.building_services import TOOL_SPEC as SERVICES_TOOL_SPEC
 
 
 # Load environment
@@ -76,6 +77,8 @@ for spec in CAD_TOOL_SPECS:
         function=spec["function"],
     )
 
+registry.register(**SERVICES_TOOL_SPEC)
+
 # Note: generate_floorplan is auto-registered when floorplan_generator module is imported
 
 # System prompt
@@ -91,6 +94,9 @@ You have access to the following tools:
 
 **Multi-room Floorplan Layout:**
 3. generate_floorplan(plot_width, plot_length, rooms, required_adjacencies, forbidden_adjacencies) - Generate a multi-room floorplan layout on a rectangular plot
+
+**Building services:**
+Use generate_building_services for a saved floorplan when electrical or plumbing drawings are requested. Ask for explicit board room and coordinates, or tank/drain coordinates and fixture requests. Do not invent installation routes or claim engineering compliance. Outputs are separate conceptual DXFs.
 
 **CAD Drawing Operations (New - maintains active drawing context):**
 4. create_drawing(name) - Create a new empty CAD drawing context
