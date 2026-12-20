@@ -58,3 +58,9 @@
 | 2026-12-19 | Documentation consolidation | README/SYSTEM_KNOWLEDGE/PROGRESS created/updated |
 | 2026-12-19 | LibreCAD automation PoC | ezdxf DXF create/verify/modify works; LibreCAD has no automation API |
 | 2026-12-20 | ICM modular context restructure | 11 context docs; ROOT_MAP sole mandatory doc; source unmodified |
+
+## Permanent knowledge management (2026-12-20)
+
+Documentation rulebooks established: ARCHITECTURAL_RULES.md (ARC-001–012), DEVELOPMENT_RULES.md (ENG-001–010), LESSONS_LEARNED.md (LES-001–006). ROOT_MAP.md routes development to these files. No runtime code changed or tests executed in this documentation task.
+
+Latest user-reported CASE A execution succeeded and generated DXF, but appropriate bedroom/shared-bathroom circulation and visual acceptance remain unverified. Follow ARC-001–005; do not relax private transit to pass benchmarks. Current implementation work may be ahead of this branch; reconcile progress with the active development branch before merging, preserving newer evidence. Next acceptance: inspect actual door pairs and editable DXF in LibreCAD.
