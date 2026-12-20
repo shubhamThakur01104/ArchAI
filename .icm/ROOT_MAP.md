@@ -20,6 +20,10 @@ Never load broad source trees (`archai/**/*.py`) for ordinary explanation — fe
 
 ---
 
+## Mandatory Development Rules
+
+@./.icm/DEVELOPMENT_RULES.md
+
 ## Routing Table
 
 | User Request | Required Context | Optional | Output |
@@ -62,6 +66,12 @@ Load only context documents a request names. Each is 20–40 lines.
 | Multistorey layouts | `multistorey-staircase.md` | `archai/layout/multistorey.py` |
 | Quantity & cost estimation | `estimation-quantity.md` | `quantity_estimation.py`, `estimation_pipeline.py`, `cost_estimation.py` |
 | LibreCAD integration | `librecad-integration.md` | `tools/cad_tools.py` |
+
+---
+
+## Output Convention & Placement
+
+Generated DXF/SVG/JSON / reports → `output/<NN>_<type>_<plot>_<facing>/` (managed by `tools/floorplan_generator.py`). Standalone DXF / single-room test files → `output/` root or legacy `output/floorplans/`. Keep the root free of temporary/diagnostic/duplicate files. Do not modify solver logic, architectural behavior, or unrelated functionality.
 
 ---
 
