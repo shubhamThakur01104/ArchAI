@@ -235,6 +235,9 @@ class CPSolver:
                     index, len(envelopes) - 2,
                 )
                 index = len(envelopes) - 1
+            if solve_deadline_passed():
+                floor_data['validation'] = {'passed': False, 'timeout': True, 'errors': ['Geometry search deadline exceeded']}
+                return floor_data
             env = envelopes[index]
             index += 1
             floor_data_env = dict(floor_data)
@@ -244,7 +247,7 @@ class CPSolver:
                 floor_data_env['conceptual_warnings'] = []
             try:
                 result = self._solve_single_topology(floor_data_env, attempt, "compact_hub")
-                if 'resolved_rooms' in result:
+                if 'resolved_rooms' in result or result.get('validation', {}).get('timeout'):
                     return result
             except Exception as e:
                 if isinstance(e, InternalInvariantError):
@@ -252,6 +255,9 @@ class CPSolver:
                 last_exception = e
                 continue
                 
+        if solve_deadline_passed():
+            floor_data['validation'] = {'passed': False, 'timeout': True, 'errors': ['Geometry search deadline exceeded']}
+            return floor_data
         # If all envelopes failed, return the floor_data with errors or raise the last exception
         if last_exception:
             raise last_exception
@@ -971,12 +977,10 @@ class CPSolver:
         solver_limit = max(1.0, min(8.0, configured_limit))
         remaining = solve_time_remaining()
         if remaining is not None:
-            # Past the budget this is a last-chance rescue solve, so it still
-            # gets a workable allowance — starving it to a fraction of a second
-            # just converts a slow success into a fast failure.
-            rescue = float(os.getenv("CP_SOLVER_RESCUE_SECONDS", "3"))
-            solver_limit = max(rescue, min(solver_limit, remaining)) if remaining <= 0 else \
-                max(1.0, min(solver_limit, remaining))
+            if remaining <= 0:
+                floor_data['validation'] = {'passed': False, 'timeout': True, 'errors': ['Geometry search deadline exceeded']}
+                return floor_data
+            solver_limit = min(solver_limit, remaining)
         solver.parameters.max_time_in_seconds = solver_limit
         # Set random seed to explore different search spaces
         solver.parameters.random_seed = attempt
@@ -1075,7 +1079,7 @@ class CPSolver:
                 for e in validation['errors']:
                     logger.info(f"[POST-VALIDATE] {e}")
                 max_attempts = max(1, int(os.getenv("CP_SOLVER_MAX_ATTEMPTS", "1")))
-                if attempt + 1 < max_attempts:
+                if attempt + 1 < max_attempts and not solve_deadline_passed():
                     logger.info(f"[RETRY] Re-solving (attempt {attempt + 1})…")
                     floor_data.pop('resolved_rooms', None)
                     return self._solve_single_topology(floor_data, attempt + 1, topology_type)
@@ -1096,7 +1100,7 @@ class CPSolver:
             # is nothing left here to relax.
 
             # Relaxation pass for slab-constrained upper floors or complex programs
-            if 'resolved_rooms' not in floor_data and attempt < 2:
+            if 'resolved_rooms' not in floor_data and attempt < 2 and not solve_deadline_passed():
                 relaxed_specs = self._relax_optional_rooms(rooms_spec)
                 if relaxed_specs is not None:
                     logger.info("[RELAXATION] Shrinking rooms to architectural minimums and retrying...")
@@ -1121,6 +1125,9 @@ class CPSolver:
                 logger.info(f"[RETRY] Re-solving with perturbed weights (attempt {attempt + 1})…")
                 return self._solve_single_topology(floor_data, attempt + 1, topology_type)
 
+            if solve_deadline_passed():
+                floor_data['validation'] = {'passed': False, 'timeout': True, 'errors': ['Geometry search deadline exceeded']}
+                return floor_data
             # Final diagnostic if all attempts fail
             failing_stage = self._diagnose_model_stages(floor_data)
             logger.info(f"[MODEL DIAGNOSTIC] Final failing stage identified: {failing_stage}")
@@ -1281,7 +1288,10 @@ class CPSolver:
                             model.AddBoolOr([s1, s2, s3, s4])
 
             solver = cp_model.CpSolver()
-            solver.parameters.max_time_in_seconds = 1.0
+            remaining = solve_time_remaining()
+            if remaining is not None and remaining <= 0:
+                return 'deadline exceeded'
+            solver.parameters.max_time_in_seconds = min(1.0, remaining) if remaining is not None else 1.0
             status = solver.Solve(model)
             status_name = solver.StatusName(status)
             logger.info(f"[MODEL DIAGNOSTIC] stage={final_stage} status={status_name}")
