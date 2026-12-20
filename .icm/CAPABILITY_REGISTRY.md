@@ -61,6 +61,7 @@ Documented here for reference; invoked by application code, not by ICM workflows
 | `python -m tools.floorplan_generator` | Direct module execution | Debug floorplan generation directly | Debugging floorplan tool |
 | `python agent.py` | Run conversational agent | Manual agent testing | Testing agent interactively |
 | `python main.py` | Single-room DXF generator | Standalone room DXF creation | Testing DXF output |
+| ICM workspace mapping | Consult `ROOT_MAP.md` → feature group → source files | Locate feature implementation files without exploring entire repo | Token-efficient development: find relevant code for a feature request |
 
 ---
 

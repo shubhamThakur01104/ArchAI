@@ -1,0 +1,33 @@
+# Layout Solver & Topology Generation
+
+**Purpose:** CP-SAT room placement with exact dimensions, no overlaps, within plot bounds; topology candidate generation and optimization; adjacency constraint solving.
+
+## Implementation paths
+- `archai/layout/solver.py` — `LayoutSolver`, `solve_layout`, `solve_with_adjacencies()`, `_validate_adjacencies()` (reachability BFS, private-room transit rejection, entrance boundary validation)
+- `archai/homeai/geometry_engine.py` — `LayoutGeometryEngine`, `CPSolver`, `DEFAULT_OPENING_WIDTH_FT`
+- `archai/homeai/topology_generator.py` — `generate_topology_candidates`
+- `archai/homeai/topology_optimizer.py` — `optimize_topologies`
+- `archai/homeai/room_minimums.py` — `ROOM_MINIMUMS`
+- `tools/floorplan_generator.py` — `generate_floorplan()` (tool entry), `MAX_ROOMS`/`MAX_PLOT_DIMENSION`, 30s solver timeout
+
+## Entry points
+- `solver.py:LayoutSolver.solve()` — solves a single layout
+- `solver.py:solve_with_adjacencies()` — solves with adjacency, entrance, and circulation constraints
+- `geometry_engine.py:CPSolver` — CP-SAT model building at quarter-foot precision (scale 4)
+- `topology_generator.py:generate_topology_candidates()` — enumerates layout topologies
+
+## Dependencies
+- `ortools` (CP-SAT), `numpy`
+- `constraint_schema.py` → `solver.py`; `solver.py` → `geometry_engine.py`, `validator.py`, `dxf_export.py`
+- `tools/floorplan_generator.py` → `solver.py`, `validator.py`, `dxf_export.py`
+
+## Shared contracts
+- Coordinates in feet; all placement within plot bounds; rooms non-overlapping; dimensions exact (±0.01 ft)
+- Required adjacency: shared wall ≥ 1.0 ft (corner contact does not qualify); forbidden adjacency: any shared wall violates (0.01 ft tolerance)
+- Entrance opening width default 3.0 ft; reachability BFS uses it as minimum shared wall; private rooms rejected as unintended transit
+- Validation is independent of the solver (`validator.py`) and re-verifies results
+
+## Known limitations
+- OR-Tools deprecation warnings (Add/AddBoolOr/NewBoolVar/Value) — planned follow-up
+- Phase 3.3 circulation blocker: 4-room benchmark fails when bathroom is only reachable through bedroom
+- No parking allocation; multi-story support deferred

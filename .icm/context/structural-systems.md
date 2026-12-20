@@ -1,0 +1,33 @@
+# Structural Systems
+
+**Purpose:** Generate structural geometry (grid-based columns/beams/slabs/footings with openings), run the structural planning pipeline, export structural DXF, and draw stairs/stair geometry.
+
+## Implementation paths
+- `archai/layout/structural_geometry.py` — `positive()`, `rectangle()`, `overlaps()`, `build_structure(x_grid, z_grid, *, allowed_bounds, column_size, beam_size, slab_bounds, slab_thickness, footing_size=None, openings=(), rooms=(), omit_columns=(), omit_beams=())`
+- `archai/layout/structural_pipeline.py` — `plan_structure(x_grid, z_grid, *, base_path=None, output_path=None, allow_conflicts=False, **geometry_options)`
+- `archai/layout/structural_export.py` — `export_structural_dxf(base_path, output_path, structure)`
+- `archai/layout/staircase.py` — `plan_stair(height_ft, *, kind='straight', width_ft=3.5, max_riser_ft=7/12, tread_ft=10/12, landing_ft=None, origin=(0,0))`
+- `archai/layout/staircase_export.py` — `draw_stair(msp, stair, *, layer='STAIRS')`, `export_floor_stairs(base_path, output_path, building, floor_id)`
+- `archai/layout/architectural_symbols.py` — symbol helpers used with stair/structural drawing
+
+## Entry points
+- `structural_geometry.py:build_structure()` — builds the structural model (columns, beams, slab, footings)
+- `structural_pipeline.py:plan_structure()` — runs structural planning and writes output
+- `structural_export.py:export_structural_dxf()` — exports structural DXF
+- `staircase.py:plan_stair()` — computes stair geometry (riser/tread/landing)
+- `staircase_export.py:export_floor_stairs()` — exports per-floor stair DXF
+
+## Dependencies
+- `drawing_pipeline.py` / rooms + wall data → structural geometry (opening cuts)
+- `dxf_export.py` base geometry → structural/stair exports
+- `multistorey.py:plan_building(floors, connections)` coordinates multiple floors/stairs
+
+## Shared contracts
+- Grid-based structural model: x_grid/z_grid define column/beam spacing; sizes in feet; openings cut from geometry
+- Structural conflicts detectable (`allow_conflicts=False` default); omit lists for columns/beams
+- Stairs: max riser 7/12 ft, default tread 10/12 ft, default width 3.5 ft, kind `'straight'`
+- Stair export uses `STAIRS` layer by default; per-floor export takes a building + floor id
+
+## Known limitations
+- Structural planning is not yet integrated as a first-class floorplan-generator phase (workflow Phase 10-style)
+- No code-level structural engineering verification (load calculations, code compliance)

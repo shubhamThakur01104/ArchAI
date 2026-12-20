@@ -1,0 +1,29 @@
+# Plumbing Systems
+
+**Purpose:** Build plumbing networks (tanks, drains, supply/return routes), place fixtures respecting openings/furniture/approach clearances, and export plumbing overlays to DXF.
+
+## Implementation paths
+- `archai/layout/plumbing_network.py` — `build_plumbing_network(placed, plot_width, plot_length, *, tank_location, drain_location, tank_level='unspecified')`
+- `archai/layout/plumbing_placement.py` — `place_plumbing(rooms, requests, *, openings=(), furniture=(), grid_ft=0.25, clearance_ft=0.5, approach_ft=2)`
+- `archai/layout/plumbing_export.py` — `export_plumbing_dxf(base_path, output_path, placed, network, *, show_associations=False)`
+- `archai/layout/plumbing_pipeline.py` — `build_plumbing_plan(report, plot_width, plot_length, requests, *, tank_location, drain_location, tank_level='unspecified', placement_options=None, base_path=None, output_path=None, show_associations=False)`
+- `archai/layout/architectural_symbols.py` — `draw_plumbing()`
+
+## Entry points
+- `plumbing_network.py:build_plumbing_network()` — builds supply/drain network between tank and drain
+- `plumbing_placement.py:place_plumbing()` — places plumbing fixtures with approach clearances
+- `plumbing_export.py:export_plumbing_dxf()` — writes plumbing overlay DXF
+- `plumbing_pipeline.py:build_plumbing_plan()` — orchestrates placement → network → export
+
+## Dependencies
+- `drawing_pipeline.py` report / rooms + wall data → placement; `opening_geometry.py` openings → placement
+- `architectural_symbols.py` for symbol drawing; `dxf_export.py` base geometry for overlay export
+
+## Shared contracts
+- Approach clearance default 2 ft; fixture clearance 0.5 ft; grid 0.25 ft
+- Tank/drain locations are explicit parameters; tank level defaults to `'unspecified'`
+- Export supports showing associations between fixtures and network elements
+
+## Known limitations
+- Plumbing plan is not yet integrated as a first-class floorplan-generator phase (workflow Phase 10-style)
+- No code-level compliance verification for plumbing codes (pipe sizing, slope, venting)

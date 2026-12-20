@@ -1,0 +1,33 @@
+# Drawing Pipeline & Exports (DXF/SVG/HTML)
+
+**Purpose:** Orchestrate the full architectural drawing pipeline (rooms → walls → openings → furniture → analysis) and export to DXF, SVG, and HTML; verify DXF geometry and assess drawing quality.
+
+## Implementation paths
+- `archai/layout/drawing_pipeline.py` — `build_drawing(plot_width, plot_length, rooms, output_dir, *, entrance_room, road_side, connections, window_requests, furniture_requests=(), private_rooms=(), ensuite_owners=None, allowed_bounds=None, max_attempts=12, passage_ft=2.5, grid_ft=0.25)`
+- `archai/layout/dxf_export.py` — `export_layout_dxf()`, `verify_dxf_geometry()`, `draw_rectangle()`, `draw_wall_outlines()`, `draw_dimension()`, `draw_room()`, `configure_document()`
+- `archai/layout/svg_export.py` — `render_svg()`, `export_layout_svg()`, `export_layout_html()`
+- `archai/layout/drawing_quality.py` — `evaluate_drawing(report, plot_width, plot_length, *, window_required=())`
+- `archai/layout/architectural_symbols.py` — `draw_door()`, `draw_window()`, `draw_furniture()`, `draw_electrical()`, `draw_plumbing()`, `draw_route()`, `draw_north_arrow()`, `Symbol`
+- `tools/dxf_generator.py` — `create_room_dxf()`, `calculate_area()`, `TOOL_SPECS` (legacy single-room tool)
+- `main.py` — single-room DXF generator with dimension styles
+
+## Entry points
+- `drawing_pipeline.py:build_drawing()` — end-to-end pipeline; writes DXF/SVG/HTML and a report
+- `dxf_export.py:export_layout_dxf()` — DXF export with optional walls/bounds; `verify_dxf_geometry()` validates the produced file
+- `svg_export.py:export_layout_svg()` / `export_layout_html()` — SVG and HTML export
+- `dxf_generator.py:create_room_dxf()` — legacy single-room DXF tool path
+
+## Dependencies
+- `solver.py` (rooms) → `drawing_pipeline.py`; `drawing_pipeline.py` → `wall_generator.py`, `door_placement.py`, `window_placement.py`, `entrance_placement.py`, `furniture_*.py`, `dxf_export.py`, `svg_export.py`, `circulation_analysis.py`, `drawing_quality.py`
+- `ezdxf` (DXF), `numpy` (geometry); `fonttools`/`matplotlib` (HTML/SVG assets per `requirements.txt`)
+
+## Shared contracts
+- Outputs in feet; `allowed_bounds` optional; `max_attempts` governs placement retries
+- DXF verification re-reads the file and checks room geometry against expectations
+- Drawing quality gate evaluates reports before finalizing; window requirements configurable
+- Legacy `dxf_generator.py` is a separate single-room tool, not the multi-room pipeline
+
+## Known limitations
+- Visual preview is basic SVG/HTML export, not an interactive viewer
+- DXF export covers geometry/dimensions but annotation/dimension pipeline is partial (Phase 8 pending as workflow phase)
+- `main.py` generates a single-room drawing only, not multi-room

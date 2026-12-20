@@ -1,0 +1,26 @@
+# Requirements & Constraints
+
+**Purpose:** Central schema for the constraint types, strengths, and origins a floorplan request may carry; validation of constraint intent before solving.
+
+## Implementation paths
+- `archai/homeai/constraint_schema.py` — `ConstraintKind`, `ConstraintStrength`, `ConstraintOrigin`, `ArchitecturalConstraint`
+- `tools/floorplan_generator.py` — request fields, validation, `generate_floorplan()`
+- `tools/validation.py` — `validate_dimension`, `validate_room_name`, `sanitize_filename`, `validate_output_path`, `MAX_DIMENSION`
+
+## Entry points
+- `constraint_schema.py:ConstraintKind` — enum of constraint types (including `ENTRANCE_BOUNDARY`)
+- `tools/floorplan_generator.py:generate_floorplan()` — parses and validates constraints, builds the solver request
+- `tools/validation.py:validate_dimension` — positive, finite, ≤ `MAX_DIMENSION`
+
+## Dependencies
+- `archai/homeai/constraint_schema.py` → `archai/layout/solver.py` (CP-SAT model construction)
+- Room minimums from `archai/homeai/room_minimums.py` for feasibility checks
+
+## Shared contracts
+- Constraint kinds: adjacency (required/forbidden), entrance boundary, dimension, room minimum/maximum
+- Strength: `MUST`/`SHOULD` semantics; unknown or contradictory constraints are rejected before solving
+- Values are feet; exact-match tolerance 0.01 ft; adjacency minimum shared wall 1.0 ft (corner contact does not qualify)
+
+## Known limitations
+- No natural-language → constraint parser (Architext does text→layout, not text→constraints)
+- No Vastu/directional constraint implementation (per project restrictions)

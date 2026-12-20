@@ -1,35 +1,67 @@
 # ArchAI ICM Root Map
 
-**Purpose:** Single routing entry point for all natural-language requests in this workspace.
+**Purpose:** Single routing entry point for all natural-language requests. Canonical: `G:\Architect\ArchAI\.icm\ROOT_MAP.md`
 
-**Canonical Location:** `G:\Architect\ArchAI\.icm\ROOT_MAP.md`
+---
+
+## Mandatory Startup
+
+Read **only this file** at session start. Load other ICM docs only when the request makes them relevant:
+
+| Trigger | Load |
+|---------|------|
+| "Explain/Implement/Debug [feature]" | `.icm/context/<feature>.md` + source files it names |
+| Roadmap, continuation, status/blockers | `.icm/PROGRESS.md` |
+| Shared architecture, cross-feature contracts, decisions | `.icm/SYSTEM_KNOWLEDGE.md` |
+| "Prepare requirements" / "Design the architecture" / new feature idea | `.icm/workflows/requirements_to_architecture/CONTRACT.md` |
+| Comparative/technological research | `.icm/research/FLOORPLAN_RESEARCH_REPORT.md` |
+
+Never load broad source trees (`archai/**/*.py`) for ordinary explanation — feature context documents name exact files.
 
 ---
 
 ## Routing Table
 
-| User Request | Required Context | Optional Context | Skip Context | Capabilities | Output Destination |
-|--------------|------------------|------------------|--------------|--------------|---------------------|
-| "Explain the project" | `SYSTEM_KNOWLEDGE.md`, `PROGRESS.md`, `archai/**/*.py` (read-only) | `.icm/research/FLOORPLAN_RESEARCH_REPORT.md` | Workflow docs | `ecc:code-explorer` | Terminal response |
-| "What should I work on next?" | `SYSTEM_KNOWLEDGE.md` (unresolved questions), `PROGRESS.md` (immediate next task), `requirements.md` (if approved) | `architecture.md` (if approved) | Workflow contracts | — | Terminal response |
-| "I have a new feature idea" | `ROOT_MAP.md`, `SYSTEM_KNOWLEDGE.md` | — | — | — | `.icm/workflows/requirements_to_architecture/requirements.md` (state: `draft`) |
-| "Research a solution" | `SYSTEM_KNOWLEDGE.md`, relevant code files | `.icm/research/FLOORPLAN_RESEARCH_REPORT.md` | Workflow docs | `ecc:deep-research`, `ecc:search-first` | Research notes in chat; may create `.icm/research/<topic>.md` |
-| "Prepare requirements" | `ROOT_MAP.md`, `CONTRACT.md` (Input), `SYSTEM_KNOWLEDGE.md` | Existing requirements | — | `ecc:plan-prd` | `.icm/workflows/requirements_to_architecture/requirements.md` (state: `draft` → `awaiting_approval`) |
-| "Design the architecture" | `requirements.md` (state: `approved`), `CONTRACT.md` (Input), `SYSTEM_KNOWLEDGE.md`, relevant code | — | — | `ecc:code-architect`, `ecc:planner` | `.icm/workflows/requirements_to_architecture/architecture.md` (state: `draft` → `awaiting_approval`) |
-| "Implement an approved feature" | `architecture.md` (state: `approved`), relevant code | `requirements.md` | Workflow contracts | `ecc:feature-dev`, `ecc:python-patterns` | Code changes in `archai/`, `tools/`, `agent.py` |
-| "Debug this problem" | Relevant code files, error logs | `SYSTEM_KNOWLEDGE.md` (known issues), `PROGRESS.md` (current blockers) | Workflow docs | `ecc:systematic-debugging`, `ecc:python-review` | Fix in place; update `SYSTEM_KNOWLEDGE.md` if new constraint discovered |
-| "Review the code" | Changed files (git diff) | `SYSTEM_KNOWLEDGE.md` | Workflow docs | `ecc:python-review`, `ecc:code-review` | Terminal findings; may update `SYSTEM_KNOWLEDGE.md` |
-| "Run tests" | `tests/`, `requirements.txt` | — | Workflow docs | `python -m pytest tests/ -v` | Terminal output |
-| "Continue previous work" | `SYSTEM_KNOWLEDGE.md` (last state), `PROGRESS.md` (roadmap status), relevant workflow doc state | — | — | — | Resume from documented state |
+| User Request | Required Context | Optional | Output |
+|--------------|------------------|----------|--------|
+| "Explain the project" / "Overview" | `SYSTEM_KNOWLEDGE.md` | `PROGRESS.md` | Terminal response |
+| "What should I work on next?" | `PROGRESS.md` | `SYSTEM_KNOWLEDGE.md` (unresolved) | Terminal response |
+| "I have a new feature idea" | This map, `SYSTEM_KNOWLEDGE.md` | — | `requirements.md` (`draft`) |
+| "Research a solution" | `SYSTEM_KNOWLEDGE.md`, relevant code | Research report | Research notes in chat |
+| "Prepare requirements" | This map, `CONTRACT.md` (Input), `SYSTEM_KNOWLEDGE.md` | Existing requirements | `requirements.md` (`draft` → `awaiting_approval`) |
+| "Design the architecture" | `requirements.md` (`approved`), `CONTRACT.md`, `SYSTEM_KNOWLEDGE.md` | Relevant code | `architecture.md` (`draft` → `awaiting_approval`) |
+| "Implement an approved feature" | `architecture.md` (`approved`), `context/<feature>.md` | `requirements.md` | Code changes in `archai/`, `tools/`, `agent.py` |
+| "Debug this problem" | `context/<feature>.md`, relevant code | `SYSTEM_KNOWLEDGE.md`, `PROGRESS.md` (blockers) | Fix in place; update `SYSTEM_KNOWLEDGE.md` if a new constraint is found |
+| "Review the code" | Changed files (git diff) | `SYSTEM_KNOWLEDGE.md` | Terminal findings |
+| "Run tests" | `tests/`, `requirements.txt` | — | Terminal output |
+| "Continue previous work" | `PROGRESS.md` (last state) | `context/<feature>.md` | Resume from documented state |
+| "Explain [feature]" | `context/<feature>.md` → exact source files | — | Terminal response with file paths |
+| "Implement [feature]" | `context/<feature>.md` → source | `SYSTEM_KNOWLEDGE.md` if contract changes | Code changes in named files |
+| "Debug [feature issue]" | `context/<feature>.md` → named code | `SYSTEM_KNOWLEDGE.md` | Fix in named source file |
 
 ---
 
-## Context Loading Rules
+## Feature Index
 
-1. **Always load first:** `ROOT_MAP.md` (this file) + `SYSTEM_KNOWLEDGE.md` + `PROGRESS.md`
-2. **Load per route:** Required context from table above
-3. **Never load unless needed:** Workflow contracts, research notes, unapproved drafts
-4. **Code is authoritative:** For any domain rule (room minimums, solver params, validation), read the source file, not a markdown copy
+Load only context documents a request names. Each is 20–40 lines.
+
+| Feature | Context doc | Core module |
+|---------|-----------|-------------|
+| AI agent + tool integration | `agent-ai-tools.md` | `agent.py`, `tools/registry.py` |
+| Requirements & constraints | `requirements-constraints.md` | `archai/homeai/constraint_schema.py` |
+| Layout solver & topology | `layout-solver-topology.md` | `archai/layout/solver.py`, `topology_generator.py` |
+| Walls, setbacks, room spacing | `walls-setbacks-spacing.md` | `archai/layout/wall_generator.py` |
+| Geometry validation | `geometry-validation.md` | `archai/layout/validator.py` |
+| Circulation & accessibility | `circulation-accessibility.md` | `archai/layout/circulation_analysis.py` |
+| Doors, windows, entrances | `openings-entrances.md` | `door_placement.py`, `window_placement.py`, `entrance_placement.py` |
+| Furniture & collision | `furniture-collision.md` | `archai/layout/furniture_placement.py` |
+| Drawing pipeline & exports | `drawing-exports.md` | `drawing_pipeline.py`, `svg_export.py`, `dxf_export.py` |
+| Electrical systems | `electrical-systems.md` | `archai/layout/electrical_*.py` |
+| Plumbing systems | `plumbing-systems.md` | `archai/layout/plumbing_*.py` |
+| Structural systems | `structural-systems.md` | `structural_*.py`, `staircase*.py` |
+| Multistorey layouts | `multistorey-staircase.md` | `archai/layout/multistorey.py` |
+| Quantity & cost estimation | `estimation-quantity.md` | `quantity_estimation.py`, `estimation_pipeline.py`, `cost_estimation.py` |
+| LibreCAD integration | `librecad-integration.md` | `tools/cad_tools.py` |
 
 ---
 
