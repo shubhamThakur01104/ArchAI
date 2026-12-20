@@ -89,7 +89,7 @@ class LayoutSolver:
                                 entrance_room_id: str = None,
                                 entrance_boundary: str = None,
                                 opening_width_ft: float = 3.0,
-                                conceptual_design_mode: bool = False) -> Dict[str, Any]:
+                                conceptual_design_mode: bool = False, *, allowed_bounds=None, auto_corridor=True) -> Dict[str, Any]:
         """
         Solve room placement with required and forbidden adjacency constraints.
 
@@ -133,6 +133,11 @@ class LayoutSolver:
                 'adjacency_validation': {'passed': False, 'errors': validation_errors}
             }
 
+        # Choose a public entry for accessibility checks even without a road side.
+        if entrance_room_id is None and rooms:
+            entrance_room_id = next((r['id'] for r in rooms if r['type'] in
+                {'foyer', 'entrance_lobby', 'living', 'living_room', 'hall', 'family_lounge'}), rooms[0]['id'])
+
         # Build floor_data for the geometry engine with adjacency constraints
         base_floor_data = self._build_floor_data_with_adjacencies(
             plot_width, plot_length, rooms, required_adjacencies, forbidden_adjacencies,
@@ -142,6 +147,9 @@ class LayoutSolver:
 
         # Get all selected topology candidates from the optimizer
         room_specs = base_floor_data['rooms']
+        if allowed_bounds is not None:
+            base_floor_data['allowed_bounds'] = allowed_bounds
+
         contract = self._build_intent_contract(rooms, required_adjacencies, forbidden_adjacencies, entrance_room_id)
         topo_candidates = generate_topology_candidates(room_specs, contract, count=4)
         selected = optimize_topologies(topo_candidates, contract, keep=2)
@@ -169,6 +177,13 @@ class LayoutSolver:
             placed_rooms = result.get('resolved_rooms', [])
             validation = result.get('validation', {'passed': False, 'errors': ['Solver infeasible']})
 
+            from .validator import validate_physical_geometry
+            envelope = result.get('allowed_bounds', allowed_bounds)
+            physical = validate_physical_geometry(plot_width, plot_length, placed_rooms, allowed_bounds=envelope)
+            validation = dict(validation)
+            validation['passed'] = validation.get('passed', False) and physical['valid']
+            validation['errors'] = list(validation.get('errors', [])) + physical['errors']
+
             # Build lookup with original room specs (which contain assigned_to, bathroom_role, etc.)
             orig_rooms_by_id = {r['id']: r for r in rooms}
 
@@ -177,7 +192,7 @@ class LayoutSolver:
                 placed_rooms, required_adjacencies, forbidden_adjacencies,
                 entrance_room_id, entrance_boundary, opening_width_ft,
                 plot_width, plot_length,
-                orig_rooms_by_id
+                orig_rooms_by_id, allowed_bounds=envelope
             )
 
             # Combine validation results
@@ -204,6 +219,29 @@ class LayoutSolver:
                 final_candidate = candidate
                 break
 
+        # Try additional circulation space only after the original program fails.
+        if not overall_passed and auto_corridor and len(rooms) >= 3 and not any(
+            r['type'] in {'corridor', 'hallway', 'passage'} for r in rooms
+        ):
+            used = {r['id'] for r in rooms}
+            corridor_id = 'auto_corridor'
+            while corridor_id in used:
+                corridor_id += '_1'
+            # Conceptual clear passage: 3.5 ft wide, alternate compact lengths.
+            for width, length in ((3.5, 8.0), (3.5, 12.0), (8.0, 3.5), (12.0, 3.5)):
+                corridor = {'id': corridor_id, 'type': 'corridor', 'width': width, 'length': length}
+                retry = self.solve_with_adjacencies(
+                    plot_width, plot_length, list(rooms) + [corridor],
+                    required_adjacencies, forbidden_adjacencies, entrance_room_id,
+                    entrance_boundary, opening_width_ft, conceptual_design_mode,
+                    allowed_bounds=allowed_bounds, auto_corridor=False)
+                candidate_results.extend(retry.get('topology_attempts', []))
+                if retry.get('status') == 'solved':
+                    retry['auto_added_rooms'] = [corridor]
+                    retry['topology_attempts'] = candidate_results
+                    retry['solve_time'] = time.time() - start_time
+                    return retry
+
         # If none passed, report all attempted topologies with CP-SAT status
         if not overall_passed:
             return {
@@ -226,6 +264,7 @@ class LayoutSolver:
             'validation': {'passed': overall_passed, 'errors': all_errors},
             'adjacency_validation': adjacency_validation,
             'candidate': final_candidate,
+            'allowed_bounds': envelope,
             'conceptual_warnings': conceptual_warnings,
             'topology_attempts': candidate_results,
         }
@@ -414,7 +453,7 @@ class LayoutSolver:
                                opening_width_ft: float = 3.0,
                                plot_width: float = None,
                                plot_length: float = None,
-                               orig_rooms_by_id: Dict[str, Any] = None) -> Dict[str, Any]:
+                               orig_rooms_by_id: Dict[str, Any] = None, *, allowed_bounds=None) -> Dict[str, Any]:
         """Independently validate required and forbidden adjacencies after solving.
 
         Required adjacency: shared boundary segment >= 1.0 ft (corner contact alone does not qualify)
@@ -436,55 +475,10 @@ class LayoutSolver:
         ownership_map = self._build_ownership_map(list(orig_rooms_by_id.values()))
 
         def shared_wall_length(room_a: Dict[str, Any], room_b: Dict[str, Any]) -> float:
-            """Calculate shared wall length between two rooms.
-
-            Supports two physical modes:
-            - COORD_SCALE=4 (quarter-foot precision): rooms touching at a shared
-              boundary edge (gap == 0) share a wall; this is the legacy behavior.
-            - COORD_SCALE=8 (eighth-foot precision): rooms separated by the
-              physical interior wall thickness (0.375 ft = 3 grid units) share a
-              wall via the partition; rooms with any other gap do not.
-            """
-            # At COORD_SCALE=8, 0.375 ft = 3 grid units exactly.
-            # At COORD_SCALE=4, 0.375 ft = 1.5 grid units (not integer), so the
-            # legacy zero-gap behavior is used instead.
-            # The wall generator requires the exact 0.375 ft partition, so the
-            # tolerance must be tight: only a true partition counts as adjacent.
-            WALL_TOL = 0.375 + 0.01  # partition thickness + epsilon
-            ax1, az1 = room_a['x'], room_a['z']
-            ax2, az2 = ax1 + room_a['width'], az1 + room_a['length']
-            bx1, bz1 = room_b['x'], room_b['z']
-            bx2, bz2 = bx1 + room_b['width'], bz1 + room_b['length']
-
-            # Vertical wall (Room A right edge, Room B left edge, gap = B.x - A.x_end)
-            gap_x = bx1 - ax2
-            if -WALL_TOL <= gap_x <= WALL_TOL:
-                s, e = max(az1, bz1), min(az2, bz2)
-                if e - s > 0:
-                    return e - s
-
-            # Vertical wall (Room B right edge, Room A left edge)
-            gap_x = ax1 - bx2
-            if -WALL_TOL <= gap_x <= WALL_TOL:
-                s, e = max(az1, bz1), min(az2, bz2)
-                if e - s > 0:
-                    return e - s
-
-            # Horizontal wall (Room A bottom edge, Room B top edge, gap = B.z - A.z_end)
-            gap_z = bz1 - az2
-            if -WALL_TOL <= gap_z <= WALL_TOL:
-                s, e = max(ax1, bx1), min(ax2, bx2)
-                if e - s > 0:
-                    return e - s
-
-            # Horizontal wall (Room B bottom edge, Room A top edge)
-            gap_z = az1 - bz2
-            if -WALL_TOL <= gap_z <= WALL_TOL:
-                s, e = max(ax1, bx1), min(ax2, bx2)
-                if e - s > 0:
-                    return e - s
-
-            return 0.0
+            from ..homeai.candidate_contract import SolvedRect, shared_wall_overlap
+            def rect(room):
+                return SolvedRect(x=room['x'], z=room['z'], width=room['width'], length=room['length'])
+            return shared_wall_overlap(rect(room_a), rect(room_b))
 
         def is_private_room(room: Dict[str, Any]) -> bool:
             """Check if a room is a private bedroom or bathroom."""
@@ -569,7 +563,7 @@ class LayoutSolver:
                 errors.append(f"Entrance room '{entrance_room_id}' not found in solution")
             else:
                 entrance_room = placed_rooms_by_id[entrance_room_id]
-                if not _entrance_touches_boundary(entrance_room, entrance_boundary, plot_width, plot_length, opening_width_ft):
+                if not _entrance_touches_boundary(entrance_room, entrance_boundary, plot_width, plot_length, opening_width_ft, allowed_bounds=allowed_bounds):
                     errors.append(
                         f"Entrance room '{entrance_room_id}' ({entrance_room['type']}) does not touch "
                         f"the specified '{entrance_boundary}' boundary with sufficient opening ({opening_width_ft} ft). "
@@ -666,9 +660,10 @@ class LayoutSolver:
 
 def _entrance_touches_boundary(room: Dict[str, Any], boundary: str,
                                 plot_width: float, plot_length: float,
-                                min_opening_ft: float) -> bool:
+                                min_opening_ft: float, *, allowed_bounds=None) -> bool:
     """Check if entrance room touches the specified plot boundary with sufficient width."""
-    TOL = 0.05
+    TOL = 0.125 + 1e-6
+    bx, bz, bX, bZ = allowed_bounds or (0, 0, plot_width, plot_length)
     x, z = room['x'], room['z']
     w, l = room['width'], room['length']
     x2, z2 = x + w, z + l
@@ -692,19 +687,19 @@ def _entrance_touches_boundary(room: Dict[str, Any], boundary: str,
 
     if boundary in ('south', 'front') or coord_match(z_val, 0.0):
         # Room must touch z=0 boundary
-        if abs(z) > TOL:
+        if abs(z - (bz + 0.75)) > TOL:
             return False
         return w >= min_opening_ft
     elif boundary in ('north', 'back') or coord_match(z_val, plot_length):
-        if abs(z2 - plot_length) > TOL:
+        if abs(z2 - (bZ - 0.75)) > TOL:
             return False
         return w >= min_opening_ft
     elif boundary in ('west', 'left') or coord_match(x_val, 0.0):
-        if abs(x) > TOL:
+        if abs(x - (bx + 0.75)) > TOL:
             return False
         return l >= min_opening_ft
     elif boundary in ('east', 'right') or coord_match(x_val, plot_width):
-        if abs(x2 - plot_width) > TOL:
+        if abs(x2 - (bX - 0.75)) > TOL:
             return False
         return l >= min_opening_ft
     return False

@@ -411,6 +411,15 @@ class CPSolver:
                 model.Add(x_end <= min(plot_w, bx1))
                 model.Add(z_end <= min(plot_l, bz1))
 
+            # Clear room rectangles must leave space for the physical exterior shell.
+            if not room.get("is_outdoor") and str(room.get("roof_type", "")).lower() != "open":
+                margin = to_cp(0.75)
+                bounds = allowed_bounds or (0, 0, plot_w_ft, plot_l_ft)
+                model.Add(x >= math.ceil(float(bounds[0]) * COORD_SCALE) + margin)
+                model.Add(z >= math.ceil(float(bounds[1]) * COORD_SCALE) + margin)
+                model.Add(x_end <= math.floor(float(bounds[2]) * COORD_SCALE) - margin)
+                model.Add(z_end <= math.floor(float(bounds[3]) * COORD_SCALE) - margin)
+
             x_iv = model.NewIntervalVar(x, w, x_end, f'xi_{r_id}')
             z_iv = model.NewIntervalVar(z, l, z_end, f'zi_{r_id}')
 
@@ -443,6 +452,20 @@ class CPSolver:
             [rv['x_iv'] for rv in room_vars.values()],
             [rv['z_iv'] for rv in room_vars.values()],
         )
+
+        # Every pair must reserve at least one partition thickness.
+        from .candidate_contract import INTERIOR_PARTITION_FT
+        gap = to_cp(INTERIOR_PARTITION_FT)
+        ids = list(room_vars)
+        for i, aid in enumerate(ids):
+            for bid in ids[i + 1:]:
+                a, b = room_vars[aid], room_vars[bid]
+                sides = [model.NewBoolVar(f"physical_sep_{aid}_{bid}_{k}") for k in range(4)]
+                model.Add(a['x_end'] + gap <= b['x']).OnlyEnforceIf(sides[0])
+                model.Add(b['x_end'] + gap <= a['x']).OnlyEnforceIf(sides[1])
+                model.Add(a['z_end'] + gap <= b['z']).OnlyEnforceIf(sides[2])
+                model.Add(b['z_end'] + gap <= a['z']).OnlyEnforceIf(sides[3])
+                model.AddBoolOr(sides)
 
         # Linear foundation sizing constraint for Floor 0
         if room_vars:
@@ -691,10 +714,10 @@ class CPSolver:
                     s3 = model.NewBoolVar(f'fsep_a_{id_a}_{id_b}')
                     s4 = model.NewBoolVar(f'fsep_b_{id_a}_{id_b}')
 
-                    model.add(a['x'] + a['w'] + 1 <= b['x']).OnlyEnforceIf(s1)
-                    model.add(b['x'] + b['w'] + 1 <= a['x']).OnlyEnforceIf(s2)
-                    model.add(a['z'] + a['l'] + 1 <= b['z']).OnlyEnforceIf(s3)
-                    model.add(b['z'] + b['l'] + 1 <= a['z']).OnlyEnforceIf(s4)
+                    model.add(a['x'] + a['w'] + to_cp(0.375) + 1 <= b['x']).OnlyEnforceIf(s1)
+                    model.add(b['x'] + b['w'] + to_cp(0.375) + 1 <= a['x']).OnlyEnforceIf(s2)
+                    model.add(a['z'] + a['l'] + to_cp(0.375) + 1 <= b['z']).OnlyEnforceIf(s3)
+                    model.add(b['z'] + b['l'] + to_cp(0.375) + 1 <= a['z']).OnlyEnforceIf(s4)
 
                     model.add_bool_or([s1, s2, s3, s4])
                     forbidden_count += 1
@@ -786,20 +809,20 @@ class CPSolver:
                 # Map boundary aliases to canonical names
                 if boundary in ('south', 'front') or coord_match(z_val, 0.0):
                     # Room must touch z=0 boundary (south edge)
-                    model.Add(entrance_room['z'] == 0)
+                    model.Add(entrance_room['z'] == math.ceil(float((allowed_bounds or (0,0,plot_w_ft,plot_l_ft))[1]) * COORD_SCALE) + to_cp(0.75))
                     # Room width must be at least the opening width
                     model.Add(entrance_room['w'] >= min_opening)
                 elif boundary in ('north', 'back') or coord_match(z_val, plot_l_ft):
                     # Room must touch z=plot_l boundary (north edge)
-                    model.Add(entrance_room['z_end'] == plot_l)
+                    model.Add(entrance_room['z_end'] == math.floor(float((allowed_bounds or (0,0,plot_w_ft,plot_l_ft))[3]) * COORD_SCALE) - to_cp(0.75))
                     model.Add(entrance_room['w'] >= min_opening)
                 elif boundary in ('west', 'left') or coord_match(x_val, 0.0):
                     # Room must touch x=0 boundary (west edge)
-                    model.Add(entrance_room['x'] == 0)
+                    model.Add(entrance_room['x'] == math.ceil(float((allowed_bounds or (0,0,plot_w_ft,plot_l_ft))[0]) * COORD_SCALE) + to_cp(0.75))
                     model.Add(entrance_room['l'] >= min_opening)
                 elif boundary in ('east', 'right') or coord_match(x_val, plot_w_ft):
                     # Room must touch x=plot_w boundary (east edge)
-                    model.Add(entrance_room['x_end'] == plot_w)
+                    model.Add(entrance_room['x_end'] == math.floor(float((allowed_bounds or (0,0,plot_w_ft,plot_l_ft))[2]) * COORD_SCALE) - to_cp(0.75))
                     model.Add(entrance_room['l'] >= min_opening)
                 # If boundary is not recognized, no entrance constraint is added
 
@@ -1293,44 +1316,13 @@ class CPSolver:
     @staticmethod
     def _add_touch_constraint(model, a, b, a_id, b_id, min_overlap_ft=1.0, wall_aware=None):
         """
-        HARD: rooms *a* and *b* must share a wall with ≥ min_overlap overlap (adjacency).
-
-        Encodes four directional cases; at least one must be true.
-
-        wall_aware: if None (default), infers from COORD_SCALE.
-        - COORD_SCALE=8: rooms separated by the 0.375 ft interior partition
-          (3 grid units exactly) share a wall via the partition.
-        - COORD_SCALE=4: rooms touch at zero gap (legacy, since 0.375 ft
-          = 1.5 grid units is not exactly representable).
-
-        The CP-SAT invariant in candidate_contract.assert_encoded_edges_realized()
-        uses shared_wall_overlap() with tolerance 0.05, which does not recognize
-        the 0.375 ft partition. This is a REQUIRED interface change in
-        candidate_contract.py: shared_wall_overlap must use tolerance 0.375
-        (or be wall-aware) when COORD_SCALE=8.
-
-        Currently CP-SAT uses zero-gap (wall_aware=False) for backward
-        compatibility with the candidate_contract invariant. The wall-aware
-        0.375 ft separation is validated post-solve by
-        LayoutSolver._validate_adjacencies (wall-aware shared_wall_length).
+        Require projected overlap across a physical interior partition.
+        Explicit wall_aware=False retains legacy zero-gap placement.
         """
+        from .candidate_contract import INTERIOR_PARTITION_FT
         min_overlap = to_cp(min_overlap_ft)
         tag = f'{a_id}__{b_id}'
-
-        # Determine wall gap. CP-SAT uses zero-gap for backward compatibility
-        # because candidate_contract.shared_wall_overlap() tolerance is 0.05
-        # and cannot recognize the 0.375 ft partition. The wall-aware
-        # 0.375 ft separation is validated post-solve by the solver validator.
-        # When wall_aware=True is explicitly requested and the gap is
-        # exactly representable (COORD_SCALE=8), CP-SAT enforces the partition.
-        if wall_aware is None:
-            # Default to zero-gap (backward compatible)
-            wall_aware = False
-
-        # Physical interior wall thickness in grid units.
-        # At COORD_SCALE=8: 0.375 ft = 3 units (exact)
-        # At COORD_SCALE=4: use 0 (zero gap, legacy)
-        wall_gap = to_cp(0.375) if wall_aware else 0
+        wall_gap = to_cp(INTERIOR_PARTITION_FT) if wall_aware is not False else 0
 
         # Case 1 — A left of B  (A.x_end + wall_gap == B.x, Z overlap ≥ min_overlap)
         c1 = model.NewBoolVar(f'L_{tag}')
@@ -1427,24 +1419,10 @@ class CPSolver:
 
     @staticmethod
     def _shared_wall(a, b):
-        """Length of shared wall between two AABBs (0 if they don't touch)."""
-        TOL = 0.05
-        ax1, az1 = a['x'], a['z']
-        ax2, az2 = ax1 + a['width'], az1 + a['length']
-        bx1, bz1 = b['x'], b['z']
-        bx2, bz2 = bx1 + b['width'], bz1 + b['length']
-
-        # Vertical wall (left/right touch)
-        if abs(ax2 - bx1) < TOL or abs(bx2 - ax1) < TOL:
-            s, e = max(az1, bz1), min(az2, bz2)
-            return max(0.0, e - s)
-
-        # Horizontal wall (top/bottom touch)
-        if abs(az2 - bz1) < TOL or abs(bz2 - az1) < TOL:
-            s, e = max(ax1, bx1), min(ax2, bx2)
-            return max(0.0, e - s)
-
-        return 0.0
+        from .candidate_contract import SolvedRect, shared_wall_overlap
+        def rect(r):
+            return SolvedRect(x=r['x'], z=r['z'], width=r['width'], length=r['length'])
+        return shared_wall_overlap(rect(a), rect(b))
 
 
 def score_layout(nodes: List[Any], plot_w: float, plot_l: float) -> float:

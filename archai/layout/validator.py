@@ -117,3 +117,32 @@ def validate_no_overlaps(rooms: List[Dict[str, Any]]) -> Dict[str, Any]:
         'valid': len(errors) == 0,
         'errors': errors
     }
+
+def validate_physical_geometry(plot_width, plot_length, rooms, *, allowed_bounds=None):
+    """Validate clear rectangles, partition spacing and generated wall envelope."""
+    from math import isfinite
+    from .wall_generator import generate_walls
+    from ..homeai.candidate_contract import INTERIOR_PARTITION_FT
+
+    errors = []
+    try:
+        bounds = tuple(map(float, allowed_bounds or (0, 0, plot_width, plot_length)))
+        x, z, X, Z = bounds
+        if not all(map(isfinite, bounds)) or not (0 <= x < X <= plot_width and 0 <= z < Z <= plot_length):
+            raise ValueError("Invalid buildable envelope")
+        if not rooms:
+            raise ValueError("No rooms to validate")
+        for i, a in enumerate(rooms):
+            ax, az, aw, al = (float(a[k]) for k in ('x', 'z', 'width', 'length'))
+            if not all(map(isfinite, (ax, az, aw, al))) or min(aw, al) <= 0:
+                raise ValueError(f"Invalid room geometry: {a['id']}")
+            for b in rooms[i + 1:]:
+                bx, bz, bw, bl = (float(b[k]) for k in ('x', 'z', 'width', 'length'))
+                separation = max(bx-ax-aw, ax-bx-bw, bz-az-al, az-bz-bl)
+                if separation < INTERIOR_PARTITION_FT - 1e-8:
+                    errors.append(f"Insufficient physical separation: {a['id']}, {b['id']}")
+        if not errors:
+            generate_walls(rooms, plot_width, plot_length, allowed_bounds=bounds)
+    except (ValueError, TypeError, KeyError, OverflowError) as exc:
+        errors.append(str(exc))
+    return {'valid': not errors, 'errors': errors}

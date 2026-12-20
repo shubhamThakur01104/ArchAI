@@ -15,6 +15,7 @@ from archai.layout.validator import (
     validate_layout,
     validate_room_dimensions,
     validate_bounds,
+    validate_physical_geometry,
     validate_no_overlaps,
 )
 from archai.layout.dxf_export import export_layout_dxf
@@ -42,6 +43,7 @@ def generate_floorplan(
     entrance_boundary: str = None,
     opening_width_ft: float = 3.0,
     conceptual_design_mode: bool = False,
+    setbacks: Dict[str, float] = None,
 ) -> Dict[str, Any]:
     """Generate a multi-room floorplan layout on a rectangular plot.
 
@@ -264,6 +266,23 @@ def generate_floorplan(
             if target in explicit_ownership and explicit_ownership[target] != source:
                 return _error_result("error", f"Room '{target}': bathroom explicitly assigned to '{explicit_ownership[target]}' but required adjacency demands '{source}'", start_time)
 
+    # Setbacks are distances from the four plot edges, in feet.
+    allowed_bounds = None
+    if setbacks is not None:
+        from math import isfinite
+        try:
+            if not isinstance(setbacks, dict) or set(setbacks) - {'south', 'north', 'west', 'east'}:
+                raise ValueError("Setbacks must use south, north, west, east")
+            values = {side: float(setbacks.get(side, 0)) for side in ('south', 'north', 'west', 'east')}
+            if any(not isfinite(v) or v < 0 for v in values.values()):
+                raise ValueError("Setbacks must be finite and nonnegative")
+            allowed_bounds = (values['west'], values['south'],
+                              validated_plot_width-values['east'], validated_plot_length-values['north'])
+            if allowed_bounds[2]-allowed_bounds[0] <= 1.5 or allowed_bounds[3]-allowed_bounds[1] <= 1.5:
+                raise ValueError("Setbacks leave no clear interior after exterior walls")
+        except (ValueError, TypeError, OverflowError) as exc:
+            return _error_result("error", str(exc), start_time)
+
     # ---- Solve layout ----
     solver = LayoutSolver(max_workers=1, max_time_seconds=30.0)
     try:
@@ -277,6 +296,7 @@ def generate_floorplan(
             entrance_boundary,
             opening_width_ft,
             conceptual_design_mode,
+            allowed_bounds=allowed_bounds,
         )
     except Exception as e:
         return _error_result("error", f"Solver exception: {e}", start_time)
@@ -339,7 +359,11 @@ def generate_floorplan(
     # 4. Validate no overlaps
     overlap_validation = validate_no_overlaps(placed_rooms)
 
+    envelope = result.get('allowed_bounds', allowed_bounds)
+    physical_validation = validate_physical_geometry(validated_plot_width, validated_plot_length, placed_rooms, allowed_bounds=envelope)
+
     all_valid = (
+        physical_validation['valid'] and
         geom_validation["valid"]
         and dim_validation["valid"]
         and bounds_validation["valid"]
@@ -351,13 +375,15 @@ def generate_floorplan(
         "dimensions": dim_validation,
         "bounds": bounds_validation,
         "overlaps": overlap_validation,
+        "physical": physical_validation,
+        "allowed_bounds": envelope,
         "overall_valid": all_valid,
     }
 
     if not all_valid:
         # Collect all errors
         all_errors = []
-        for v in [geom_validation, dim_validation, bounds_validation, overlap_validation]:
+        for v in [geom_validation, dim_validation, bounds_validation, overlap_validation, physical_validation]:
             all_errors.extend(v.get("errors", []))
         return _error_result(
             "error",
@@ -389,6 +415,27 @@ def generate_floorplan(
     adjacency_validation = result.get("adjacency_validation", {"passed": True, "errors": []})
     conceptual_warnings = result.get("conceptual_warnings", [])
 
+    # Build the actual architectural drawing before publishing success.
+    from archai.layout.drawing_intent import plan_drawing_inputs
+    from archai.layout.drawing_pipeline import build_drawing
+    drawing_dir = output_dir / base_name
+    validate_output_path(output_dir, drawing_dir / 'floorplan.dxf')
+    try:
+        inputs = plan_drawing_inputs(
+            placed_rooms, validated_plot_width, validated_plot_length,
+            entrance_room=entrance_room_id, road_side=entrance_boundary,
+            allowed_bounds=envelope, ownership=explicit_ownership)
+        drawing = build_drawing(
+            validated_plot_width, validated_plot_length, placed_rooms, drawing_dir,
+            allowed_bounds=envelope, **inputs)
+    except Exception as exc:
+        return _error_result("error", f"Architectural drawing failed: {exc}", start_time,
+                             rooms=placed_rooms, validation=validation_result)
+    dxf_path = drawing_dir / 'floorplan.dxf'
+    dxf_success = dxf_path.is_file()
+    if not dxf_success:
+        return _error_result("error", "DXF export failed", start_time)
+
     # Save JSON
     json_data = {
         "plot": {"width": validated_plot_width, "length": validated_plot_length},
@@ -402,10 +449,9 @@ def generate_floorplan(
         "conceptual_warnings": conceptual_warnings,
         "conceptual_mode": conceptual_design_mode,
     }
-    json_path.write_text(json.dumps(json_data, indent=2))
-
-    # Export DXF
-    dxf_success = export_layout_dxf(validated_plot_width, validated_plot_length, placed_rooms, str(dxf_path))
+    json_data['drawing'] = drawing
+    json_data['auto_added_rooms'] = result.get('auto_added_rooms', [])
+    json_path.write_text(json.dumps(json_data, indent=2), encoding='utf-8')
 
     return {
         "success": True,
@@ -418,7 +464,12 @@ def generate_floorplan(
         "adjacency_validation": adjacency_validation,
         "conceptual_warnings": conceptual_warnings,
         "conceptual_mode": conceptual_design_mode,
+        "drawing_requires_review": drawing["requires_review"],
+        "auto_added_rooms": result.get("auto_added_rooms", []),
         "output_files": {
+            "report_path": str(drawing_dir / "report.json"),
+            "svg_path": str(drawing_dir / "floorplan.svg"),
+            "html_path": str(drawing_dir / "floorplan.html"),
             "json_path": str(json_path),
             "dxf_path": str(dxf_path) if dxf_success else None,
         },
@@ -522,6 +573,17 @@ TOOL_SPEC = {
                 "type": "number",
                 "description": "Configurable conceptual opening width for entrance validation (default 3.0 ft)",
                 "default": 3.0
+            },
+            "setbacks": {
+                "type": "object",
+                "description": "Optional setbacks in feet from each plot edge.",
+                "properties": {
+                    "south": {"type": "number", "minimum": 0},
+                    "north": {"type": "number", "minimum": 0},
+                    "west": {"type": "number", "minimum": 0},
+                    "east": {"type": "number", "minimum": 0}
+                },
+                "additionalProperties": False
             },
             "conceptual_design_mode": {
                 "type": "boolean",
