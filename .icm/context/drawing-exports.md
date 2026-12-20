@@ -29,10 +29,12 @@
 
 ## Known limitations
 - Visual preview is basic SVG/HTML export, not an interactive viewer
-- DXF export covers geometry/dimensions but annotation/dimension pipeline is partial (Phase 8 pending as workflow phase)
+- DXF annotation refinements implemented; actual readability and units require LibreCAD verification
 - `main.py` generates a single-room drawing only, not multi-room
 ## Unified project package
 - tools/unified_project.py: generate_project_package(request, options=None) calls existing engines with one source folder and reports partial completion. Agent package approval generates base first; subsequent service tools require explicit inputs. Initial manifest is not automatically updated by standalone calls.
 
 ## Architectural rule verification
-- archai/layout/rule_verification.py adds scoped pass/fail/unverified diagnostics to drawing report; known violations require review and block unified downstream generation. Checks are model-level, not a DXF visual audit or local code certification.
+- `archai/layout/rule_verification.py:verify_architectural_rules()` adds scoped pass/fail/unverified diagnostics to drawing report; known violations require review and block unified downstream generation. Checks are model-level, not a DXF visual audit or local code certification.
+
+Verification: standalone DXF export passed in reported pre-fix run; full generation pending after stabilization. Legacy main.py restored in 4ac275c.
