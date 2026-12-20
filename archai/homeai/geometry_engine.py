@@ -411,6 +411,15 @@ class CPSolver:
                 model.Add(x_end <= min(plot_w, bx1))
                 model.Add(z_end <= min(plot_l, bz1))
 
+            # Clear room rectangles must leave space for the physical exterior shell.
+            if not room.get("is_outdoor") and str(room.get("roof_type", "")).lower() != "open":
+                margin = to_cp(0.75)
+                bounds = allowed_bounds or (0, 0, plot_w_ft, plot_l_ft)
+                model.Add(x >= math.ceil(float(bounds[0]) * COORD_SCALE) + margin)
+                model.Add(z >= math.ceil(float(bounds[1]) * COORD_SCALE) + margin)
+                model.Add(x_end <= math.floor(float(bounds[2]) * COORD_SCALE) - margin)
+                model.Add(z_end <= math.floor(float(bounds[3]) * COORD_SCALE) - margin)
+
             x_iv = model.NewIntervalVar(x, w, x_end, f'xi_{r_id}')
             z_iv = model.NewIntervalVar(z, l, z_end, f'zi_{r_id}')
 
@@ -443,6 +452,20 @@ class CPSolver:
             [rv['x_iv'] for rv in room_vars.values()],
             [rv['z_iv'] for rv in room_vars.values()],
         )
+
+        # Every pair must reserve at least one partition thickness.
+        from .candidate_contract import INTERIOR_PARTITION_FT
+        gap = to_cp(INTERIOR_PARTITION_FT)
+        ids = list(room_vars)
+        for i, aid in enumerate(ids):
+            for bid in ids[i + 1:]:
+                a, b = room_vars[aid], room_vars[bid]
+                sides = [model.NewBoolVar(f"physical_sep_{aid}_{bid}_{k}") for k in range(4)]
+                model.Add(a['x_end'] + gap <= b['x']).OnlyEnforceIf(sides[0])
+                model.Add(b['x_end'] + gap <= a['x']).OnlyEnforceIf(sides[1])
+                model.Add(a['z_end'] + gap <= b['z']).OnlyEnforceIf(sides[2])
+                model.Add(b['z_end'] + gap <= a['z']).OnlyEnforceIf(sides[3])
+                model.AddBoolOr(sides)
 
         # Linear foundation sizing constraint for Floor 0
         if room_vars:
@@ -786,20 +809,20 @@ class CPSolver:
                 # Map boundary aliases to canonical names
                 if boundary in ('south', 'front') or coord_match(z_val, 0.0):
                     # Room must touch z=0 boundary (south edge)
-                    model.Add(entrance_room['z'] == 0)
+                    model.Add(entrance_room['z'] == to_cp(0.75))
                     # Room width must be at least the opening width
                     model.Add(entrance_room['w'] >= min_opening)
                 elif boundary in ('north', 'back') or coord_match(z_val, plot_l_ft):
                     # Room must touch z=plot_l boundary (north edge)
-                    model.Add(entrance_room['z_end'] == plot_l)
+                    model.Add(entrance_room['z_end'] == plot_l - to_cp(0.75))
                     model.Add(entrance_room['w'] >= min_opening)
                 elif boundary in ('west', 'left') or coord_match(x_val, 0.0):
                     # Room must touch x=0 boundary (west edge)
-                    model.Add(entrance_room['x'] == 0)
+                    model.Add(entrance_room['x'] == to_cp(0.75))
                     model.Add(entrance_room['l'] >= min_opening)
                 elif boundary in ('east', 'right') or coord_match(x_val, plot_w_ft):
                     # Room must touch x=plot_w boundary (east edge)
-                    model.Add(entrance_room['x_end'] == plot_w)
+                    model.Add(entrance_room['x_end'] == plot_w - to_cp(0.75))
                     model.Add(entrance_room['l'] >= min_opening)
                 # If boundary is not recognized, no entrance constraint is added
 
