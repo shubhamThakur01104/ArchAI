@@ -17,6 +17,7 @@ from openai import OpenAI, APITimeoutError, APIConnectionError, RateLimitError
 
 from tools.registry import registry, ToolSpec
 from tools.requirements_interview import RequirementsInterview
+from tools.layout_alternatives import generate_layout_alternatives
 from tools.dxf_generator import TOOL_SPECS as DXF_TOOL_SPECS, calculate_area, create_room_dxf
 from tools.floorplan_generator import TOOL_SPEC as FLOORPLAN_TOOL_SPEC, generate_floorplan
 from tools.cad_tools import TOOL_SPECS as CAD_TOOL_SPECS
@@ -85,6 +86,7 @@ registry.register(**SERVICES_TOOL_SPEC)
 registry.register(**MULTISTOREY_TOOL_SPEC)
 registry.register(**CONSTRUCTION_TOOL_SPEC)
 registry.register(**ELEVATION_TOOL_SPEC)
+registry.register(name='generate_layout_alternatives', description='Compare approved layouts; explicit alternatives approval required.', parameters={'type':'object','properties':{'request':{'type':'object'},'count':{'type':'integer','minimum':2,'maximum':4}},'required':['request','count']}, function=generate_layout_alternatives)
 
 # Note: generate_floorplan is auto-registered when floorplan_generator module is imported
 
@@ -100,7 +102,7 @@ You have access to the following tools:
 2. create_room_dxf(name, width, length) - Create a DXF drawing of a single rectangular room with dimensions, labels, and area
 
 **Requirements interview (mandatory for multi-room generation):**
-Call update_requirements with only newly supplied or explicitly proposed values. Preserve prior answers. Ask relevant missing questions in small groups: occupants, accessibility, parking, floors, kitchen style, ventilation, Vastu, budget and future expansion when relevant. Record unsupported or conflicting requirements in unresolved; never remove them without user agreement. Proposed room sizes and assumptions must be shown before approval. When ready, show the entire request and context, and tell the user to type approve followed by the returned approval code. Never call generate_floorplan before that explicit user action. After approval pass exactly the saved request, without adding defaults. For a new project reset the interview.
+Call update_requirements with only newly supplied or explicitly proposed values. Preserve prior answers. Ask relevant missing questions in small groups: occupants, accessibility, parking, floors, kitchen style, ventilation, Vastu, budget and future expansion when relevant. Record unsupported or conflicting requirements in unresolved; never remove them without user agreement. Proposed room sizes and assumptions must be shown before approval. When ready, show the entire request and context, and tell the user to type approve followed by the returned approval code. For alternatives ask the user to type approve alternatives followed by the approval code. Explain distinct layouts are not guaranteed. Never generate before explicit approval. After approval pass exactly the saved request, without adding defaults. For a new project reset the interview.
 
 **Multi-room Floorplan Layout:**
 3. generate_floorplan(plot_width, plot_length, rooms, required_adjacencies, forbidden_adjacencies) - Generate a multi-room floorplan layout on a rectangular plot
@@ -203,6 +205,7 @@ class ArchAIAgent:
             {"role": "system", "content": SYSTEM_PROMPT}
         ]
         self.requirements = RequirementsInterview()
+        self.alternatives_requested = False
         self.max_tool_iterations = 5  # Prevent infinite loops
 
     def add_user_message(self, content: str) -> None:
@@ -269,7 +272,11 @@ class ArchAIAgent:
         try:
             if name == "update_requirements":
                 return self.requirements.update(**args)
-            if name == "generate_floorplan" and not self.requirements.authorize(args):
+            if name == 'generate_layout_alternatives':
+                if not self.alternatives_requested or not self.requirements.authorize(args.get('request')):
+                    return {'success':False,'error':'Explicit alternatives approval required'}
+                self.alternatives_requested=False
+            if name == "generate_floorplan" and (self.alternatives_requested or not self.requirements.authorize(args)):
                 return {"success": False, "error": "Requirements approval required or arguments differ from approved request", "interview": self.requirements.status()}
             result = registry.execute(name, args)
             elapsed = time.perf_counter() - start_time
@@ -289,9 +296,11 @@ class ArchAIAgent:
 
         Returns the final assistant response.
         """
-        if self.requirements.confirm(user_input):
+        self.alternatives_requested = user_input.strip().startswith('approve alternatives ')
+        approval = user_input.strip().replace('approve alternatives ', 'approve ', 1) if self.alternatives_requested else user_input
+        if self.requirements.confirm(approval):
             self.add_user_message(user_input)
-            self.messages.append({"role":"system","content":"User approved the current requirements. Call generate_floorplan with exactly this request: " + json.dumps(self.requirements.request)})
+            self.messages.append({"role":"system","content":("User approved alternatives. Call generate_layout_alternatives with count 3 and exactly this request: " if self.alternatives_requested else "User approved the current requirements. Call generate_floorplan with exactly this request: ") + json.dumps(self.requirements.request)})
         else:
             self.requirements.approved = False
             self.add_user_message(user_input)
