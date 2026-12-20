@@ -305,22 +305,26 @@ def generate_floorplan(
 
     # Check solver status
     if result["status"] == "failed":
-        # Distinguish infeasible from timeout
-        validation = result.get("validation", {})
+        # Preserve actual solver diagnostics instead of masking them.
+        validation = dict(result.get("validation", {}))
+        validation["topology_attempts"] = result.get("topology_attempts", [])
+        details = "; ".join(str(e) for e in validation.get("errors", []))
         if validation.get("timeout", False):
             return _error_result(
                 "timeout",
-                "Solver timed out - layout may be too constrained",
+                "Solver time budget exceeded" + (f": {details}" if details else ""),
                 start_time,
                 plot={"width": validated_plot_width, "length": validated_plot_length},
                 rooms=validated_rooms,
+                validation=validation,
             )
         return _error_result(
             "infeasible",
-            "Layout is infeasible - rooms cannot be placed without overlap or boundary violation",
+            details or "No valid layout found within the attempted topologies",
             start_time,
             plot={"width": validated_plot_width, "length": validated_plot_length},
             rooms=validated_rooms,
+            validation=validation,
         )
 
     if result["status"] == "validation_failed":
