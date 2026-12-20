@@ -20,8 +20,7 @@
 - Wall thickness parameters: exterior vs. interior (defaults defined in `wall_generator.py`)
 - Walls expressed as polygons/bounds keyed by `_id(kind, owners, bounds)`; `allowed_bounds` restricts placement
 - Openings cut from walls; opening bounds partition at each cut
-- Setbacks/buildable envelope: **`allowed_bounds` is the mechanism**; a dedicated Phase-4 setback parameter set is not yet integrated
+- Setbacks/buildable envelope: `allowed_bounds` is the wall geometry mechanism; generator accepts setback inputs
 
 ## Known limitations
-- Dedicated setback parameters in the floorplan generator are not integrated (Phase 4 pending)
-- Exterior wall clearance validation exists via `allowed_bounds`/`validate_walls_against_boundary` but is not exposed as a user-facing phase
+- `archai/homeai/geometry_engine.py:CPSolver.solve_phase_2_csp()` uses eighth-foot coordinates; `tools/floorplan_generator.py:generate_floorplan()` preserves solved geometry after a7277db removed nudging. Verify setbacks and 0.375 ft partition spacing in post-fix benchmark; runtime and visual verification pending.
