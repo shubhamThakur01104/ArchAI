@@ -22,7 +22,7 @@
 - Values are feet; exact-match tolerance 0.01 ft; adjacency minimum shared wall 1.0 ft (corner contact does not qualify)
 
 ## Known limitations
-- No natural-language → constraint parser (Architext does text→layout, not text→constraints)
+- LLM-driven interview and knowledge proposals exist; no general deterministic natural-language constraint parser.
 - No Vastu/directional constraint implementation (per project restrictions)
 ## Conversational interview
 - `tools/requirements_interview.py` — session-local request, context, unresolved requirements and explicit approval gate.
@@ -35,4 +35,11 @@
 - tools/design_revision.py: scoped edits on copied requirements, existing feasibility checks and fresh approval. Agent requires active project and saves changed snapshots. Natural language interpretation remains LLM-driven. No direct DXF edits or automatic rollback.
 
 ## Architectural knowledge
-- tools/design_knowledge.py reads domain Markdown, validates LLM proposals, persists explicitly confirmed rules and checks agent generation requests. See design_knowledge/README.md for supported mappings and limitations.
+- `tools/design_knowledge.py:DesignKnowledge.read/propose/confirm/check` reads domain Markdown, validates proposals, persists confirmed rules and gates agent generation. `rules/history/revision` expose active rules and version history; retirement is append-only. See `design_knowledge/README.md`.
+- Required unconditional layout minima and adjacency supported; conditions and preferences not executable. Direct Python calls bypass agent gate.
+
+## Feasibility, alternatives and correction
+- `tools/layout_alternatives.py:assess_feasibility(request)` checks necessary constraints; `generate_layout_alternatives(request,count=3)` calls generator and ranks bounded room-order variants.
+- `tools/design_correction.py:correct_design(request)` uses feasibility, generator and saved reports; bounded regeneration, not direct DXF repair.
+- `tools/design_revision.py:propose_revision(interview,edits)` copies requirements and requires fresh approval. `tools/project_memory.py:ProjectMemory.resume/save_requirements/record_generation` persists local events.
+- Verification: source entry points inspected on master; agent runtime and persistence tests pending.
