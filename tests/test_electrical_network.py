@@ -1,5 +1,5 @@
 import unittest
-from electrical_network import plan_network
+from archai.layout.electrical_network import plan_network
 
 class NetworkTests(unittest.TestCase):
     def setUp(self):
