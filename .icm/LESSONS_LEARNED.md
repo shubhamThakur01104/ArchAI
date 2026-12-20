@@ -1,0 +1,50 @@
+# Lessons Learned
+
+Persistent defect history. Status: observed / suspected / implemented-reported / runtime-verified / visually-verified. Only advance status with evidence. Entries below are based on user-provided screenshots and implementation reports, not a fresh execution.
+
+## LES-001 — Bedroom access (2026-12-20)
+- Rules: ARC-001, ARC-004, ARC-005; ENG-001, ENG-004.
+- Problem: User observed kitchen-to-bedroom door and missing living-to-bedroom door in CASE A.
+- Root cause: suspected door selection or topology policy; exact cause not independently established.
+- Rejected approach: treating graph reachability alone as sufficient.
+- Required solution: permitted room-type edges, door-ready shared walls, actual door graph validation; regenerate invalid candidates.
+- Status: observed; correction and visual acceptance pending.
+
+## LES-002 — Shared bathroom and privacy (2026-12-20)
+- Rules: ARC-002, ARC-003, ARC-005; ENG-001, ENG-002.
+- Problem: four-room benchmark could require private-bedroom transit to bathroom.
+- Reported cause: privacy-safe tree could not construct valid network.
+- Rejected approach: allowing private transit whenever all remaining rooms are private.
+- Required solution: explicit bathroom ownership, public circulation and alternative topology/corridor.
+- Status: reported workaround is not accepted as verified correction.
+
+## LES-003 — Partition threshold (2026-12-20)
+- Rules: ARC-008; ENG-003, ENG-005, ENG-009.
+- Problem: reported 0.37 ft gap below 0.375 ft partition threshold.
+- Reported solution: post-solver coordinate nudge in floorplan_generator.py.
+- Risk: changes can invalidate bounds, adjacency, dimensions or other partitions.
+- Required solution: consistent solver units and wall separation constraints; full revalidation after any coordinate adjustment.
+- Status: implemented-reported; not independently verified.
+
+## LES-004 — Openings and junctions (2026-12-20)
+- Rules: ARC-006, ARC-007, ARC-008; ENG-007, ENG-008.
+- Problem: suspected uncut wall faces and irregular junctions in DXF; reports describe incomplete integration.
+- Required solution: reuse existing placement/cut functions, verify physical geometry and clean junctions.
+- Status: pending visual and runtime verification; inspect current integration before changes.
+
+## LES-005 — Annotation readability (2026-12-20)
+- Rules: ARC-011; ENG-007, ENG-008.
+- Problem: rectangular placeholders instead of readable labels/dimensions in LibreCAD photograph.
+- Root cause: unconfirmed; investigate viewer mode, fonts, text/dimension styles and DXF entities.
+- Rejected approach: claiming successful export or existing style proves readability.
+- Required solution: readable accurate labels and dimensions in actual LibreCAD.
+- Status: observed; visual verification pending.
+
+## LES-006 — Passing report is not visual acceptance (2026-12-20)
+- Rules: ENG-001, ENG-007, ENG-008, ENG-010.
+- Evidence: user reports CASE A solved, physical connectivity valid and DXF generated, but inappropriate bedroom access observed in earlier drawing. Latest reported DXF: output/22_1BHK_30x40_South/22_1BHK_30x40_South.dxf.
+- Required solution: report actual door pairs, host walls, widths and permitted paths; independently inspect editable DXF in LibreCAD.
+- Status: runtime success reported; visual acceptance not established.
+
+## Entry template
+Date / lesson ID / related rule IDs / problem and evidence / confirmed or suspected root cause / rejected approaches / implemented or required solution / verification status and evidence / remaining limitations.
