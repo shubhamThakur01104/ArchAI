@@ -45,7 +45,7 @@ def verify_architectural_rules(report, original, cut, *, entrance_room, private_
     record("ARC-002",[r for r in baths-set(owners) if not reachable(r,public|{r})],"Shared bathroom public access")
     record("ARC-003",[r for r,b in owners.items() if r not in baths or b not in bedrooms or graph.get(r)!= {b}],"Exclusive ensuite ownership")
     hubs={r for r,v in rooms.items() if any(t in v["type"].lower() for t in ("living","lobby","corridor","hall"))}
-    record("ARC-004",[r for r in bedrooms if not graph[r]&hubs or not reachable(r,public|{r})],"Bedroom access from public hubs")
+    record("ARC-004",[r for r in bedrooms if (len(rooms)>1 and not graph[r]&hubs) or not reachable(r,public|{r})],"Bedroom access from public hubs")
     record("ARC-005",[r for r in rooms if not reachable(r,public|{r}|({owners[r]} if r in owners else set()))],"Privacy-safe access to every room")
     record("ARC-006",bad+([] if entry_ok else ["Missing valid entrance"]),"Model wall cuts only; DXF wall faces and swing require visual review")
     record("ARC-007",window_bad,"Model exterior window cuts only")
