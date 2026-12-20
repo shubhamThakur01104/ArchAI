@@ -6,6 +6,12 @@ Read `.icm/ROOT_MAP.md` only at session start — the sole mandatory ICM documen
 
 ---
 
+## Development Rules (mandatory)
+
+Read `DEVELOPMENT_RULES.md` at the start of every ArchAI development session, before making changes. It defines session discipline: strict task scope, two corrections then blocker, time budgets and bounded command execution, context loading, reuse-before-build, complete functional groups without premature optimization, no unrequested test/sample files or temp clutter, DXF structural vs. LibreCAD visual validation, and stopping when the task is complete. It complements — and does not replace — the Global Rules, Key Principles, and workflow approval gates below.
+
+---
+
 ## Global Rules
 
 🚫 No secrets in code/commits — use `.env` (gitignored)

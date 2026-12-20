@@ -6,7 +6,6 @@ into a single tool for natural language floorplan generation.
 
 import json
 import time
-import uuid
 from pathlib import Path
 from typing import Dict, Any, List
 
@@ -28,9 +27,31 @@ from .validation import (
     MAX_DIMENSION,
 )
 
-OUTPUT_DIR = Path("output/floorplans")
+OUTPUT_DIR = Path("output")
 MAX_ROOMS = 20
 MAX_PLOT_DIMENSION = 5000  # feet
+
+
+def _next_sequence(output_dir: Path) -> int:
+    """Next sequential result number, taken from the highest existing result folder."""
+    highest = 0
+    if output_dir.is_dir():
+        for child in output_dir.iterdir():
+            if child.is_dir():
+                prefix = child.name.split("_", 1)[0]
+                if prefix.isdigit():
+                    highest = max(highest, int(prefix))
+    return highest + 1
+
+
+def _build_result_folder(plot_width: float, plot_length: float, room_count: int,
+                        entrance_boundary: str) -> str:
+    """Build the result folder name: <sequence>_<layout>_<plot-size>_<facing>."""
+    layout = {1: "1BHK", 2: "2BHK", 3: "3BHK", 4: "4BHK"}.get(
+        room_count, f"{room_count}_rooms")
+    facing = (entrance_boundary or "South").strip().title()
+    plot_size = f"{plot_width:.0f}x{plot_length:.0f}"
+    return f"{_next_sequence(output_dir=Path(OUTPUT_DIR))}_{layout}_{plot_size}_{facing}"
 
 
 def generate_floorplan(
@@ -50,7 +71,7 @@ def generate_floorplan(
     Args:
         plot_width: Plot width in feet (positive, finite, <= 5000)
         plot_length: Plot length in feet (positive, finite, <= 5000)
-        rooms: List of room dicts with:
+        rooms: List of rooms to place, each with:
             - id: Unique room identifier (string, required)
             - type: Room type (string, required, e.g., "bedroom", "living_room", "kitchen", "bathroom")
             - width: Room width in feet (positive, finite)
@@ -58,31 +79,17 @@ def generate_floorplan(
         required_adjacencies: Optional list of adjacency dicts with 'source' and 'target' room IDs
             that MUST be adjacent (share >= 1ft wall). Corner contact does not qualify.
         forbidden_adjacencies: Optional list of adjacency dicts with 'source' and 'target' room IDs
-            that must NOT be adjacent (no shared boundary).
-        entrance_room_id: Optional room ID designated as the entrance room.
-        entrance_boundary: Optional plot boundary for entrance ("north", "south", "east", "west",
-            "front", "back", "left", "right", or "z=0", "z=40", "x=0", "x=30" format).
-        opening_width_ft: Configurable conceptual opening width for entrance validation (default 3.0 ft).
-        conceptual_design_mode: When True, treats architectural defaults as recommendations
-            for rooms with exact user-specified dimensions, returning warnings instead
-            of hard constraints. Disabled by default for backward compatibility.
-            Results are labeled as conceptual and not verified for building-code compliance.
+            that must NOT be adjacent.
+        entrance_room_id: Optional room ID where the main entrance should be placed.
+        entrance_boundary: Optional plot boundary for the entrance ("north", "south", "east", "west").
+        opening_width_ft: Width of the entrance opening in feet (default 3.0).
+        conceptual_design_mode: If True, treat architectural defaults as recommendations only;
+            not verified for building-code compliance.
+        setbacks: Optional dict with 'left', 'right', 'front', 'back' keys in feet.
 
     Returns:
-        Dict with structured results including:
-        - success: boolean
-        - status: "solved" | "infeasible" | "timeout" | "error"
-        - plot: {width, length}
-        - rooms: list of placed rooms with coordinates and dimensions
-        - total_room_area_sq_ft: float
-        - allocated_plot_percentage: float
-        - validation: dict with validation results
-        - adjacency_validation: dict with required/forbidden adjacency results including shared boundary lengths
-        - output_files: {json_path, dxf_path}
-        - solve_time_seconds: float
-        - error: string (if failed)
-        - conceptual_warnings: list of warnings when conceptual_design_mode is enabled
-        - conceptual_mode: boolean indicating if conceptual design mode was used
+        Dict with floorplan results including room coordinates, validation results, and
+        output file paths (report_path, svg_path, html_path, json_path, dxf_path).
     """
     start_time = time.time()
 
@@ -301,8 +308,6 @@ def generate_floorplan(
     except Exception as e:
         return _error_result("error", f"Solver exception: {e}", start_time)
 
-    solve_time = time.time() - start_time
-
     # Check solver status
     if result["status"] == "failed":
         # Preserve actual solver diagnostics instead of masking them.
@@ -348,19 +353,13 @@ def generate_floorplan(
             rooms=validated_rooms,
         )
 
-    placed_rooms = result["rooms"]
+    placed_rooms = result.get("rooms")
 
-    # ---- Independent validation ----
-    # 1. Validate layout with GeometryValidator
+    # ---- Post-solver validation ----
     geom_validation = validate_layout(validated_plot_width, validated_plot_length, placed_rooms)
-
-    # 2. Validate exact dimensions match
     dim_validation = validate_room_dimensions(placed_rooms, validated_rooms)
 
-    # 3. Validate bounds
     bounds_validation = validate_bounds(validated_plot_width, validated_plot_length, placed_rooms)
-
-    # 4. Validate no overlaps
     overlap_validation = validate_no_overlaps(placed_rooms)
 
     envelope = result.get('allowed_bounds', allowed_bounds)
@@ -385,14 +384,13 @@ def generate_floorplan(
     }
 
     if not all_valid:
-        # Collect all errors
         all_errors = []
         for v in [geom_validation, dim_validation, bounds_validation, overlap_validation, physical_validation]:
             all_errors.extend(v.get("errors", []))
         return _error_result(
             "error",
             f"Post-solver validation failed: {'; '.join(all_errors)}",
-            start_time,
+            start_time=time.time(),
             plot={"width": validated_plot_width, "length": validated_plot_length},
             rooms=placed_rooms,
             validation=validation_result,
@@ -407,13 +405,14 @@ def generate_floorplan(
     output_dir = OUTPUT_DIR
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    # Unique base name
-    base_name = f"floorplan_{validated_plot_width:.0f}x{validated_plot_length:.0f}_{len(placed_rooms)}rooms_{uuid.uuid4().hex[:8]}"
-    json_path = output_dir / f"{base_name}.json"
-    dxf_path = output_dir / f"{base_name}.dxf"
+    folder_name = _build_result_folder(
+        validated_plot_width, validated_plot_length, len(placed_rooms), entrance_boundary)
 
-    validate_output_path(output_dir, json_path)
-    validate_output_path(output_dir, dxf_path)
+    result_dir = output_dir / folder_name
+    result_dir.mkdir(exist_ok=True)
+
+    # DXF under result dir
+    dxf_path = result_dir / "floorplan.dxf"
 
     # Include adjacency validation in results
     adjacency_validation = result.get("adjacency_validation", {"passed": True, "errors": []})
@@ -422,7 +421,7 @@ def generate_floorplan(
     # Build the actual architectural drawing before publishing success.
     from archai.layout.drawing_intent import plan_drawing_inputs
     from archai.layout.drawing_pipeline import build_drawing
-    drawing_dir = output_dir / base_name
+    drawing_dir = result_dir
     validate_output_path(output_dir, drawing_dir / 'floorplan.dxf')
     try:
         inputs = plan_drawing_inputs(
@@ -435,7 +434,6 @@ def generate_floorplan(
     except Exception as exc:
         return _error_result("error", f"Architectural drawing failed: {exc}", start_time,
                              rooms=placed_rooms, validation=validation_result)
-    dxf_path = drawing_dir / 'floorplan.dxf'
     dxf_success = dxf_path.is_file()
     if not dxf_success:
         return _error_result("error", "DXF export failed", start_time)
@@ -448,13 +446,15 @@ def generate_floorplan(
         "allocated_plot_percentage": allocated_pct,
         "validation": validation_result,
         "adjacency_validation": adjacency_validation,
-        "solve_time_seconds": solve_time,
+        "solve_time_seconds": round(time.time() - start_time, 3),
         "status": "solved",
         "conceptual_warnings": conceptual_warnings,
         "conceptual_mode": conceptual_design_mode,
     }
     json_data['drawing'] = drawing
     json_data['auto_added_rooms'] = result.get('auto_added_rooms', [])
+    json_path = result_dir / "floorplan.json"
+    validate_output_path(output_dir, json_path)
     json_path.write_text(json.dumps(json_data, indent=2), encoding='utf-8')
 
     return {
@@ -477,7 +477,6 @@ def generate_floorplan(
             "json_path": str(json_path),
             "dxf_path": str(dxf_path) if dxf_success else None,
         },
-        "solve_time_seconds": round(solve_time, 3),
     }
 
 
@@ -502,110 +501,3 @@ def _error_result(
         "output_files": {},
         "solve_time_seconds": round(time.time() - start_time, 3),
     }
-
-
-# Tool specification for registry
-TOOL_SPEC = {
-    "name": "generate_floorplan",
-    "description": "Generate a multi-room floorplan layout on a rectangular plot. Returns placed room coordinates, validation results, and output file paths (JSON and DXF). Supports optional required and forbidden room adjacency constraints, entrance planning, and circulation validation.",
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "plot_width": {
-                "type": "number",
-                "description": "Plot width in feet (positive, max 5000)"
-            },
-            "plot_length": {
-                "type": "number",
-                "description": "Plot length in feet (positive, max 5000)"
-            },
-            "rooms": {
-                "type": "array",
-                "description": "List of rooms to place",
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        "id": {"type": "string", "description": "Unique room identifier"},
-                        "type": {"type": "string", "description": "Room type (e.g., bedroom, living_room, kitchen, bathroom)"},
-                        "width": {"type": "number", "description": "Room width in feet (positive)"},
-                        "length": {"type": "number", "description": "Room length in feet (positive)"},
-                        "bathroom_role": {"type": "string", "enum": ["attached", "common"], "description": "Optional: for bathrooms, 'attached' means ensuite with explicit owner via assigned_to/attached_to_id; 'common' means accessible from circulation"},
-                        "assigned_to": {"type": "string", "description": "Optional: for attached bathrooms, the room ID of the owner bedroom"},
-                        "attached_to_id": {"type": "string", "description": "Optional: alternative field for attached bathroom owner bedroom ID"},
-                    },
-                    "required": ["id", "type", "width", "length"],
-                    "additionalProperties": False,
-                },
-                "minItems": 1,
-                "maxItems": 20,
-            },
-            "required_adjacencies": {
-                "type": "array",
-                "description": "Optional list of required room adjacencies. Each item is an object with 'source' and 'target' room IDs that MUST share a wall (>= 1ft). Corner contact does not qualify.",
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        "source": {"type": "string", "description": "Source room ID"},
-                        "target": {"type": "string", "description": "Target room ID"},
-                    },
-                    "required": ["source", "target"],
-                    "additionalProperties": False,
-                },
-            },
-            "forbidden_adjacencies": {
-                "type": "array",
-                "description": "Optional list of forbidden room adjacencies. Each item is an object with 'source' and 'target' room IDs that must NOT share any wall.",
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        "source": {"type": "string", "description": "Source room ID"},
-                        "target": {"type": "string", "description": "Target room ID"},
-                    },
-                    "required": ["source", "target"],
-                    "additionalProperties": False,
-                },
-            },
-            "entrance_room_id": {
-                "type": "string",
-                "description": "Optional room ID designated as the entrance room (must touch specified boundary)"
-            },
-            "entrance_boundary": {
-                "type": "string",
-                "description": "Optional plot boundary for entrance (e.g., 'south', 'north', 'east', 'west', 'front', 'back', 'left', 'right', 'z=0', 'x=30')"
-            },
-            "opening_width_ft": {
-                "type": "number",
-                "description": "Configurable conceptual opening width for entrance validation (default 3.0 ft)",
-                "default": 3.0
-            },
-            "setbacks": {
-                "type": "object",
-                "description": "Optional setbacks in feet from each plot edge.",
-                "properties": {
-                    "south": {"type": "number", "minimum": 0},
-                    "north": {"type": "number", "minimum": 0},
-                    "west": {"type": "number", "minimum": 0},
-                    "east": {"type": "number", "minimum": 0}
-                },
-                "additionalProperties": False
-            },
-            "conceptual_design_mode": {
-                "type": "boolean",
-                "description": "When true, treats architectural defaults as recommendations for rooms with exact user-specified dimensions, returning warnings instead of hard constraints. Results are labeled as conceptual and not verified for building-code compliance. Default: false.",
-                "default": False
-            },
-        },
-        "required": ["plot_width", "plot_length", "rooms"],
-        "additionalProperties": False,
-    },
-    "function": generate_floorplan,
-}
-
-# Auto-register when module is imported
-from .registry import registry
-registry.register(
-    name=TOOL_SPEC["name"],
-    description=TOOL_SPEC["description"],
-    parameters=TOOL_SPEC["parameters"],
-    function=TOOL_SPEC["function"],
-)
