@@ -89,7 +89,7 @@ class LayoutSolver:
                                 entrance_room_id: str = None,
                                 entrance_boundary: str = None,
                                 opening_width_ft: float = 3.0,
-                                conceptual_design_mode: bool = False, *, allowed_bounds=None) -> Dict[str, Any]:
+                                conceptual_design_mode: bool = False, *, allowed_bounds=None, auto_corridor=True) -> Dict[str, Any]:
         """
         Solve room placement with required and forbidden adjacency constraints.
 
@@ -132,6 +132,11 @@ class LayoutSolver:
                 'validation': {'passed': False, 'errors': validation_errors},
                 'adjacency_validation': {'passed': False, 'errors': validation_errors}
             }
+
+        # Choose a public entry for accessibility checks even without a road side.
+        if entrance_room_id is None and rooms:
+            entrance_room_id = next((r['id'] for r in rooms if r['type'] in
+                {'foyer', 'entrance_lobby', 'living', 'living_room', 'hall', 'family_lounge'}), rooms[0]['id'])
 
         # Build floor_data for the geometry engine with adjacency constraints
         base_floor_data = self._build_floor_data_with_adjacencies(
@@ -213,6 +218,29 @@ class LayoutSolver:
             if overall_passed:
                 final_candidate = candidate
                 break
+
+        # Try additional circulation space only after the original program fails.
+        if not overall_passed and auto_corridor and len(rooms) >= 3 and not any(
+            r['type'] in {'corridor', 'hallway', 'passage'} for r in rooms
+        ):
+            used = {r['id'] for r in rooms}
+            corridor_id = 'auto_corridor'
+            while corridor_id in used:
+                corridor_id += '_1'
+            # Conceptual clear passage: 3.5 ft wide, alternate compact lengths.
+            for width, length in ((3.5, 8.0), (3.5, 12.0), (8.0, 3.5), (12.0, 3.5)):
+                corridor = {'id': corridor_id, 'type': 'corridor', 'width': width, 'length': length}
+                retry = self.solve_with_adjacencies(
+                    plot_width, plot_length, list(rooms) + [corridor],
+                    required_adjacencies, forbidden_adjacencies, entrance_room_id,
+                    entrance_boundary, opening_width_ft, conceptual_design_mode,
+                    allowed_bounds=allowed_bounds, auto_corridor=False)
+                candidate_results.extend(retry.get('topology_attempts', []))
+                if retry.get('status') == 'solved':
+                    retry['auto_added_rooms'] = [corridor]
+                    retry['topology_attempts'] = candidate_results
+                    retry['solve_time'] = time.time() - start_time
+                    return retry
 
         # If none passed, report all attempted topologies with CP-SAT status
         if not overall_passed:
