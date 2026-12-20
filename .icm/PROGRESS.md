@@ -91,3 +91,9 @@
 - Added tools/construction_planner.py and agent registration: explicit structural grid/member dimensions, conflict reporting, separate conceptual structural DXF, quantity and optional rate-based cost report.
 - Current drawing report lacks wall cells; reconstruct default wall geometry and compare saved opening bounds before takeoff. Not a measured DXF takeoff; no automatic concrete volume aggregation, member sizing, structural analysis or market rate lookup.
 - Structural export blocked on reported geometry conflicts. No solver or drawing pipeline changes; runtime/visual verification deferred, no tests or sample drawings added.
+
+## Exterior elevation integration (2026-12-20)
+- Branch feature/front-elevation based on feature/structure-estimation.
+- Added single-storey orthographic facade projection from reconstructed walls and visible side-tagged openings, explicit heights, parapet and decorative rectangular outlines; native dimensions, editable DXF and JSON report. Agent tool generate_elevation registered.
+- No automatic facade styling, 3D geometry, multistorey elevations, curved details or engineering verification. Partially occluded openings omitted; reconstructed wall geometry may differ from manually edited DXF.
+- No runtime tests or sample DXFs; preserve all prior branches and solver work.
