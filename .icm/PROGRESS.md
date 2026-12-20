@@ -132,3 +132,10 @@
 
 ## Knowledge revisions
 - Append-only replacement and retirement events, explicit confirmation, stale proposal detection, active rules and history commands. Single-user storage; concurrent confirmation not atomic across processes. Runtime verification deferred.
+
+## Current stabilization status (2026-12-21)
+- Feature chain merged into master (f4ebd035). Historical branch notes above are retained as history, not current merge status. Architectural rules and lessons integrated in 5a9f6d5 and 1227448.
+- Reported local baseline at 5f5319b: 124 passed, 36 failed, two test collection errors; agent import blocked by corrupted main.py; multi-room benchmark blocked by duplicate door pairs. Standalone DXF export and LLM connectivity reported working. Generated outputs cleared by local Claude Code.
+- Master corrections: 4ac275c restores main.py and vertical dimension angle; f1f9d81 selects unique privacy-safe door tree; a7277db removes post-solver coordinate nudging; a98e344 fixes electrical test import. Source changes confirmed, runtime results not yet verified.
+- Next: local Claude Code pulls master, runs full suite and generates CASE A editable DXF. User inspects in LibreCAD before further benchmarks. Advanced modules and knowledge engine remain unverified end-to-end.
+- ICM synchronization is documentation-only; use ROOT_MAP.md and relevant context files. Preserve output/.projects and design_knowledge/.compiled during cleanup.
