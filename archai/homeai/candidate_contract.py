@@ -120,14 +120,19 @@ def stable_relation_id(
     return "rel_" + hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
 
 
-def shared_wall_overlap(first: SolvedRect, second: SolvedRect, tolerance: float = 0.05) -> float:
+INTERIOR_PARTITION_FT = 0.375
+
+def shared_wall_overlap(first: SolvedRect, second: SolvedRect, tolerance: float = 0.01, *, gap_ft: float = INTERIOR_PARTITION_FT) -> float:
+    """Measure projected overlap across an exact physical partition."""
     ax1, az1 = first.x, first.z
-    ax2, az2 = first.x + first.width, first.z + first.length
+    ax2, az2 = ax1 + first.width, az1 + first.length
     bx1, bz1 = second.x, second.z
-    bx2, bz2 = second.x + second.width, second.z + second.length
-    if abs(ax2 - bx1) <= tolerance or abs(bx2 - ax1) <= tolerance:
+    bx2, bz2 = bx1 + second.width, bz1 + second.length
+    def matches(gap):
+        return gap >= 0 and abs(gap - gap_ft) <= tolerance
+    if matches(bx1 - ax2) or matches(ax1 - bx2):
         return max(0.0, min(az2, bz2) - max(az1, bz1))
-    if abs(az2 - bz1) <= tolerance or abs(bz2 - az1) <= tolerance:
+    if matches(bz1 - az2) or matches(az1 - bz2):
         return max(0.0, min(ax2, bx2) - max(ax1, bx1))
     return 0.0
 
