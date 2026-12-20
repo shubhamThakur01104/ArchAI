@@ -360,56 +360,8 @@ def generate_floorplan(
 
     placed_rooms = result.get("rooms")
 
-    # ---- Post-solver gap nudge: nudge rooms apart when the minimum separation
-    # is just below the INTERIOR_PARTITION_FT threshold (0.375 ft). This avoids
-    # rejecting otherwise valid layouts where CP-SAT placed rooms at ~0.37 ft gaps.
-    # Only nudges POSITIVE gaps (< _IPFT) along the axis with the LARGER gap
-    # (so the room doesn't collide with another room on the other axis).
-    # Nudges are applied AFTER the solver has validated the layout (overall_valid
-    # computed later) and only to fix sub-threshold gaps, not overlaps.
-    from archai.homeai.candidate_contract import INTERIOR_PARTITION_FT as _IPFT
-    for i, a in enumerate(placed_rooms):
-        for b in placed_rooms[i + 1:]:
-            # Compute gap on each axis (positive = gap, negative = overlap)
-            gap_x = max(b['x'] - (a['x'] + a['width']), a['x'] - (b['x'] + b['width']))
-            gap_z = max(b['z'] - (a['z'] + a['length']), a['z'] - (b['z'] + b['length']))
-            # Only fix POSITIVE gaps (not overlaps) - overlaps are a real problem
-            # that should be rejected, not nudge-modified
-            if gap_x < 0 or gap_z < 0:
-                continue
-            # Check if either axis has a positive gap below _IPFT
-            x_gap_fixed = 0 < gap_x < _IPFT
-            z_gap_fixed = 0 < gap_z < _IPFT
-            if not (x_gap_fixed or z_gap_fixed):
-                continue
-            # Nudge along the axis with the LARGER gap (to move away from the
-            # smaller gap without colliding on the other axis)
-            if x_gap_fixed and z_gap_fixed:
-                # Both axes have sub-threshold gaps - nudge along x (larger gap first)
-                if gap_x >= gap_z:
-                    nudge = _IPFT - gap_x
-                    if b['x'] > a['x']:
-                        b['x'] += nudge
-                    else:
-                        a['x'] += nudge
-                else:
-                    nudge = _IPFT - gap_z
-                    if b['z'] > a['z']:
-                        b['z'] += nudge
-                    else:
-                        a['z'] += nudge
-            elif x_gap_fixed:
-                # Only x has a gap; nudge along x (push away from a)
-                if b['x'] > a['x']:
-                    b['x'] += (_IPFT - gap_x)
-                else:
-                    a['x'] += (_IPFT - gap_x)
-            else:
-                # Only z has a gap; nudge along z
-                if b['z'] > a['z']:
-                    b['z'] += (_IPFT - gap_z)
-                else:
-                    a['z'] += (_IPFT - gap_z)
+    # Preserve solver-validated coordinates; wall spacing is encoded in CP-SAT.
+    # Do not mutate geometry after adjacency and opening feasibility checks.
 
     # ---- Post-solver validation ----
     geom_validation = validate_layout(validated_plot_width, validated_plot_length, placed_rooms)
