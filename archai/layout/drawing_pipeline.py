@@ -1,0 +1,56 @@
+"""Compose the architectural drawing stages from solved clear room rectangles."""
+import json
+from pathlib import Path
+import ezdxf
+from archai.layout.wall_generator import generate_walls
+from archai.layout.door_placement import place_doors
+from archai.layout.entrance_placement import place_entrance
+from archai.layout.window_placement import place_windows
+from archai.layout.opening_geometry import cut_openings
+from archai.layout.furniture_optimizer import optimize_furniture
+from archai.layout.drawing_quality import evaluate_drawing
+from archai.layout.dxf_export import export_layout_dxf, verify_dxf_geometry
+from archai.layout.svg_export import export_layout_html, export_layout_svg
+from archai.layout.architectural_symbols import draw_door, draw_window, draw_furniture
+
+
+def build_drawing(plot_width, plot_length, rooms, output_dir, *, entrance_room, road_side, connections, window_requests, furniture_requests=(), private_rooms=(), ensuite_owners=None, allowed_bounds=None, max_attempts=12, passage_ft=2.5, grid_ft=.25):
+    """Generate a conceptual drawing; report unresolved collisions and furniture.
+
+    The solver supplies room rectangles and explicit access connections.
+    No building-code or continuous circulation certification is implied.
+    """
+    rooms=list(rooms)
+    walls=generate_walls(rooms,plot_width,plot_length,allowed_bounds=allowed_bounds)
+    doors=place_doors(walls,connections,entrance_room=entrance_room,room_ids=[r['id'] for r in rooms],private_rooms=private_rooms,ensuite_owners=ensuite_owners)
+    entrance=place_entrance(rooms,walls,entrance_room,road_side,plot_width,plot_length,existing_openings=doors)
+    specs=doors+[entrance]
+    specs+=place_windows(rooms,walls,window_requests,existing_openings=specs)
+    cut=cut_openings(walls,specs)
+    optimized=optimize_furniture(rooms,cut,furniture_requests,max_attempts=max_attempts,passage_ft=passage_ft,grid_ft=grid_ft)
+    furniture=optimized['furniture']
+    symbols=[f['symbol'] for f in furniture['placed']]
+    collisions=optimized['collisions']
+    out=Path(output_dir); out.mkdir(parents=True,exist_ok=True)
+    dxf=out/'floorplan.dxf'
+    export_layout_dxf(plot_width,plot_length,rooms,dxf,walls_data=cut)
+    # Existing DXF exporter draws walls and rooms only. Add the same symbols
+    # used by the SVG renderer without changing its public interface.
+    doc=ezdxf.readfile(dxf); m=doc.modelspace()
+    for o in cut['openings']:
+        args=dict(origin=o['origin'],width=o['width_ft'],wall_thickness=o['wall_thickness'],rotation=o['rotation'])
+        if o['kind']=='door': draw_door(m,**args,kind=o.get('style','single'),swing=o.get('swing',1))
+        else: draw_window(m,**args,kind=o.get('style','fixed'))
+    for f in symbols: draw_furniture(m,**f)
+    doc.saveas(dxf)
+    check=verify_dxf_geometry(dxf,rooms)
+    if not check['valid']: raise ValueError(f'DXF verification failed: {check}')
+    export_layout_svg(plot_width,plot_length,rooms,cut,out/'floorplan.svg',furniture=symbols)
+    export_layout_html(plot_width,plot_length,rooms,cut,out/'floorplan.html',furniture=symbols)
+    report=dict(rooms=rooms,openings=cut['openings'],furniture=furniture,collisions=collisions,dxf_check=check,conceptual=True,requires_review=bool(collisions or furniture['unplaced']))
+    report['circulation']=optimized['circulation']
+    report['optimization']={k:optimized[k] for k in ('score','attempts','improved','requires_review')}
+    report['quality']=evaluate_drawing(report,plot_width,plot_length,window_required=window_requests)
+    report['requires_review']=bool(optimized['requires_review'] or report['quality']['requires_review'])
+    (out/'report.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
+    return report
