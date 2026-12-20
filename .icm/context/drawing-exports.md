@@ -31,3 +31,5 @@
 - Visual preview is basic SVG/HTML export, not an interactive viewer
 - DXF export covers geometry/dimensions but annotation/dimension pipeline is partial (Phase 8 pending as workflow phase)
 - `main.py` generates a single-room drawing only, not multi-room
+## Unified project package
+- tools/unified_project.py: generate_project_package(request, options=None) calls existing engines with one source folder and reports partial completion. Agent package approval generates base first; subsequent service tools require explicit inputs. Initial manifest is not automatically updated by standalone calls.
