@@ -489,6 +489,7 @@ def generate_floorplan(
         "adjacency_validation": adjacency_validation,
         "conceptual_warnings": conceptual_warnings,
         "conceptual_mode": conceptual_design_mode,
+        "solve_time_seconds": round(time.time() - start_time, 3),
         "drawing_requires_review": drawing["requires_review"],
         "auto_added_rooms": result.get("auto_added_rooms", []),
         "output_files": {
