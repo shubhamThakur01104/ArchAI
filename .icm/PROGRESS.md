@@ -97,3 +97,7 @@
 - Added single-storey orthographic facade projection from reconstructed walls and visible side-tagged openings, explicit heights, parapet and decorative rectangular outlines; native dimensions, editable DXF and JSON report. Agent tool generate_elevation registered.
 - No automatic facade styling, 3D geometry, multistorey elevations, curved details or engineering verification. Partially occluded openings omitted; reconstructed wall geometry may differ from manually edited DXF.
 - No runtime tests or sample DXFs; preserve all prior branches and solver work.
+
+## Intelligent requirements gathering (2026-12-20)
+- feature/intelligent-requirements based on feature/front-elevation. Session-local interview, missing-field questions, bathroom ownership, setbacks, unresolved requirements and explicit approval code; agent rejects unapproved or changed floorplan arguments. No solver changes.
+- Context preferences are recorded, not automatically enforced; LLM must identify unsupported constraints and ask user. Direct Python generator calls bypass interview. No persistence across restart. Runtime tests deferred.
