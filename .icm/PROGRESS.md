@@ -19,7 +19,7 @@
 | 5 | Physical wall generation | Module exists; integrated in pipeline | `wall_generator.py` (`generate_walls`) | Wall DXF layer/annotations pending |
 | 6 | Door placement | Module exists; integrated in pipeline | `door_placement.py` (`place_doors`) | Not exposed as a tool phase |
 | 7 | Window placement | Module exists; integrated in pipeline | `window_placement.py` (`place_windows`) | Not exposed as a tool phase |
-| 8 | Dimensions & annotations | Partial — DXF dimensions exist; annotation pipeline partial | `dxf_export.py:draw_dimension()` | Full annotation layer pending |
+| 8 | Dimensions & annotations | Annotation readability improvements implemented; runtime/visual verification pending | `dxf_export.py:draw_dimension()` | Claude Code runtime and LibreCAD verification pending |
 | 9 | Visual preview & CAD export | DXF verified; SVG/HTML export exists; visual preview basic | `dxf_export.py`, `svg_export.py` | No interactive viewer |
 | 10 | End-to-end evaluation | Pending | — | No benchmark suite / CI |
 
@@ -58,3 +58,77 @@
 | 2026-12-19 | Documentation consolidation | README/SYSTEM_KNOWLEDGE/PROGRESS created/updated |
 | 2026-12-19 | LibreCAD automation PoC | ezdxf DXF create/verify/modify works; LibreCAD has no automation API |
 | 2026-12-20 | ICM modular context restructure | 11 context docs; ROOT_MAP sole mandatory doc; source unmodified |
+
+## DXF annotation batch (2026-12-20)
+- Branch: feature/dxf-annotations. Exporter only; solver, wall/opening geometry and drawing pipeline unchanged.
+- Native dimensions retained; smaller dimension text/arrows, decimal-foot precision, quick-text disabled in header, separate room name/size/area layers, adaptive label and dimension sizing.
+- Related permanent rule: ARC-011; LES-005 (docs/permanent-rulebook, not merged).
+- Status: implemented, not runtime or visually verified. No tests or sample DXFs generated per user instruction. Claude Code will generate and verify drawings later; reconcile this progress entry with its active work before merging.
+
+## Drawing refinement batch (2026-12-20)
+- Branch feature/drawing-refinements builds on feature/dxf-annotations; neither merged.
+- ARC-008 / LES-004: merge contiguous same-layer collinear DXF wall boundary segments after shared-edge cancellation; preserve gaps and layer transitions. Does not change physical wall cells or guarantee all junction defects resolved.
+- ARC-007: window placement tries alternate exposed spans when full-thickness cut validation rejects the first candidate; no change to opening policy or requested widths.
+- ARC-010: furniture reserves doorway approach and conservative actual swing bounds, includes far-edge off-grid candidates; existing optimizer and circulation checks retained. Not a continuous accessibility certification.
+- Source inspection confirms existing drawing_pipeline calls door/window placement and cut_openings. No duplicate integration added; actual door connectivity remains Claude's work.
+- Implementation only; no runtime tests or DXFs generated. Verify with Claude and reconcile progress before merge.
+
+## Building services integration (2026-12-20)
+- Branch feature/building-services based on feature/drawing-refinements; no merges.
+- tools/building_services.py exposes generate_building_services for a saved solved floorplan, verifies base room geometry and reuses electrical/plumbing pipelines for separate editable overlays and a JSON report in a unique services subfolder.
+- agent.py registers the tool and instructs the agent to request explicit designer inputs. No solver or drawing pipeline changes.
+- Electrical and plumbing integrated as opt-in postprocessing; logical associations only, no engineered wiring or pipe routes. Independent overlays do not coordinate cross-service clashes. Source DXF and JSON are assumed to belong to the same generation; room geometry verification does not establish opening/furniture consistency after manual edits.
+- Runtime and visual verification deferred; no tests or sample DXFs generated.
+
+## Multistorey and staircase integration (2026-12-20)
+- Branch feature/multistorey-stairs based on feature/building-services.
+- Added tools/multistorey_planner.py and agent registration; reuse plan_building, plan_stair and export_floor_stairs for saved solved floors with explicit elevations, footprint bounds and aligned reservations.
+- Verify saved room geometry, common plot dimensions and available obstacle bounds; export separate stair DXFs and building JSON report. No solver changes or automatic staircase reservation, slab cutting, headroom or egress verification. Coordinate alignment and footprint inputs require designer confirmation.
+- Implementation only; runtime and visual checks deferred. No tests, dependencies or sample drawings added.
+
+## Structural and estimation integration (2026-12-20)
+- Branch feature/structure-estimation based on feature/multistorey-stairs.
+- Added tools/construction_planner.py and agent registration: explicit structural grid/member dimensions, conflict reporting, separate conceptual structural DXF, quantity and optional rate-based cost report.
+- Current drawing report lacks wall cells; reconstruct default wall geometry and compare saved opening bounds before takeoff. Not a measured DXF takeoff; no automatic concrete volume aggregation, member sizing, structural analysis or market rate lookup.
+- Structural export blocked on reported geometry conflicts. No solver or drawing pipeline changes; runtime/visual verification deferred, no tests or sample drawings added.
+
+## Exterior elevation integration (2026-12-20)
+- Branch feature/front-elevation based on feature/structure-estimation.
+- Added single-storey orthographic facade projection from reconstructed walls and visible side-tagged openings, explicit heights, parapet and decorative rectangular outlines; native dimensions, editable DXF and JSON report. Agent tool generate_elevation registered.
+- No automatic facade styling, 3D geometry, multistorey elevations, curved details or engineering verification. Partially occluded openings omitted; reconstructed wall geometry may differ from manually edited DXF.
+- No runtime tests or sample DXFs; preserve all prior branches and solver work.
+
+## Intelligent requirements gathering (2026-12-20)
+- feature/intelligent-requirements based on feature/front-elevation. Session-local interview, missing-field questions, bathroom ownership, setbacks, unresolved requirements and explicit approval code; agent rejects unapproved or changed floorplan arguments. No solver changes.
+- Context preferences are recorded, not automatically enforced; LLM must identify unsupported constraints and ask user. Direct Python generator calls bypass interview. No persistence across restart. Runtime tests deferred.
+
+## Feasibility and alternatives (2026-12-21)
+- feature/feasibility-alternatives: necessary area/envelope/adjacency checks, bounded room-order search via existing generator, deduplication and transparent ranking. Cardinal setback keys corrected to match generator.
+- Explicit approve alternatives CODE required. At most four attempts; solver may return identical layouts. Duplicate files retained. No solver changes, runtime tests or sample DXFs.
+
+## Automatic design correction (2026-12-21)
+- feature/automatic-correction based on feature/feasibility-alternatives. Added tools/design_correction.py and agent approval mode. Baseline plus at most two room-order retries; geometry/access/DXF gate, non-worsening defect metrics, explicit unresolved status and output paths. No solver changes or overwritten drawings.
+- Regeneration only, not targeted geometry repair or existing DXF editing. No runtime tests or sample DXFs; visual verification deferred.
+
+## Persistent project memory (2026-12-21)
+- feature/project-memory: local append-only JSON events under gitignored output/.projects; explicit project commands, requirement snapshots and generation history. Fresh approval on reopen, conversation reset on switch. No solver changes.
+- Single-user local storage; no encryption, concurrent-session coordination, artifact copying or automatic migration. Generated paths may become stale. Runtime verification deferred.
+
+## Conversational design revisions (2026-12-21)
+- feature/conversational-revisions based on feature/project-memory. Scoped room resize/add/remove, bathroom ownership and adjacency edits via tools/design_revision.py; agent proposes revised requirements, records snapshots and requires fresh approval through existing generation gate. Original DXFs preserved by existing generator.
+- Removal rejects dependent entrance, ownership and adjacency references. Whole-layout regeneration, not direct CAD editing or position locking; downstream drawings need regeneration. Existing generic tools are not a security boundary. Runtime and visual verification deferred; no tests or samples added.
+
+## Unified project generation (2026-12-21)
+- feature/unified-project based on feature/conversational-revisions. tools/unified_project.py coordinates one validated architectural source and optional electrical, plumbing, structural, elevation, quantity and cost stages; records per-stage failures and unique package manifest. Agent approve package CODE generates base and missing-input manifest, then existing tools handle explicit designer inputs on same folder. Direct Python package API accepts module options.
+- Agent does not yet consolidate subsequent standalone stage outputs into the initial manifest. Single-storey conceptual only; no cross-discipline clash checking or engineering approval. No tests or sample DXFs generated.
+
+## Architectural rule verification (2026-12-21)
+- feature/architectural-verification based on feature/unified-project. Rule diagnostics ARC-001–012 use actual opening hosts, privacy-safe graph, cut wall cells and existing circulation diagnostics. Unsupported visual and ventilation checks explicitly unverified. Drawing report flags known violations; unified package blocks downstream generation on known violations or missing rule report. No solver changes. Rulebook remains on separate docs branch.
+- No statutory compliance, visual certification or automatic repair implied. Runtime and LibreCAD checks deferred.
+
+## Architectural knowledge engine (2026-12-21)
+- feature/architectural-knowledge based on feature/architectural-verification. Natural-language Markdown and conversational proposals, exact source quotations, explicit confirmation, local compiled records, opposing adjacency conflict checks and agent request gate for required unconditional layout minima and adjacency. No solver edits.
+- Unsupported required rules block agent generation; rule replacement/removal added on feature/knowledge-revisions. Preferences advisory, conditions and elevation geometry unsupported, direct Python/CAD APIs bypass gate. Runtime tests deferred.
+
+## Knowledge revisions
+- Append-only replacement and retirement events, explicit confirmation, stale proposal detection, active rules and history commands. Single-user storage; concurrent confirmation not atomic across processes. Runtime verification deferred.

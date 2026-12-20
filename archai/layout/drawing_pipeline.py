@@ -9,6 +9,7 @@ from archai.layout.window_placement import place_windows
 from archai.layout.opening_geometry import cut_openings
 from archai.layout.furniture_optimizer import optimize_furniture
 from archai.layout.drawing_quality import evaluate_drawing
+from archai.layout.rule_verification import verify_architectural_rules
 from archai.layout.dxf_export import export_layout_dxf, verify_dxf_geometry
 from archai.layout.svg_export import export_layout_html, export_layout_svg
 from archai.layout.architectural_symbols import draw_door, draw_window, draw_furniture
@@ -67,5 +68,7 @@ def build_drawing(plot_width, plot_length, rooms, output_dir, *, entrance_room, 
     report['optimization']={k:optimized[k] for k in ('score','attempts','improved','requires_review')}
     report['quality']=evaluate_drawing(report,plot_width,plot_length,window_required=window_requests)
     report['requires_review']=bool(missing_windows or optimized['requires_review'] or report['quality']['requires_review'])
+    report['architectural_rules']=verify_architectural_rules(report,walls,cut,entrance_room=entrance_room,private_rooms=private_rooms,ensuite_owners=ensuite_owners,window_required=window_requests)
+    report['requires_review']=bool(report['requires_review'] or report['architectural_rules']['known_violations'])
     (out/'report.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
     return report

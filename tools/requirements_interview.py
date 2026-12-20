@@ -1,0 +1,121 @@
+"""Session-local requirements interview and explicit approval gate."""
+from copy import deepcopy
+from uuid import uuid4
+from tools.validation import validate_dimension
+
+QUESTIONS = {
+    "plot_width": "What is the plot width in feet?",
+    "plot_length": "What is the plot length in feet?",
+    "entrance_boundary": "Which side faces the road: north, south, east or west?",
+    "rooms": "Which rooms do you need, with clear dimensions in feet? I can propose sizes for your approval.",
+    "entrance_room_id": "Which room should receive the main entrance?",
+    "setbacks": "What north, south, east and west setbacks apply? Confirm zero only for a conceptual no-setback design.",
+}
+OPTIONAL = {"required_adjacencies", "forbidden_adjacencies", "opening_width_ft", "conceptual_design_mode"}
+CONTEXT = {"occupants", "floors", "parking", "kitchen_style", "accessibility", "vastu", "ventilation", "budget", "future_expansion"}
+
+
+class RequirementsInterview:
+    def __init__(self):
+        self.reset()
+
+    def reset(self):
+        self.request = {}
+        self.context = {}
+        self.unresolved = []
+        self.token = None
+        self.approved = False
+
+    def update(self, request=None, context=None, unresolved=None, reset=False):
+        if reset:
+            self.reset()
+        request = request or {}
+        context = context or {}
+        if set(request)-set(QUESTIONS)-OPTIONAL or set(context)-CONTEXT:
+            raise ValueError("Unknown requirements field")
+        if unresolved is not None and (not isinstance(unresolved,list) or not all(isinstance(x,str) and x.strip() for x in unresolved)):
+            raise ValueError("Unresolved requirements must be nonempty descriptions")
+        self.request.update(deepcopy(request))
+        self.context.update(deepcopy(context))
+        if unresolved is not None:
+            self.unresolved = list(unresolved)
+        self.token = None
+        self.approved = False
+        return self.status()
+
+    def status(self):
+        r=self.request
+        questions=[q for k,q in QUESTIONS.items() if k not in r or r[k] is None]
+        errors=[]
+        for k in ("plot_width","plot_length"):
+            if r.get(k) is not None:
+                try: validate_dimension(k,r[k])
+                except ValueError as exc: errors.append(str(exc))
+        if r.get("entrance_boundary") not in (None,"north","south","east","west"):
+            errors.append("Choose a cardinal entrance direction")
+        rooms=r.get("rooms") or []
+        ids=set()
+        if not isinstance(rooms,list) or not rooms:
+            questions.append("Provide a nonempty room schedule.")
+            rooms=[]
+        for room in rooms:
+            if not isinstance(room,dict):
+                errors.append("Each room must be an object"); continue
+            rid=room.get("id")
+            if not isinstance(rid,str) or not rid.strip() or rid in ids:
+                errors.append("Room IDs must be unique nonempty strings"); continue
+            ids.add(rid)
+            if not isinstance(room.get("type"),str) or not room["type"].strip():
+                errors.append(f"{rid}: missing room type")
+            for k in ("width","length"):
+                if room.get(k) is None:
+                    questions.append(f"What is the {k} of {rid} in feet?")
+                else:
+                    try: validate_dimension(f"{rid}.{k}",room[k])
+                    except ValueError as exc: errors.append(str(exc))
+            if any(t in str(room.get("type","")).lower() for t in ("bath","toilet")):
+                if room.get("bathroom_role") not in ("attached","common"):
+                    questions.append(f"Is {rid} attached to a bedroom or shared?")
+                elif room["bathroom_role"]=="attached" and not (room.get("assigned_to") or room.get("attached_to_id")):
+                    questions.append(f"Which bedroom owns {rid}?")
+        for room in rooms:
+            if isinstance(room,dict) and room.get("bathroom_role")=="attached":
+                owner=room.get("assigned_to") or room.get("attached_to_id")
+                if owner and owner not in ids: errors.append("Unknown attached bathroom owner")
+        if r.get("entrance_room_id") and r["entrance_room_id"] not in ids:
+            errors.append("Entrance room must exist in room schedule")
+        setbacks=r.get("setbacks")
+        if setbacks is not None:
+            if not isinstance(setbacks,dict) or set(setbacks)!={"north","south","east","west"}:
+                errors.append("Specify all four setbacks")
+            else:
+                from math import isfinite
+                if any(isinstance(v,bool) or not isinstance(v,(int,float)) or not isfinite(v) or v<0 for v in setbacks.values()):
+                    errors.append("Setbacks must be finite nonnegative feet")
+        feasibility=None
+        if not (questions or errors):
+            from tools.layout_alternatives import assess_feasibility
+            try:
+                feasibility=assess_feasibility(r)
+                errors.extend(feasibility["errors"])
+            except (ValueError, TypeError, KeyError) as exc:
+                errors.append(str(exc))
+        ready=not (questions or errors or self.unresolved)
+        if ready and self.token is None:
+            self.token=uuid4().hex[:8]
+        return dict(success=True,ready=ready,approved=self.approved,request=deepcopy(r),
+                    context=deepcopy(self.context),questions=list(dict.fromkeys(questions)),
+                    errors=errors,feasibility=feasibility,unresolved=list(self.unresolved),approval_code=self.token if ready else None)
+
+    def confirm(self, text):
+        if self.token and text.strip()==f"approve {self.token}" and self.status()["ready"]:
+            self.approved=True
+            return True
+        return False
+
+    def authorize(self, args):
+        if not self.approved or not self.status()["ready"] or args!=self.request:
+            return False
+        self.approved=False
+        self.token=None
+        return True

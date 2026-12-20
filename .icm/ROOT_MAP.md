@@ -52,6 +52,7 @@ Load only context documents a request names. Each is 20–40 lines.
 | Feature | Context doc | Core module |
 |---------|-----------|-------------|
 | AI agent + tool integration | `agent-ai-tools.md` | `agent.py`, `tools/registry.py` |
+| Architectural knowledge | `requirements-constraints.md` | `tools/design_knowledge.py`, `design_knowledge/README.md` |
 | Requirements & constraints | `requirements-constraints.md` | `archai/homeai/constraint_schema.py` |
 | Layout solver & topology | `layout-solver-topology.md` | `archai/layout/solver.py`, `topology_generator.py` |
 | Walls, setbacks, room spacing | `walls-setbacks-spacing.md` | `archai/layout/wall_generator.py` |
@@ -65,6 +66,7 @@ Load only context documents a request names. Each is 20–40 lines.
 | Structural systems | `structural-systems.md` | `structural_*.py`, `staircase*.py` |
 | Multistorey layouts | `multistorey-staircase.md` | `archai/layout/multistorey.py` |
 | Quantity & cost estimation | `estimation-quantity.md` | `quantity_estimation.py`, `estimation_pipeline.py`, `cost_estimation.py` |
+| Exterior elevation | `drawing-exports.md` | `archai/layout/elevation.py`, `tools/elevation_generator.py` |
 | LibreCAD integration | `librecad-integration.md` | `tools/cad_tools.py` |
 
 ---

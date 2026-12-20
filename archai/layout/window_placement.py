@@ -43,7 +43,19 @@ def place_windows(rooms, walls_data, requests, *, existing_openings=(), end_clea
                 for l,h in intervals:
                     if h-l>=width-EPS: candidates.append((h-l,wall['id'],(l+h-width)/2-start,side))
         if not candidates: raise ValueError(f'No exposed window span for {rid}')
-        _,wid,offset,side=sorted(candidates,key=lambda p:(-p[0],p[1],p[2]))[0]
-        oid=f'window_{rid}'; spec=dict(id=oid,wall_id=wid,kind='window',offset_ft=offset,width_ft=width,style='fixed',room_id=rid,side=side)
-        specs.append(spec); occupied=cut_openings(walls_data,existing+specs)['openings']
+        # A geometrically promising span may still fail the full-thickness
+        # cut check. Try other exposed spans before reporting failure.
+        failures=[]
+        for _,wid,offset,side in sorted(candidates,key=lambda p:(-p[0],p[1],p[2])):
+            spec=dict(id=f'window_{rid}',wall_id=wid,kind='window',offset_ft=offset,width_ft=width,style='fixed',room_id=rid,side=side)
+            try:
+                cut=cut_openings(walls_data,existing+specs+[spec])
+            except ValueError as exc:
+                failures.append(str(exc))
+                continue
+            specs.append(spec)
+            occupied=cut['openings']
+            break
+        else:
+            raise ValueError(f'No physically valid window for {rid}: '+ '; '.join(dict.fromkeys(failures)))
     return specs
