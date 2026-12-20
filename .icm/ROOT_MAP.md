@@ -49,18 +49,24 @@ For architectural generation and debugging, read `.icm/ARCHITECTURAL_RULES.md` a
 
 ## Feature Index
 
-Load only context documents a request names. Each is 20–40 lines.
+Load only context documents relevant to the request. Context filenames below are relative to `.icm/context/`; source paths are repository-relative.
 
 | Feature | Context doc | Core module |
 |---------|-----------|-------------|
 | AI agent + tool integration | `agent-ai-tools.md` | `agent.py`, `tools/registry.py` |
 | Architectural knowledge | `requirements-constraints.md` | `tools/design_knowledge.py`, `design_knowledge/README.md` |
+| Requirements interview and approval | `requirements-constraints.md` | `tools/requirements_interview.py`, `agent.py` |
+| Feasibility and alternatives | `requirements-constraints.md` | `tools/layout_alternatives.py` |
+| Automatic correction | `requirements-constraints.md` | `tools/design_correction.py` |
+| Project memory and revisions | `requirements-constraints.md` | `tools/project_memory.py`, `tools/design_revision.py` |
+| Unified project generation | `drawing-exports.md` | `tools/unified_project.py` |
+| Architectural rule verification | `geometry-validation.md` | `archai/layout/rule_verification.py` |
 | Requirements & constraints | `requirements-constraints.md` | `archai/homeai/constraint_schema.py` |
 | Layout solver & topology | `layout-solver-topology.md` | `archai/layout/solver.py`, `topology_generator.py` |
 | Walls, setbacks, room spacing | `walls-setbacks-spacing.md` | `archai/layout/wall_generator.py` |
 | Geometry validation | `geometry-validation.md` | `archai/layout/validator.py` |
-| Circulation & accessibility | `circulation-accessibility.md` | `archai/layout/circulation_analysis.py` |
-| Doors, windows, entrances | `openings-entrances.md` | `door_placement.py`, `window_placement.py`, `entrance_placement.py` |
+| Circulation & accessibility | `circulation-accessibility.md` | `archai/layout/drawing_intent.py`, `archai/layout/circulation_analysis.py` |
+| Doors, windows, entrances | `openings-entrances.md` | `archai/layout/drawing_intent.py`, `archai/layout/door_placement.py`, `archai/layout/window_placement.py`, `archai/layout/entrance_placement.py` |
 | Furniture & collision | `furniture-collision.md` | `archai/layout/furniture_placement.py` |
 | Drawing pipeline & exports | `drawing-exports.md` | `drawing_pipeline.py`, `svg_export.py`, `dxf_export.py` |
 | Electrical systems | `electrical-systems.md` | `archai/layout/electrical_*.py` |
@@ -73,9 +79,12 @@ Load only context documents a request names. Each is 20–40 lines.
 
 ---
 
+## Record maintenance
+After each completed change, update the relevant existing context with purpose, exact source paths, entry points, dependencies, contracts and verification status. Update PROGRESS.md with commit/evidence and remaining blockers; record recurring defects in LESSONS_LEARNED.md. Update this index when routing changes. Distinguish source inspection, runtime testing and LibreCAD visual acceptance. Never create duplicate maps or claim tests ran without evidence.
+
 ## Output Convention & Placement
 
-Generated DXF/SVG/JSON / reports → `output/<NN>_<type>_<plot>_<facing>/` (managed by `tools/floorplan_generator.py`). Standalone DXF / single-room test files → `output/` root or legacy `output/floorplans/`. Keep the root free of temporary/diagnostic/duplicate files. Do not modify solver logic, architectural behavior, or unrelated functionality.
+Generated DXF/SVG/JSON / reports → `output/<NN>_<type>_<plot>_<facing>/` (managed by `tools/floorplan_generator.py`). Standalone DXF / single-room test files → `output/` root or legacy `output/floorplans/`. Preserve `output/.projects/` during cleanup; confirmed design knowledge lives in `design_knowledge/.compiled/`. Keep the root free of temporary/diagnostic/duplicate files. Do not modify solver logic, architectural behavior, or unrelated functionality.
 
 ---
 
