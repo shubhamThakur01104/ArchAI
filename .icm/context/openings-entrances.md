@@ -3,6 +3,7 @@
 **Purpose:** Place and validate door, window, and entrance openings on walls — including swing geometry, collision detection, clearance/separation rules, and ensuite/ownership handling.
 
 ## Implementation paths
+- `archai/layout/drawing_intent.py` — `plan_drawing_inputs()` and `_build_door_connections()` select door-ready connections from partitions and explicit ownership.
 - `archai/layout/door_placement.py` — `place_doors(walls_data, connections, *, entrance_room, room_ids, private_rooms=(), ensuite_owners=None, width_ft=3.0, end_clearance_ft=0.5)`
 - `archai/layout/window_placement.py` — `place_windows(rooms, walls_data, requests, *, existing_openings=(), end_clearance_ft=0.5, separation_ft=0.5, exterior_clearance_ft=1.0)`
 - `archai/layout/entrance_placement.py` — `place_entrance(rooms, walls_data, entrance_room, road_side, plot_width, plot_length, *, width_ft=3.5, end_clearance_ft=0.5, existing_openings=())`
@@ -31,5 +32,6 @@
 - Openings must not overlap; collisions are detected against furniture swings
 
 ## Known limitations
-- Door/window/entrance placement modules exist but integration into the floorplan generator tool is partial (Phase 6/7 pending as workflow phases)
+- `drawing_pipeline.py:build_drawing()` integrates placement and physical cuts. Source inspected; end-to-end runtime and LibreCAD verification pending after stabilization.
+- Commit f1f9d81 replaces mirrored candidate pairs with unique selected connections, public-first reachability and ownership checks. Keep `place_doors` duplicate rejection; distinguish candidate adjacency from actual openings.
 - No building-code verification for egress width, sill heights, or fire-rated openings
