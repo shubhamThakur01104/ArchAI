@@ -6,7 +6,7 @@
 
 ## Mandatory Startup
 
-Read **only this file** at session start. Load other ICM docs only when the request makes them relevant:
+Read **this file** at session start. Load other ICM docs selectively. For development, implementation, debugging or review, also read DEVELOPMENT_RULES.md, ARCHITECTURAL_RULES.md and relevant LESSONS_LEARNED.md entries before changing code; read PROGRESS.md for current state. After each completed development task, update applicable permanent knowledge and progress per DEVELOPMENT_RULES.md.
 
 | Trigger | Load |
 |---------|------|
@@ -24,6 +24,16 @@ Never load broad source trees (`archai/**/*.py`) for ordinary explanation — fe
 
 @./.icm/DEVELOPMENT_RULES.md
 
+## Permanent Knowledge Routing
+
+| Knowledge | Canonical file |
+|---|---|
+| Residential design requirements and acceptance criteria | `.icm/ARCHITECTURAL_RULES.md` |
+| Engineering and development rules | `.icm/DEVELOPMENT_RULES.md` |
+| Defects, root causes, rejected approaches and verification evidence | `.icm/LESSONS_LEARNED.md` |
+
+Use rule IDs in feature context and reports; do not duplicate rule text. New constraints discovered during debugging belong in the applicable rulebook; shared architecture contracts remain in SYSTEM_KNOWLEDGE.md.
+
 ## Routing Table
 
 | User Request | Required Context | Optional | Output |
@@ -35,7 +45,7 @@ Never load broad source trees (`archai/**/*.py`) for ordinary explanation — fe
 | "Prepare requirements" | This map, `CONTRACT.md` (Input), `SYSTEM_KNOWLEDGE.md` | Existing requirements | `requirements.md` (`draft` → `awaiting_approval`) |
 | "Design the architecture" | `requirements.md` (`approved`), `CONTRACT.md`, `SYSTEM_KNOWLEDGE.md` | Relevant code | `architecture.md` (`draft` → `awaiting_approval`) |
 | "Implement an approved feature" | `architecture.md` (`approved`), `context/<feature>.md` | `requirements.md` | Code changes in `archai/`, `tools/`, `agent.py` |
-| "Debug this problem" | `context/<feature>.md`, relevant code | `SYSTEM_KNOWLEDGE.md`, `PROGRESS.md` (blockers) | Fix in place; update `SYSTEM_KNOWLEDGE.md` if a new constraint is found |
+| "Debug this problem" | `context/<feature>.md`, relevant code | `SYSTEM_KNOWLEDGE.md`, `PROGRESS.md` (blockers) | Fix in place; update applicable rulebook, lessons and progress; update `SYSTEM_KNOWLEDGE.md` for shared contracts |
 | "Review the code" | Changed files (git diff) | `SYSTEM_KNOWLEDGE.md` | Terminal findings |
 | "Run tests" | `tests/`, `requirements.txt` | — | Terminal output |
 | "Continue previous work" | `PROGRESS.md` (last state) | `context/<feature>.md` | Resume from documented state |
