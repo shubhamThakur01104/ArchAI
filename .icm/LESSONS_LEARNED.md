@@ -46,5 +46,19 @@ Persistent defect history. Status: observed / suspected / implemented-reported /
 - Required solution: report actual door pairs, host walls, widths and permitted paths; independently inspect editable DXF in LibreCAD.
 - Status: runtime success reported; visual acceptance not established.
 
+## LES-007 — Mirrored door connections (2026-12-21)
+- Evidence: reported integration failures from duplicate undirected room pairs in drawing_intent.py; place_doors correctly rejects duplicates.
+- Correction f1f9d81: select unique physical connections, enforce privacy and ownership symmetrically, connect public rooms before private leaves. Do not weaken duplicate rejection.
+- Status: implementation confirmed on master; runtime and visual verification pending.
+
+## LES-008 — Corrupted Python source (2026-12-21)
+- Evidence: main.py contained prose/error output rather than Python; agent and legacy DXF imports blocked.
+- Correction 4ac275c: recover historical public API and vertical dimension angle. Check actual source and imports; never save tool errors as source. Historical annotation settings require verification.
+- Status: implementation confirmed; runtime pending.
+
+## LES-009 — Preserve solver geometry (2026-12-21)
+- Follow-up to LES-003: a7277db removes post-solver gap nudge. CP-SAT eighth-foot coordinates represent 0.375 ft exactly. Any future coordinate change requires full revalidation.
+- Status: implementation confirmed; benchmark pending.
+
 ## Entry template
 Date / lesson ID / related rule IDs / problem and evidence / confirmed or suspected root cause / rejected approaches / implemented or required solution / verification status and evidence / remaining limitations.
