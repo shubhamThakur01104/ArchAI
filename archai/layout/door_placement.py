@@ -10,7 +10,7 @@ def place_doors(walls_data, connections, *, entrance_room, room_ids, private_roo
     Privacy and ensuite ownership are explicit inputs, not inferred from names.
     """
     rooms=set(room_ids); private=set(private_rooms); owners=dict(ensuite_owners or {})
-    if entrance_room not in rooms or entrance_room in private or entrance_room in owners or not private<=rooms or any(a not in rooms or b not in rooms or a==b for a,b in owners.items()):
+    if entrance_room not in rooms or (entrance_room in private and len(rooms) > 1) or entrance_room in owners or not private<=rooms or any(a not in rooms or b not in rooms or a==b for a,b in owners.items()):
         raise ValueError('Invalid room or privacy metadata')
     if not all(isfinite(v) and v>0 for v in (width_ft,end_clearance_ft)):
         raise ValueError('Invalid door dimensions')
