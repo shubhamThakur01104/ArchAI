@@ -67,8 +67,25 @@ def draw_wall_outlines(msp,walls):
         for a,b in zip(zs,zs[1:]):
             if z<=a<b<=Z:
                 for y in (x,X): edges.setdefault(((y,a),(y,b)),[]).append(layer)
+    # Merge contiguous collinear boundary segments on the same layer.
+    # Never bridge an opening or merge across a layer transition.
+    runs={}
     for (a,b),layers in edges.items():
-        if len(layers)==1: msp.add_line(a,b,dxfattribs={'layer':layers[0]})
+        if len(layers)!=1: continue
+        horizontal=a[1]==b[1]
+        fixed=a[1] if horizontal else a[0]
+        axis=0 if horizontal else 1
+        runs.setdefault((layers[0],horizontal,fixed),[]).append((a[axis],b[axis]))
+    for (layer,horizontal,fixed),spans in sorted(runs.items()):
+        merged=[]
+        for lo,hi in sorted(spans):
+            if merged and lo==merged[-1][1]:
+                merged[-1]=(merged[-1][0],hi)
+            else:
+                merged.append((lo,hi))
+        for lo,hi in merged:
+            a,b=((lo,fixed),(hi,fixed)) if horizontal else ((fixed,lo),(fixed,hi))
+            msp.add_line(a,b,dxfattribs={'layer':layer})
 
 
 def draw_dimension(msp,p1,p2,base,angle=0,*,layer="DIMENSIONS",text_scale=1.0):
