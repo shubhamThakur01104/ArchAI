@@ -3,6 +3,8 @@
 **Purpose:** Reachability/circulation analysis from the entrance, passage-area accounting, and accessibility-style checks for room connectivity.
 
 ## Implementation paths
+- `archai/layout/drawing_intent.py` — `plan_drawing_inputs()` / `_build_door_connections()` select unique privacy-safe door network before physical placement.
+- `archai/layout/rule_verification.py` — `verify_architectural_rules()` checks model-level opening graph and privacy rules.
 - `archai/layout/circulation_analysis.py` — `analyze_circulation(report, *, passage_ft=2.5, grid_ft=0.25)`
 - `archai/layout/solver.py` — `solve_with_adjacencies()` extended with `entrance_room_id`, `entrance_boundary`, `opening_width_ft`; `_validate_adjacencies()` with reachability BFS and private-room transit rejection
 - `archai/layout/entrance_placement.py` — `place_entrance(rooms, walls_data, entrance_room, road_side, plot_width, plot_length, *, width_ft=3.5, end_clearance_ft=0.5, existing_openings=())`
@@ -23,6 +25,6 @@
 - Passage default 2.5 ft; analysis grid 0.25 ft
 
 ## Known limitations
-- Functional blocker: original 4-room 30×40 benchmark fails because bathroom is only reachable through bedroom → private-room transit rejection
-- Regression tests for Phase 3.3 features (valid/invalid entrance, reachable/unreachable graphs, passage accounting) are not yet permanent
+- Previous integration run failed on mirrored door pairs. Commit f1f9d81 implements unique public-first tree and ensuite ownership checks; CASE A rerun and actual DXF door inspection pending.
+- Do not equate solver adjacency or sampled circulation with actual door connectivity. Verify selected and physically cut openings separately.
 - No code-level compliance verification for accessibility standards (e.g. ADA/EN), only geometric transit checks
