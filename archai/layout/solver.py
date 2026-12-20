@@ -5,13 +5,14 @@ Provides a simple interface for room placement without the full HomeAi pipeline.
 
 from typing import List, Dict, Any, Optional
 import time
+from math import ceil
 
 from ..homeai.geometry_engine import LayoutGeometryEngine, CPSolver, COORD_SCALE, SOLVE_DEADLINE, solve_deadline_passed
 from ..homeai.candidate_contract import LayoutCandidate, SpatialRelation, SolvedRect, CandidateStatus
 from ..homeai.constraint_schema import IntentContract, ConstraintKind, ConstraintStrength, ConstraintOrigin, ArchitecturalConstraint
 from ..homeai.topology_generator import generate_topology_candidates
 from ..homeai.topology_optimizer import optimize_topologies
-from ..homeai.room_minimums import ROOM_MINIMUMS, _DEFAULT_MIN
+from ..homeai.room_minimums import ROOM_MINIMUMS, _DEFAULT_MIN, get_min_dim, get_min_area
 
 
 class LayoutSolver:
@@ -253,8 +254,16 @@ class LayoutSolver:
             corridor_id = 'auto_corridor'
             while corridor_id in used:
                 corridor_id += '_1'
-            # Conceptual clear passage: 3.5 ft wide, alternate compact lengths.
-            for width, length in ((3.5, 8.0), (3.5, 12.0), (8.0, 3.5), (12.0, 3.5)):
+            # Keep synthesized passages consistent with the room minimums.
+            min_width = ceil(get_min_dim('corridor') * COORD_SCALE) / COORD_SCALE
+            min_length = ceil(max(min_width, get_min_area('corridor') / min_width) * COORD_SCALE) / COORD_SCALE
+            compact_length = max(min_length, 8.0)
+            extended_length = max(min_length, 12.0)
+            corridor_sizes = dict.fromkeys((
+                (min_width, compact_length), (min_width, extended_length),
+                (compact_length, min_width), (extended_length, min_width),
+            ))
+            for width, length in corridor_sizes:
                 if solve_deadline_passed():
                     break
                 corridor = {'id': corridor_id, 'type': 'corridor', 'width': width, 'length': length}
