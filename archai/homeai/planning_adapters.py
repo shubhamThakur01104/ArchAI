@@ -10,6 +10,7 @@ from .climate_intelligence import assess_climate
 from .site_program import assess_site_program
 from .vastu import assess_vastu
 from .project_model import prepare_project
+from .location_intelligence import assess_location
 from .client_planning import assess_client_program
 from .planning_rules import validate_access_graph
 from .layout_scoring import score_layout
@@ -71,7 +72,21 @@ def _score(data):
     return ("fail",["Strict directional constraint failed"]) if not data["accepted"] else ("unknown",["Layout score incomplete or review required"]) if data["score"] is None or data["requires_review"] else ("pass",[])
 
 def evaluate_project(project, **policy):
-    return build_coordinator(**policy).evaluate(prepare_project(project))
+    p=prepare_project(project)
+    if "location_evidence" in p:
+        report=assess_location(p.get("location",{}),p["location_evidence"])
+        p["location_assessment"]=report
+        hazards=p.setdefault("hazards",{})
+        if "site_assessments" in hazards and hazards["site_assessments"]!=report["hazard_inputs"]:
+            raise ValueError("Conflicting location hazard evidence")
+        hazards["site_assessments"]=report["hazard_inputs"]
+    return build_coordinator(**policy).evaluate(p)
+
+def _location(project, previous):
+    data=project.get("location_assessment")
+    if data is None: return dict(status="unknown",issues=["Missing location evidence"])
+    status,issues=_review(data)
+    return dict(status=status,issues=issues,data=data)
 
 def build_coordinator(*, vastu_strict=False, accessibility_required=True):
     """Default review policy; no automatic approval or solver mutation.
@@ -80,6 +95,7 @@ def build_coordinator(*, vastu_strict=False, accessibility_required=True):
     must set the policy explicitly and supply matching mode in input.
     """
     modules=[
+        PlanningModule("location",_location),
         PlanningModule("plot",_plot),
         PlanningModule("client",_adapter("client",assess_client_program,_client)),
         PlanningModule("budget",_adapter("client",assess_client_program,_budget)),
