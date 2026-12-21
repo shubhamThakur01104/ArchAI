@@ -28,3 +28,6 @@ Session-level rules for every ArchAI development task. Global security and workf
 - Requirements → Architecture: two mandatory human approval checkpoints; docs move `draft` → `awaiting_approval` → `approved` → `superseded`.
 - All other requests: interactive chat with selective context loading — no workflow overhead.
 - Ask first for new dependencies, schema/API changes, architectural changes, multi-file tasks, and ambiguous requirements.
+
+## Development responsibility
+ChatGPT implements source fixes and pushes approved changes to GitHub. Claude Code is for pulling, runtime testing, structural checks and requested output generation only; do not edit production code or tests unless the user explicitly changes this assignment. The user performs manual LibreCAD acceptance.
