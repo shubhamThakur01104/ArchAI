@@ -49,3 +49,6 @@
 
 `archai/homeai/site_program.py:assess_site_program` checks additional nonoverlapping parking/garden/courtyard/utility/future-stair reservations against caller-supplied plot, buildable and gross areas; optional interview context `site_program`. No geometric placement or structural certification.
 `archai/homeai/vastu.py:assess_vastu` evaluates traditional room-center sectors relative to bounding-box center; off/preferred/strict. Generator strict mode rejects selected layout before export, not a directional solve. `archai/homeai/layout_scoring.py:score_layout` supplies advisory weighted metrics to `tools/layout_alternatives.py:generate_layout_alternatives`. Existing ranking criteria take precedence.
+
+## Configurable rule evaluator
+`archai/homeai/rule_engine.py:validate_rule/evaluate_rules` accepts versioned active snapshots with source, category, priority, room type and explicit thresholds or target type. No arbitrary executable expressions. Required unknown evidence blocks. Safety/regulatory entries must be required, enabled and scoped. Existing `tools/design_knowledge.py` remains persistence owner; schema adapter and protected retirement policy pending. No legal thresholds bundled.
