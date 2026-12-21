@@ -134,8 +134,24 @@ class LayoutSolver:
         """
         if required_adjacencies is None:
             required_adjacencies = []
-        if forbidden_adjacencies is None:
-            forbidden_adjacencies = []
+        # Mandatory kitchen/washroom separation, including owned bathrooms.
+        # Copy caller constraints so recursive solves cannot mutate their inputs.
+        forbidden_adjacencies = list(forbidden_adjacencies or [])
+        forbidden_pairs = {frozenset((a['source'], a['target']))
+                           for a in forbidden_adjacencies}
+        kitchens = [r for r in rooms if 'kitchen' in r['type'].lower()]
+        washrooms = [r for r in rooms if any(
+            token in r['type'].lower()
+            for token in ('bath', 'toilet', 'washroom', 'wash_room', 'wash room', 'restroom', 'wc', 'powder'))]
+        for kitchen in kitchens:
+            for washroom in washrooms:
+                if kitchen['id'] == washroom['id']:
+                    continue
+                pair = frozenset((kitchen['id'], washroom['id']))
+                if pair not in forbidden_pairs:
+                    forbidden_adjacencies.append({
+                        'source': kitchen['id'], 'target': washroom['id']})
+                    forbidden_pairs.add(pair)
 
         start_time = time.time()
 
