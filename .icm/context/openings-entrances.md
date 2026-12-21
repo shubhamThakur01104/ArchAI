@@ -35,3 +35,5 @@
 - `drawing_pipeline.py:build_drawing()` integrates placement and physical cuts. Source inspected; end-to-end runtime and LibreCAD verification pending after stabilization.
 - Commit f1f9d81 replaces mirrored candidate pairs with unique selected connections, public-first reachability and ownership checks. Keep `place_doors` duplicate rejection; distinguish candidate adjacency from actual openings.
 - No building-code verification for egress width, sill heights, or fire-rated openings
+## Ventilation screening
+`ventilation_analysis.py:assess_ventilation` reports available window sides, known openable area from explicit metadata, unknowns and exhaust review. `place_windows` accepts blocked_sides; `build_drawing` accepts blocked_window_sides and opening_details. Defaults do not establish site exposure. No airflow simulation, daylight calculation, code thresholds or cross-ventilation solver constraints.
