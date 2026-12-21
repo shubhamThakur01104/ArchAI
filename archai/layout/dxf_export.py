@@ -210,13 +210,20 @@ def draw_site_annotations(msp, plot_width, plot_length, walls):
     _center_text(msp,'Dimensions in feet',(w/2,-4.8),.34,'ANNOTATIONS')
 
 
-def export_layout_dxf(plot_width,plot_length,rooms,output_path,*,walls_data=None,allowed_bounds=None,annotation_obstacles=()):
+def export_layout_dxf(plot_width,plot_length,rooms,output_path,*,walls_data=None,allowed_bounds=None,annotation_obstacles=(),site_polygon=None):
     walls=walls_data if walls_data is not None else generate_walls(rooms,plot_width,plot_length,allowed_bounds=allowed_bounds)
     doc=configure_document(); msp=doc.modelspace()
-    draw_rectangle(msp,(0,0,plot_width,plot_length),'PLOT')
+    if site_polygon is None:
+        draw_rectangle(msp,(0,0,plot_width,plot_length),'PLOT')
+    else:
+        msp.add_lwpolyline(site_polygon.vertices,close=True,dxfattribs={'layer':'PLOT'})
     draw_wall_outlines(msp,walls)
     for room in rooms: draw_room(msp,room,obstacles=annotation_obstacles)
-    draw_site_annotations(msp,plot_width,plot_length,walls)
+    if site_polygon is None:
+        draw_site_annotations(msp,plot_width,plot_length,walls)
+    else:
+        _center_text(msp,'SURVEY PLOT - CONCEPTUAL',(plot_width/2,-4),.55,'ANNOTATIONS')
+        _center_text(msp,f'Plot area: {site_polygon.area_sqft:.2f} sq ft',(plot_width/2,-4.8),.34,'ANNOTATIONS')
     Path(output_path).parent.mkdir(parents=True,exist_ok=True)
     doc.saveas(output_path)
     return True
