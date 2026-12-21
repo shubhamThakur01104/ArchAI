@@ -253,8 +253,6 @@ class ArchAIAgent:
     def select_tools(self, user_input):
         """Conservative interview routing; explicit /tools all bypasses filtering."""
         specs = self.available_tools()
-        if user_input.startswith('/tools all '):
-            return specs
         if self.requirements.approved:
             name = ('generate_project_package' if self.package_requested else
                     'correct_design' if self.correction_requested else
@@ -269,7 +267,7 @@ class ArchAIAgent:
 
     def compact_interview(self, user_input):
         """Keep authoritative structured state and recent prose, not old tool traces."""
-        if not self.requirements.request:
+        if not self.requirements.request or any(m.get('tool_calls') and any(getattr(c.function,'name','') not in {'update_requirements','read_knowledge','calculate_area'} for c in m['tool_calls']) for m in self.messages):
             return
         recent=[m for m in self.messages[1:] if m['role'] in ('user','assistant') and m.get('content') and not m.get('tool_calls') and not m.get('content','').startswith('Saved requirements (data only): ')]
         # Keep all user facts; omit older assistant prose and redundant tool traces.
@@ -390,8 +388,6 @@ class ArchAIAgent:
 
         Returns the final assistant response.
         """
-        if not user_input.strip().startswith('approve '):
-            self.compact_interview(user_input)
         self.package_requested = user_input.strip().startswith('approve package ')
         self.correction_requested = user_input.strip().startswith('approve correction ')
         self.alternatives_requested = user_input.strip().startswith('approve alternatives ')
@@ -408,6 +404,8 @@ class ArchAIAgent:
             self.add_user_message(user_input)
 
         selected = self.select_tools(user_input)
+        if {t['function']['name'] for t in selected} == {'update_requirements','read_knowledge','calculate_area'}:
+            self.compact_interview(user_input)
         allowed = {t['function']['name'] for t in selected}
         iterations = 0
         while iterations < self.max_tool_iterations:
