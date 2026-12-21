@@ -177,3 +177,6 @@ User confirmed Draft Mode off restores readable text in benchmark 68. Remaining 
 ## Survey plot integration update
 - feature/universal-plot-geometry: grid area lower bound and largest aligned envelope (5e1e06de); native survey DXF (00fe1ef9); physical wall check (3c5a278f); Python generator integration (56ebf26c). No new dependencies, tests or samples.
 - Integrated source only, runtime unverified. Conservative single rectangular building envelope inside irregular plot, not full polygon-native room optimization. Road access requires manual verification; previews remain rectangular, survey DXF authoritative. Exact setback offset, zero-contact policy, agent schema and multiple envelope alternatives remain open.
+
+## Client and ventilation foundation
+- Same feature branch: client programme checks integrated into interview approval (6882b51, f97936d); ventilation screening module (a1d7e0b), blocked facade filtering and drawing report integration. Existing fixed windows are not assumed openable. No airflow/daylight certification, courtyard solver, multi-window placement or agent exposure schema yet. Budget is caller-supplied gross-area estimate, not BOQ. Runtime and LibreCAD verification deferred; no tests or sample outputs.
