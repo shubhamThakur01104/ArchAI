@@ -19,10 +19,8 @@ def parking_access(room, rooms, walls, openings, vehicles, road_side, pw, pl):
         return dict(report,reason="Side-by-side straight parking arrangement does not fit")
     try:
         gate=place_entrance(rooms,walls,room["id"],road_side,pw,pl,
-                            width_ft=width,existing_openings=openings)
+                            width_ft=width,existing_openings=[dict(o,id="existing_"+o["id"]) for o in openings])
         gate["id"]="proposed_vehicle_gate_"+room["id"]
-        # place_entrance validates with main_entrance ID internally; existing
-        # entrance must be renamed in the temporary diagnostic input.
     except ValueError as exc:
         return dict(report,reason=str(exc))
     cut=cut_openings(walls,list(openings)+[gate])["openings"][-1]
