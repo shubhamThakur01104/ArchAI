@@ -129,3 +129,5 @@ Generated DXF/SVG/JSON / reports → `output/<NN>_<type>_<plot>_<facing>/` (mana
 - Automatic normalized constraint conflicts: `archai/homeai/conflict_detection.py:detect_conflicts`; bounded dimension proposals: `archai/homeai/alternative_generation.py:generate_alternatives`. See requirements-constraints context.
 
 - Solver-neutral constraint compilation: `archai/homeai/solver_constraints.py:compile_constraints`; candidate ranking and selection: `archai/homeai/candidate_selection.py`. Context: requirements-constraints.
+
+- Independent candidate geometry/access validation: `archai/homeai/trusted_candidate_validation.py:validate_candidate`; context requirements-constraints.
