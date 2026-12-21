@@ -125,3 +125,5 @@ Generated DXF/SVG/JSON / reports → `output/<NN>_<type>_<plot>_<facing>/` (mana
 - Location evidence and hazard inputs: `archai/homeai/location_intelligence.py:assess_location`; integration `planning_adapters.evaluate_project`; context `requirements-constraints.md`.
 
 - Conflict review / priority: `archai/homeai/conflict_resolution.py:resolve_conflicts`; area/budget screening: `design_feasibility.py:assess_feasibility`; candidate program review: `planning_alternatives.py:review_alternatives`. Context: `.icm/context/requirements-constraints.md`.
+
+- Automatic normalized constraint conflicts: `archai/homeai/conflict_detection.py:detect_conflicts`; bounded dimension proposals: `archai/homeai/alternative_generation.py:generate_alternatives`. See requirements-constraints context.
