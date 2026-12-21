@@ -153,3 +153,5 @@ Generated DXF/SVG/JSON / reports → `output/<NN>_<type>_<plot>_<facing>/` (mana
 - Read-only solver diagnostics for dimension alternatives: `tools/geometry_review.py:review_geometry`, MCP `review_room_dimensions` optional geometry_labels; context `agent-ai-tools.md`.
 
 - Placed functional diagnostics: `archai/homeai/placed_functional_review.py:assess_placed` via MCP geometry review; context `agent-ai-tools.md`.
+
+- Conceptual vehicle straight approach and stair lower landing access: `archai/layout/access_geometry.py`, called by placed functional review.
