@@ -24,3 +24,5 @@
 
 ## Known limitations
 - `archai/homeai/geometry_engine.py:CPSolver.solve_phase_2_csp()` uses eighth-foot coordinates; `tools/floorplan_generator.py:generate_floorplan()` preserves solved geometry after a7277db removed nudging. Verify setbacks and 0.375 ft partition spacing in post-fix benchmark; runtime and visual verification pending.
+## Survey polygon foundation
+`archai/homeai/plot_geometry.py:PlotGeometry` accepts ordered simple polygon vertices in feet (x,z), zero-based road edge indices, north angle counterclockwise from +x, and per-edge setbacks. `rectangle`, `area_sqft`, `bounds`, `bearing_deg`, `contains_point`, `contains_footprint`, `contains_rectangle`, `describe` are available. Envelope is implicit finite-segment distance constraints; footprint contact is conservatively rejected even at zero setback. No explicit offset polygon, buildable area, solver integration or statutory validation yet. No new dependencies. Runtime verification deferred.
