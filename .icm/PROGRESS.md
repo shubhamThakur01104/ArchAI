@@ -180,3 +180,6 @@ User confirmed Draft Mode off restores readable text in benchmark 68. Remaining 
 
 ## Client and ventilation foundation
 - Same feature branch: client programme checks integrated into interview approval (6882b51, f97936d); ventilation screening module (a1d7e0b), blocked facade filtering and drawing report integration. Existing fixed windows are not assumed openable. No airflow/daylight certification, courtyard solver, multi-window placement or agent exposure schema yet. Budget is caller-supplied gross-area estimate, not BOQ. Runtime and LibreCAD verification deferred; no tests or sample outputs.
+
+## Architectural planning intelligence foundation
+- Shared residential access policy af93f215; drawing feasibility integration fda52373. Prevent kitchen/service/private transit, require hub access to bedrooms/common baths, preserve explicit ensuite ownership and validate graph reachability. Existing solver candidate acceptance already invokes drawing intent. No numerical CP-SAT changes, configurable overrides, accessibility dimensions or ventilation-aware topology yet. No tests or samples generated; runtime pending.
