@@ -163,3 +163,39 @@ class PlotGeometry:
                 "north_angle_deg":self.north_angle_deg,"setbacks_ft":self.setbacks_ft,
                 "envelope_representation":"implicit finite-edge distance constraints",
                 "regulatory_compliance":"unverified"}
+
+    def buildable_grid(self, step_ft=0.5, max_cells=20000):
+        """Bounded conservative inner grid and largest aligned rectangle."""
+        from math import floor
+        step=float(step_ft)
+        if not isfinite(step) or step<=0 or type(max_cells) is not int or max_cells<1:
+            raise ValueError("Invalid grid resolution or budget")
+        x,z,X,Z=self.bounds
+        nx,nz=floor((X-x)/step),floor((Z-z)/step)
+        if max(nx,nz,nx*nz)>max_cells:
+            raise ValueError("Grid budget exceeded; choose a coarser resolution")
+        heights=[0]*nx
+        best=None
+        best_count=count=0
+        for j in range(nz):
+            for i in range(nx):
+                valid=self.contains_rectangle((x+i*step,z+j*step,x+(i+1)*step,z+(j+1)*step))
+                count+=int(valid)
+                heights[i]=heights[i]+1 if valid else 0
+            stack=[]
+            for i in range(nx+1):
+                h=heights[i] if i<nx else 0
+                start=i
+                while stack and stack[-1][1]>h:
+                    left,height=stack.pop()
+                    start=left
+                    size=(i-left)*height
+                    if size>best_count:
+                        candidate=(x+left*step,z+(j+1-height)*step,x+i*step,z+(j+1)*step)
+                        if self.contains_rectangle(candidate):
+                            best_count,best=size,candidate
+                if h and (not stack or stack[-1][1]<h):
+                    stack.append((start,h))
+        return {"grid_step_ft":step,"buildable_area_lower_bound_sqft":count*step**2,
+                "rectangle_bounds_ft":best,"rectangle_area_sqft":best_count*step**2,
+                "exact":False}
