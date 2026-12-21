@@ -173,3 +173,7 @@ User confirmed Draft Mode off restores readable text in benchmark 68. Remaining 
 ## Universal plot geometry foundation
 - Branch feature/universal-plot-geometry; source commit 90acf848c49ee31f854f4bc99e96d2f07d216b82. Simple concave/convex survey polygons, validation, area, road edge metadata, north bearings, implicit edge-specific setback and footprint checks. No dependencies added.
 - Module exists; not integrated or runtime verified. Explicit buildable envelope/area, boundary-touch policy, solver and CAD integration remain next within Batch 1. No tests or sample drawings generated.
+
+## Survey plot integration update
+- feature/universal-plot-geometry: grid area lower bound and largest aligned envelope (5e1e06de); native survey DXF (00fe1ef9); physical wall check (3c5a278f); Python generator integration (56ebf26c). No new dependencies, tests or samples.
+- Integrated source only, runtime unverified. Conservative single rectangular building envelope inside irregular plot, not full polygon-native room optimization. Road access requires manual verification; previews remain rectangular, survey DXF authoritative. Exact setback offset, zero-contact policy, agent schema and multiple envelope alternatives remain open.
