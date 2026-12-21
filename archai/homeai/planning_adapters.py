@@ -73,9 +73,9 @@ def _score(data):
 
 def evaluate_project(project, **policy):
     p=prepare_project(project)
+    if "location_assessment" in p: raise ValueError("Derived location assessment cannot be supplied by caller")
     if "location_evidence" in p:
         report=assess_location(p.get("location",{}),p["location_evidence"])
-        p["location_assessment"]=report
         hazards=p.setdefault("hazards",{})
         if "site_assessments" in hazards and hazards["site_assessments"]!=report["hazard_inputs"]:
             raise ValueError("Conflicting location hazard evidence")
@@ -83,8 +83,8 @@ def evaluate_project(project, **policy):
     return build_coordinator(**policy).evaluate(p)
 
 def _location(project, previous):
-    data=project.get("location_assessment")
-    if data is None: return dict(status="unknown",issues=["Missing location evidence"])
+    if "location_evidence" not in project: return dict(status="unknown",issues=["Missing location evidence"])
+    data=assess_location(project.get("location",{}),project["location_evidence"])
     status,issues=_review(data)
     return dict(status=status,issues=issues,data=data)
 
