@@ -5,7 +5,7 @@ from tempfile import mkdtemp
 import json
 import shutil
 
-def export_selected_candidate(selection, request):
+def export_selected_candidate(selection, request, *, conceptual_geometry_only=False):
     """Internal session API, not a model-callable approval endpoint."""
     if selection.get("client_approved") is not True:
         raise ValueError("Explicit selection required")
@@ -30,6 +30,10 @@ def export_selected_candidate(selection, request):
         allowed_bounds=bounds,entry_room_id=opts["entry_room_id"],doors=doors,
         owners=intent["ensuite_owners"],rules=request["rules"],jurisdiction=request.get("jurisdiction"))
     required=("requirements","dimensions","overlap","physical_geometry","internal_openings","circulation","configured_rules")
+    if conceptual_geometry_only:
+        required=tuple(k for k in required if k!="configured_rules")
+        if audit["checks"].get("configured_rules")=="fail":
+            raise ValueError("Configured rules failed")
     if any(audit["checks"].get(k)!="pass" for k in required):
         raise ValueError("Selected geometry failed revalidation")
     if any(candidate["checks"].get(k)!="pass" for k in ("entrance_realization","window_realization")):
@@ -71,11 +75,13 @@ def export_selected_candidate(selection, request):
             opening_specs=specs,plot_width=pw,plot_length=pl,entrance_side=opts["entrance_boundary"],
             dxf_check=check,conceptual=True,requires_review=True,construction_approval=False,
             furniture={"placed":[],"unplaced":[]},furniture_evaluated=False,
-            visual_verified=False,solver_rerun=False)
+            visual_verified=False,solver_rerun=False,
+            configured_rules_verified=audit['checks'].get('configured_rules')=='pass')
         (out/"report.json").write_text(json.dumps(report,indent=2,allow_nan=False),encoding="utf-8")
     except Exception:
         # Only remove the newly allocated, unpublished export directory.
         shutil.rmtree(out)
         raise
     return dict(status="conceptual_dxf_exported",dxf_path=str(path),report_path=str(out/"report.json"),
-                candidate_id=candidate["id"],visual_verified=False,construction_approval=False)
+                candidate_id=candidate["id"],visual_verified=False,construction_approval=False,
+                solver_rerun=False,configured_rules_verified=audit['checks'].get('configured_rules')=='pass')
