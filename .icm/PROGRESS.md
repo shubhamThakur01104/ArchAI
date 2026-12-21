@@ -224,3 +224,5 @@ User confirmed Draft Mode off restores readable text in benchmark 68. Remaining 
 - f2a7774 independent candidate validation foundation; existing validators reused, internal access derived from partition openings. Entrance/window realization, canonical candidate adapter and ranking integration pending. No runtime tests or DXF; master unchanged.
 
 - 7abadde opt-in production solver adapter, existing LayoutSolver reused with fixed approved schedules, unsupported hard constraints block, no automatic corridor additions. Successful solve pending opening validation. No runtime tests/DXF, master unchanged.
+
+- 7614ede multiobjective post-solve comparison foundation: hard-gated ranking reuse, Pareto frontier, explicit normalization and tradeoffs. No actual metric extraction, CP-SAT objective change, tests or DXF; master unchanged. Next bounded candidate generation and validation integration.
