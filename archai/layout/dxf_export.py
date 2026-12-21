@@ -20,6 +20,7 @@ def configure_document():
     doc = ezdxf.new('R2010')
     doc.units = ezdxf.units.FT
     doc.header['$QTEXTMODE'] = 0
+    doc.styles.get(TEXT_STYLE_NAME).dxf.font = 'txt'
     doc.header['$LUNITS'] = 2
     doc.header['$LUPREC'] = 3
     doc.linetypes.add('DASHED_PLOT', pattern=[0.75, 0.5, -0.25])
@@ -37,7 +38,7 @@ def configure_document():
     doc.layers.get('PLOT').dxf.linetype='DASHED_PLOT'
     style=doc.dimstyles.new(DIMSTYLE_NAME)
     # Coordinates are feet, not inches: decimal feet with an explicit suffix.
-    for key, value in dict(dimtxt=.25, dimasz=.15, dimexo=.08,
+    for key, value in dict(dimtxt=.40, dimasz=.20, dimexo=.08,
                            dimexe=.10, dimdec=3, dimzin=8, dimtad=1,
                            dimscale=1, dimlunit=2, dimlfac=1, dimgap=.08,
                            dimpost='<> ft').items():
@@ -90,7 +91,7 @@ def draw_wall_outlines(msp,walls):
 
 def draw_dimension(msp,p1,p2,base,angle=0,*,layer="DIMENSIONS",text_scale=1.0):
     # Keep native editable DIMENSION entities; never replace measurements with text.
-    override = {'dimtxt': .25 * text_scale, 'dimasz': .15 * text_scale,
+    override = {'dimtxt': .40 * text_scale, 'dimasz': .20 * text_scale,
                 'dimgap': .08 * text_scale} if text_scale != 1.0 else {}
     dim=msp.add_linear_dim(base=base,p1=p1,p2=p2,angle=angle,dimstyle=DIMSTYLE_NAME,
                            override=override,dxfattribs={'layer':layer})
@@ -109,8 +110,8 @@ def draw_room(msp,room):
     name = ' '.join(str(room.get('name') or room['id']).replace('_', ' ').replace('-', ' ').split()).title()
     lines = (name, f'{_format_feet(w)} x {_format_feet(l)} ft',
              f'{_format_feet(w*l)} sq ft')
-    heights = (.40, .30, .25)
-    offsets = (.46, 0, -.40)
+    heights = (.55, .40, .35)
+    offsets = (.65, 0, -.55)
     layers = ('ROOM_LABELS', 'ROOM_SIZES', 'ROOM_AREAS')
     # Reserve a strip along the left and bottom for clear-room dimensions.
     # Fit labels in the remaining rectangle; scale the entire stack uniformly.
@@ -118,13 +119,13 @@ def draw_room(msp,room):
     label_left, label_bottom = x+inset_x, z+inset_z
     available_w, available_l = w-inset_x, l-inset_z
     scale = min(1.0, available_w*.85/max(len(t)*h*.85 for t,h in zip(lines,heights)),
-                available_l*.70/1.19)
+                available_l*.70/1.65)
     cx, cz = label_left+available_w/2, label_bottom+available_l/2
     for text, height, offset, text_layer in zip(lines, heights, offsets, layers):
         _center_text(msp, text, (cx, cz+offset*scale), height*scale, text_layer)
     dim_scale = min(1.0, w/4, l/4)
-    draw_dimension(msp,(x,z),(x+w,z),(x,z+inset_z*.55),text_scale=dim_scale)
-    draw_dimension(msp,(x,z),(x,z+l),(x+inset_x*.55,z),90,text_scale=dim_scale)
+    draw_dimension(msp,(x,z),(x+w,z),(x,z+inset_z*.85),text_scale=dim_scale)
+    draw_dimension(msp,(x,z),(x,z+l),(x+inset_x*.85,z),90,text_scale=dim_scale)
 
 
 def _center_text(msp, text, point, height, layer):
@@ -141,17 +142,12 @@ def draw_site_annotations(msp, plot_width, plot_length, walls):
         z = min(r['bounds'][1] for r in records)
         X = max(r['bounds'][2] for r in records)
         Z = max(r['bounds'][3] for r in records)
-        draw_dimension(msp,(x,Z),(X,Z),(x,h+1.5),layer='DIM_BUILDING')
-        draw_dimension(msp,(X,z),(X,Z),(w+1.5,z),90,layer='DIM_BUILDING')
-        # These are actual clear distances to plot edges, not regulatory setbacks.
-        for a,b in ((0,x),(X,w)):
-            if b-a > .01:
-                draw_dimension(msp,(a,z),(b,z),(a,-1.5),layer='DIM_CLEARANCES')
-        for a,b in ((0,z),(Z,h)):
-            if b-a > .01:
-                draw_dimension(msp,(x,a),(x,b),(-1.5,a),90,layer='DIM_CLEARANCES')
-    draw_dimension(msp,(0,h),(w,h),(0,h+3.5),layer='DIM_PLOT')
-    draw_dimension(msp,(w,0),(w,h),(w+3.5,0),90,layer='DIM_PLOT')
+        # Keep building dimensions local to the measured wall faces.
+        draw_dimension(msp,(x,Z),(X,Z),(x,Z+1.0),layer='DIM_BUILDING')
+        draw_dimension(msp,(X,z),(X,Z),(X+1.0,z),90,layer='DIM_BUILDING')
+        # Clearance measurements are optional diagnostics, not default annotations.
+    draw_dimension(msp,(0,h),(w,h),(0,h+2.5),layer='DIM_PLOT')
+    draw_dimension(msp,(w,0),(w,h),(w+2.5,0),90,layer='DIM_PLOT')
     # The geometry engine uses positive Z as north, mapped to DXF positive Y.
     draw_north_arrow(msp,(-4,h-3),size=2,rotation=0)
     _center_text(msp,'FLOOR PLAN - CONCEPTUAL',(w/2,-4),.55,'ANNOTATIONS')
