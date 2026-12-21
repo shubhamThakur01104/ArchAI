@@ -31,3 +31,5 @@
 - OR-Tools deprecation warnings (Add/AddBoolOr/NewBoolVar/Value) — planned follow-up
 - Phase 3.3 circulation blocker: 4-room benchmark fails when bathroom is only reachable through bedroom
 - No parking allocation; multi-story support deferred
+## Opt-in planning solver bridge
+`solve_program(rooms, requirements, plot_width=..., plot_length=..., allowed_bounds=..., entry_room_id=..., entrance_boundary=..., required_adjacencies=(), forbidden_adjacencies=(), max_time_seconds=10)` compiles normalized requirements, checks fixed dimensions on 8-unit grid, blocks unsupported mandatory metrics including direct access, and calls existing LayoutSolver once with one worker and auto_corridor=False. Explicit adjacency remains separate from access. Rechecks returned identity, dimensions and physical geometry. Successful result is pending opening validation, not accepted design. Soft optimization and canonical candidate validation integration pending; no production entrypoint changed.
