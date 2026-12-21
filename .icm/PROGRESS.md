@@ -218,3 +218,5 @@ User confirmed Draft Mode off restores readable text in benchmark 68. Remaining 
 - 380ad00 conflict/priority review; e4b0414 necessary area/budget screening; 7319a85 explicit candidate program review. Independent modules only; master unchanged while Claude tests. Runtime tests pending; no DXF generated. Next: validate contracts and connect to existing planning/solver after test report.
 
 - 57beb0a automatic normalized constraint contradiction detection; 4ac0bbe bounded automatic dimension alternatives. Independent modules, no runtime verification or solver integration. Master unchanged.
+
+- e7b0e6c solver-neutral constraint compilation; 20d0cbb hard-gated candidate ranking and explicit selection. Independent foundations only, no production solver changes, no tests or DXF; master unchanged. Next: trusted candidate validation and solver adapter after regression findings.
