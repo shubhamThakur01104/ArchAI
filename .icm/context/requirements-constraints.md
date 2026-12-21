@@ -52,3 +52,6 @@
 
 ## Configurable rule evaluator
 `archai/homeai/rule_engine.py:validate_rule/evaluate_rules` accepts versioned active snapshots with source, category, priority, room type and explicit thresholds or target type. No arbitrary executable expressions. Required unknown evidence blocks. Safety/regulatory entries must be required, enabled and scoped. Existing `tools/design_knowledge.py` remains persistence owner; schema adapter and protected retirement policy pending. No legal thresholds bundled.
+
+## Accessibility and disaster resilience
+`archai/homeai/accessibility.py:assess_accessibility(elements, requirements)` checks explicit approved min/max/true requirements against measured elements; no default legal thresholds. `archai/homeai/hazard_resilience.py:assess_hazards(site_assessments, review_evidence, additional_hazards)` tracks site-specific hazard levels, source and review evidence; unknown hazards require review. Additional hazards/reviews may be added without removing baseline checks. Evidence recording is not professional verification. Safety must take precedence during later integration; no construction approval.
