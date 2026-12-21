@@ -254,3 +254,5 @@ User confirmed Draft Mode off restores readable text in benchmark 68. Remaining 
 - Phase 2 source integration: d353418, 2c68fb1, d7f6616, 2ee797f expose opt-in bounded solver diagnostics via existing dimension review. Geometry-only mode retains unknown configured rules and never marks proposals ready. No tests or DXF; runtime verification pending. Actual parking/stair placement, full functional validation against placed geometry, measured cost, metadata recovery and approved candidate export integration remain pending.
 
 - Phase 3 partial source integration: 12b0268 / 644ab27 add placed furniture/opening screening, ventilation diagnostics, wall footprint cost proxy and space metrics. Static parking/stair checks retained; actual driveway, turning, stair access and headroom remain pending. No tests or DXF; runtime pending.
+
+- Phase 3 access extension: ac4e390 / 7161537 / 2dcbe61 add hypothetical road-facing vehicle gate and straight approach, conservative stair landing reservation and door contact, realized opening bounds for furniture. Turning swept paths, upper-floor geometry/headroom and actual gate realization remain unknown. No runtime tests or DXF.
