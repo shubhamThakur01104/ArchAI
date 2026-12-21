@@ -41,7 +41,8 @@ Documented here for reference; invoked by application code, not by ICM workflows
 | `archai.homeai.topology_generator` | `generate_topology_candidates` | `archai.layout.solver` | `archai/homeai/topology_generator.py` |
 | `archai.homeai.topology_optimizer` | `optimize_topologies` | `archai.layout.solver` | `archai/homeai/topology_optimizer.py` |
 | `archai.homeai.candidate_contract` | `LayoutCandidate`, `SolvedRect` | `archai.layout.solver` | `archai/homeai/candidate_contract.py` |
-| `archai.layout.solver` | `LayoutSolver`, `solve_layout` | `archai.layout.furniture_assets` | `render_furniture` | `drawing_pipeline.build_drawing` | `archai/layout/furniture_assets.py` |
+| `archai.layout.solver` | `LayoutSolver`, `solve_layout` | `archai.layout.service_assets` | `ServiceAssetRenderer.electrical/plumbing/report` | Electrical and plumbing DXF exporters | `archai/layout/service_assets.py` |
+| `archai.layout.furniture_assets` | `render_furniture` | `drawing_pipeline.build_drawing` | `archai/layout/furniture_assets.py` |
 | `archai.layout.asset_loader` | `AssetCatalog.get/search/path`, `AssetLoader.insert` | Explicit Python caller; pipeline integration pending | `archai/layout/asset_loader.py` |
 | `tools.floorplan_generator` | `archai/layout/solver.py` |
 | `archai.layout.validator` | `validate_layout`, `validate_room_dimensions`, `validate_bounds`, `validate_no_overlaps` | `tools.floorplan_generator` | `archai/layout/validator.py` |
