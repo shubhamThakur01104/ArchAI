@@ -192,3 +192,6 @@ User confirmed Draft Mode off restores readable text in benchmark 68. Remaining 
 
 ## Independent daylight and solar screening
 - `archai/homeai/daylight_solar.py` 055ee8fd: approximate solar altitude/azimuth, facade exposure samples, supplied angular obstruction screening, glazing/floor ratio and missing evidence flags. No lux, heat-load simulation, legal thresholds or solver integration. No tests or DXFs generated.
+
+## Independent climate intelligence
+- `archai/homeai/climate_intelligence.py` 5c1534aa: editable climate advisory profiles, caller-supplied seasonal weather, orientation-aware wind alignment and missing-data flags. No weather lookup, airflow or thermal simulation, solver integration or tests.
