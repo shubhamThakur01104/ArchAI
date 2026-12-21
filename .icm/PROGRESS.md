@@ -154,3 +154,8 @@ User confirmed Draft Mode off restores readable text in benchmark 68. Remaining 
 ## CAD asset loader (2026-12-21)
 - Branch feature/cad-asset-loader: implemented catalog lookup, native DXF block import, feet normalization, explicit unitless scaling, reusable definitions, insertion transforms and bounds. Source commit 26b7a719806550263eb419e42de855ccd3439875.
 - No automatic furniture integration; verify asset orientation and licensing first. Runtime tests and LibreCAD acceptance deferred. Existing stabilization blockers remain unchanged.
+
+
+## CAD furniture integration (2026-12-21)
+- feature/cad-furniture-integration based on feature/cad-asset-loader. Renderer de82c3248e2abcd0a7a5fdd78373b3f3840fdb44; pipeline integration 5d0d12ae8d7a73110c7b26b86e170f74a4cdbeb6. Existing optimizer unchanged. Plan-view selection, native size/footprint checks, fallback and per-item diagnostics implemented.
+- Actual CAD furniture availability blocked by unconfirmed plan-view orientation; no metadata guesses. License review required for imported definitions. No runtime tests or sample DXFs; SVG/HTML remain schematic.
