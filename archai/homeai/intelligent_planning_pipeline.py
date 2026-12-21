@@ -1,0 +1,86 @@
+"""Opt-in conceptual planning pipeline. Never exports or approves construction."""
+from copy import deepcopy
+from .solver_constraints import compile_constraints
+from .design_feasibility import assess_feasibility
+from .intelligent_candidate_generation import generate_candidates
+from .trusted_candidate_validation import validate_candidate
+from .multiobjective_optimization import optimize_candidates
+from ..layout.wall_generator import generate_walls
+from ..layout.drawing_intent import plan_drawing_inputs
+from ..layout.door_placement import place_doors
+from ..layout.entrance_placement import place_entrance
+from ..layout.window_placement import place_windows
+from ..layout.opening_geometry import cut_openings
+
+def plan_candidates(rooms, requirements, *, solver_options, feasibility_inputs,
+                    rules, jurisdiction=None, plot_geometry=None, blocked_sides=(),
+                    weights=None, generation_options=None):
+    """Return conceptual proposals; required checks are fixed, not caller flags."""
+    rooms=deepcopy(list(rooms)); requirements=deepcopy(list(requirements))
+    rules=deepcopy(list(rules)); opts=deepcopy(solver_options)
+    blocked_sides=tuple(blocked_sides)
+    if set(blocked_sides)-{"north","south","east","west"}: raise ValueError("Invalid blocked facade")
+    weights={"compactness":1,"ventilation":1} if weights is None else dict(weights)
+    if not weights or set(weights)-{"compactness","ventilation"}:
+        raise ValueError("Only derived compactness and window coverage supported")
+    x,z,X,Z=opts["allowed_bounds"]
+    feasibility_inputs=dict(feasibility_inputs)
+    capacity=(X-x)*(Z-z)
+    if feasibility_inputs["buildable_area_sqft"]>capacity+1e-8:
+        raise ValueError("Area capacity exceeds solver envelope")
+    compiled=compile_constraints(requirements)
+    feasibility=assess_feasibility(rooms,**feasibility_inputs)
+    report=dict(status="review_required",compiled=compiled,feasibility=feasibility,
+                generation=None,validation=[],optimization=None,selected=None,
+                construction_approval=False)
+    if not compiled["ready_for_solver"] or feasibility["status"]!="necessary_checks_passed":
+        return report
+    if not rules: return report
+    generated=generate_candidates(rooms,requirements,solver_options=opts,**(generation_options or {}))
+    report["generation"]=generated
+    required=["requirements","dimensions","overlap","physical_geometry","internal_openings",
+              "circulation","configured_rules","entrance_realization","window_realization"]
+    if plot_geometry is not None: required.append("polygon_containment")
+    evaluated=[]
+    for proposal in generated["candidates"]:
+        placed=deepcopy(proposal["rooms"])
+        # Restore approved ownership metadata rather than trusting solver mirrors.
+        original={r["id"]:r for r in rooms}
+        for r in placed:
+            for key in ("bathroom_role","assigned_to","attached_to_id"):
+                r.pop(key,None)
+                if key in original[r["id"]]: r[key]=original[r["id"]][key]
+        checks={k:"unknown" for k in required}; metrics={}; issues={}; openings=[]
+        try:
+            pw,pl=opts["plot_width"],opts["plot_length"]
+            bounds=opts["allowed_bounds"]; entry=opts["entry_room_id"]; side=opts["entrance_boundary"]
+            walls=generate_walls(placed,pw,pl,allowed_bounds=bounds)
+            intent=plan_drawing_inputs(placed,pw,pl,entrance_room=entry,road_side=side,allowed_bounds=bounds)
+            doors=place_doors(walls,intent["connections"],entrance_room=entry,
+                room_ids=[r["id"] for r in placed],private_rooms=intent["private_rooms"],ensuite_owners=intent["ensuite_owners"])
+            entrance=place_entrance(placed,walls,entry,side,pw,pl,existing_openings=doors)
+            windows=place_windows(placed,walls,intent["window_requests"],existing_openings=doors+[entrance],blocked_sides=blocked_sides)
+            openings=doors+[entrance]+windows
+            cut_openings(walls,openings)
+            audit=validate_candidate(placed,rooms,plot_width=pw,plot_length=pl,
+                allowed_bounds=bounds,entry_room_id=entry,owners=intent["ensuite_owners"],
+                doors=[dict(d,partition_id=d["wall_id"]) for d in doors],
+                rules=rules,jurisdiction=jurisdiction,plot_geometry=plot_geometry)
+            checks.update(audit["checks"]); issues.update(audit["issues"])
+            for k in ("entrance_realization","window_realization"):
+                checks[k]="pass"; issues[k]=[]
+            # Fixed windows establish coverage only, not openable area or airflow.
+            requested=set(intent["window_requests"])
+            covered={w["room_id"] for w in windows}
+            if requested!=covered:
+                checks["window_realization"]="fail"; issues["window_realization"]=["Window schedule mismatch"]
+            area=sum(r["width"]*r["length"] for r in placed)
+            span=(max(r["x"]+r["width"] for r in placed)-min(r["x"] for r in placed))*(max(r["z"]+r["length"] for r in placed)-min(r["z"] for r in placed))
+            metrics={"compactness":min(1,area/span),"ventilation":len(covered&requested)/len(requested) if requested else None}
+        except (ValueError,KeyError,TypeError,RuntimeError) as exc:
+            checks["internal_openings"]="fail"; issues["pipeline"]=[str(exc)]
+        evaluated.append(dict(id=proposal["id"],rooms=placed,checks=checks,metrics=metrics,openings=openings,issues=issues))
+    report["validation"]=evaluated
+    report["optimization"]=optimize_candidates(evaluated,required_checks=required,weights=weights)
+    report["status"]="conceptual_proposals_ready" if report["optimization"]["recommended_id"] else "review_required"
+    return report
