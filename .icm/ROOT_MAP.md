@@ -127,3 +127,5 @@ Generated DXF/SVG/JSON / reports → `output/<NN>_<type>_<plot>_<facing>/` (mana
 - Conflict review / priority: `archai/homeai/conflict_resolution.py:resolve_conflicts`; area/budget screening: `design_feasibility.py:assess_feasibility`; candidate program review: `planning_alternatives.py:review_alternatives`. Context: `.icm/context/requirements-constraints.md`.
 
 - Automatic normalized constraint conflicts: `archai/homeai/conflict_detection.py:detect_conflicts`; bounded dimension proposals: `archai/homeai/alternative_generation.py:generate_alternatives`. See requirements-constraints context.
+
+- Solver-neutral constraint compilation: `archai/homeai/solver_constraints.py:compile_constraints`; candidate ranking and selection: `archai/homeai/candidate_selection.py`. Context: requirements-constraints.
