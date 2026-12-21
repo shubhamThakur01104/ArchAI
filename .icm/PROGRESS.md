@@ -234,3 +234,5 @@ User confirmed Draft Mode off restores readable text in benchmark 68. Remaining 
 - 8c163e0 / 42ef1b6 opt-in agent planning session and direct commands with explicit review/run/select tokens. Natural-language translation, confirmed rule mapping and CAD export pending. No tests or DXF, master unchanged.
 
 - d487453 / 02d104a selected conceptual CAD export and phase-bound approval codes. Exact stored rooms/openings, existing DXF primitives and readback audit, unique output directory. All 15 batch foundation milestones addressed; integration defects/runtime acceptance, natural-language input, full coordinator and downstream services remain pending. No tests or DXF generated; master unchanged.
+
+- 98862d2 / ff872d0 stabilization: mandatory rule evidence required for conceptual eligibility; export reproduces deterministic opening policy for comparison only and rejects changed snapshots. No solver rerun, runtime tests or DXF. Full rule coverage and independent exterior audit still pending.
