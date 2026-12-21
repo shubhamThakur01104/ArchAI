@@ -226,3 +226,5 @@ User confirmed Draft Mode off restores readable text in benchmark 68. Remaining 
 - 7abadde opt-in production solver adapter, existing LayoutSolver reused with fixed approved schedules, unsupported hard constraints block, no automatic corridor additions. Successful solve pending opening validation. No runtime tests/DXF, master unchanged.
 
 - 7614ede multiobjective post-solve comparison foundation: hard-gated ranking reuse, Pareto frontier, explicit normalization and tradeoffs. No actual metric extraction, CP-SAT objective change, tests or DXF; master unchanged. Next bounded candidate generation and validation integration.
+
+- 0890b48 bounded candidate generation foundation using existing solver bridge; unique room orders and geometry deduplication, default four attempts/30s cooperative budget. No runtime tests/DXF, master unchanged. Next integrate opening validation, objective extraction and ranking into opt-in central pipeline.
