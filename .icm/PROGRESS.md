@@ -220,3 +220,5 @@ User confirmed Draft Mode off restores readable text in benchmark 68. Remaining 
 - 57beb0a automatic normalized constraint contradiction detection; 4ac0bbe bounded automatic dimension alternatives. Independent modules, no runtime verification or solver integration. Master unchanged.
 
 - e7b0e6c solver-neutral constraint compilation; 20d0cbb hard-gated candidate ranking and explicit selection. Independent foundations only, no production solver changes, no tests or DXF; master unchanged. Next: trusted candidate validation and solver adapter after regression findings.
+
+- f2a7774 independent candidate validation foundation; existing validators reused, internal access derived from partition openings. Entrance/window realization, canonical candidate adapter and ranking integration pending. No runtime tests or DXF; master unchanged.
