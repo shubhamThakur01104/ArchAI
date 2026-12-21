@@ -55,3 +55,5 @@ Geometry diagnostics: optional geometry_labels selects up to two distinct return
 Placed functional review runs only after geometry/opening checks pass. Reuses furniture placement with actual openings, ventilation analysis, static functional rectangles, and clear plus uncut wall footprint cost proxy. No maneuvering, stair access, continuous passage, airflow or statutory area certification. All modeled rooms charged; bounding void is not necessarily waste.
 
 Access geometry reports hypothetical straight side-by-side vehicle access and conservative lower stair landing contact. No gate is added to the drawing; no turning, headroom or upper-floor certification. Failed screening is not proof of impossibility.
+
+Optional ranking_weights requires geometry_labels. Positive weights for compactness, usable_space, ventilation, furniture, cost_efficiency. Geometry and dimension bounds gate comparison; missing weighted evidence yields no score. Cost adequacy capped at one, furniture supplied items only, ventilation window coverage. Advisory preferred ID is not approval or statutory validation.
