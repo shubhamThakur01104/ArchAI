@@ -169,3 +169,7 @@ User confirmed Draft Mode off restores readable text in benchmark 68. Remaining 
 ## Visual stabilization (2026-12-21)
 - Dark electrical/plumbing layer palettes, shorter electrical labels, inward wall marker offset, room label fallback kept inside room, plumbing reuse of existing architectural fixtures and narrower door obstacles, board conflict diagnostics implemented on fix/visual-stabilization. White-background rule explicit.
 - Runtime and LibreCAD retest pending. Layout compactness/setback policy, actual asset collection, imported block color normalization, annotation collision guarantees and engineered routing remain open. Reused fixture access and dimensions require review; kitchen counter sink position assumes procedural geometry.
+
+## Universal plot geometry foundation
+- Branch feature/universal-plot-geometry; source commit 90acf848c49ee31f854f4bc99e96d2f07d216b82. Simple concave/convex survey polygons, validation, area, road edge metadata, north bearings, implicit edge-specific setback and footprint checks. No dependencies added.
+- Module exists; not integrated or runtime verified. Explicit buildable envelope/area, boundary-touch policy, solver and CAD integration remain next within Batch 1. No tests or sample drawings generated.
