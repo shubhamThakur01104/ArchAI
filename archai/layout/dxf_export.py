@@ -123,8 +123,8 @@ def draw_room(msp,room,*,obstacles=()):
     name = ' '.join(str(room.get('name') or room['id']).replace('_', ' ').replace('-', ' ').split()).title()
     lines = (name, f'{_format_feet(w)} x {_format_feet(l)} ft',
              f'{_format_feet(w*l)} sq ft')
-    heights = (.55, .40, .35)
-    offsets = (.65, 0, -.55)
+    heights = (.60, .45, .40)
+    offsets = (.72, 0, -.62)
     layers = ('ROOM_LABELS', 'ROOM_SIZES', 'ROOM_AREAS')
     # Search clear annotation space without moving any physical geometry.
     def clear(box, blocked):
@@ -136,11 +136,14 @@ def draw_room(msp,room,*,obstacles=()):
     # dimensions if no strip fits (the exact size remains in the label).
     dim_scale=min(1.0,w/4,l/4)
     for vertical in (False,True):
+        # A horizontal and a vertical dimension may cross at their ends;
+        # keep furniture obstacles separate from annotation strips.
+        physical_obstacles = list(obstacles)
         for offset in (.65,1.0,1.5):
             for far in (False,True):
                 pos=(x+w-offset if far else x+offset) if vertical else (z+l-offset if far else z+offset)
                 band=(pos-.18,z+.12,pos+.65*dim_scale,z+l-.12) if vertical else (x+.12,pos-.18,x+w-.12,pos+.65*dim_scale)
-                if not clear(band,blocked): continue
+                if not clear(band,physical_obstacles): continue
                 if vertical:
                     edge=x+w if far else x
                     draw_dimension(msp,(edge,z),(edge,z+l),(pos,z),90,text_scale=dim_scale)
@@ -151,10 +154,18 @@ def draw_room(msp,room,*,obstacles=()):
                 break
             else: continue
             break
+        else:
+            # Preserve both measurements even when furniture fills the strip.
+            if vertical:
+                draw_dimension(msp,(x,z),(x,z+l),(x+.35,z),90,text_scale=dim_scale)
+                blocked.append((x,z,x+.9,z+l))
+            else:
+                draw_dimension(msp,(x,z+l),(x+w,z+l),(x,z+l-.35),text_scale=dim_scale)
+                blocked.append((x,z+l-.9,x+w,z+l))
     # Use conservative text envelopes and a bounded fractional grid.
     for scale in (1.0,.85,.70,.55):
         half_w=max(len(t)*h*.85 for t,h in zip(lines,heights))*scale/2+.12
-        half_h=.98*scale+.12
+        half_h=1.08*scale+.12
         candidates=[]
         for i in range(1,20):
             for j in range(1,20):
