@@ -27,3 +27,6 @@
 ## Known limitations
 - Plumbing plan is not yet integrated as a first-class floorplan-generator phase (workflow Phase 10-style)
 - No code-level compliance verification for plumbing codes (pipe sizing, slope, venting)
+
+## CAD asset rendering
+`archai/layout/service_assets.py:ServiceAssetRenderer.plumbing` called by plumbing exporter. Plan-view architectural fixtures only, native dimensions within 90–100% of reserved footprint and actual bounds validated. Schematic valves/gauges excluded. Existing procedural fallback, export.asset_rendering diagnostics. Tank, drain and logical associations unchanged. Runtime and visual checks pending.
