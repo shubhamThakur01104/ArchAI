@@ -210,3 +210,6 @@ User confirmed Draft Mode off restores readable text in benchmark 68. Remaining 
 
 ## Central integration phase 2
 - planning_adapters.py 47b3e6a: remaining six domain adapters registered (plot, client, budget, access graph, ventilation, score). project_model.py 5f52861: common room schedule/placed geometry, opening, access and location inputs with conflicting override rejection. All 15 adapter registrations present; no runtime verification. Location evidence retrieval, complete canonical validation, solver/agent integration and conflict resolution pending.
+
+## Location intelligence
+- location_intelligence.py 6c6ea03: location-bound evidence, explicit provider callbacks, dates/scope/conflict screening; planning_adapters.py 1b11ba4 connects hazard inputs and mandatory location review. No live providers, source authentication, tests or DXFs. Runtime and adapter contracts require targeted verification.
