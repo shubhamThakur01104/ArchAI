@@ -101,3 +101,7 @@ Generated DXF/SVG/JSON / reports → `output/<NN>_<type>_<plot>_<facing>/` (mana
 | Requirements → Architecture | "Prepare requirements" or "I have a new feature idea" | `.icm/workflows/requirements_to_architecture/CONTRACT.md` | Yes (2 checkpoints) |
 
 **All other requests** route to interactive chat with selective context loading — no workflow overhead.
+
+### Additional planning entry points
+- Vastu and alternative scoring: `archai/homeai/vastu.py`, `archai/homeai/layout_scoring.py`, `tools/layout_alternatives.py`; context `requirements-constraints.md`.
+- Outdoor and future reservations: `archai/homeai/site_program.py`; context `requirements-constraints.md`.
