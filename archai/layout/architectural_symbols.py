@@ -52,9 +52,26 @@ def draw_window(msp,origin,width=4,wall_thickness=.75,rotation=0,kind='fixed'):
 
 def draw_furniture(msp,origin,width,length,rotation=0,kind='bed'):
     positive(width,length)
-    if kind not in ('bed','sofa','table','wardrobe','counter'): raise ValueError('Invalid furniture type')
+    if kind not in ('bed','sofa','table','wardrobe','counter','toilet','basin','shower','kitchen_counter','fridge'): raise ValueError('Invalid furniture type')
     s=Symbol(msp,origin,rotation,'FURNITURE'); s.rect(0,0,width,length)
-    if kind=='bed':
+    if kind=='toilet':
+        s.rect(0,length*.72,width,length*.28)
+        s.circle((width/2,length*.35),min(width*.38,length*.29))
+    elif kind=='basin':
+        s.rect(width*.12,length*.12,width*.76,length*.65)
+        s.circle((width/2,length*.44),min(width,length)*.06)
+    elif kind=='shower':
+        s.line((0,0),(width,length)); s.line((0,length),(width,0))
+        s.circle((width/2,length/2),min(width,length)*.06)
+    elif kind=='kitchen_counter':
+        s.rect(width*.08,length*.15,width*.32,length*.7)
+        s.circle((width*.24,length*.5),min(width,length)*.05)
+        for x in (.65,.85):
+            for y in (.3,.7): s.circle((width*x,length*y),min(width*.07,length*.13))
+    elif kind=='fridge':
+        s.line((0,length*.25),(width,length*.25))
+        s.line((width*.85,length*.35),(width*.85,length*.65))
+    elif kind=='bed':
         for x in (.08,.54): s.rect(width*x,length*.72,width*.38,length*.22)
         s.rect(width*.05,length*.05,width*.9,length*.6)
     elif kind=='sofa':
