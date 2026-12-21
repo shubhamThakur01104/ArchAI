@@ -63,6 +63,7 @@ Load only context documents relevant to the request. Context filenames below are
 | Automatic correction | `requirements-constraints.md` | `tools/design_correction.py` |
 | Project memory and revisions | `requirements-constraints.md` | `tools/project_memory.py`, `tools/design_revision.py` |
 | Unified project generation | `drawing-exports.md` | `tools/unified_project.py` |
+| Residential access planning policy | `circulation-accessibility.md` | `archai/homeai/planning_rules.py` |
 | Architectural rule verification | `geometry-validation.md` | `archai/layout/rule_verification.py` |
 | Requirements & constraints | `requirements-constraints.md` | `archai/homeai/constraint_schema.py` |
 | Layout solver & topology | `layout-solver-topology.md` | `archai/layout/solver.py`, `topology_generator.py` |
