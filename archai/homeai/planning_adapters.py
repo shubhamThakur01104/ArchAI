@@ -1,4 +1,5 @@
 """Explicit adapters for the conceptual planning review stage."""
+from inspect import signature
 from .planning_coordinator import PlanningCoordinator, PlanningModule
 from .accessibility import assess_accessibility
 from .hazard_resilience import assess_hazards
@@ -21,7 +22,16 @@ def _adapter(key, fn, classify):
     def run(project, previous):
         if key not in project:
             return dict(status="unknown",issues=["Missing "+key+" inputs"])
-        data=fn(**project[key])
+        args=project[key]
+        if not isinstance(args,dict):
+            return dict(status="unknown",issues=["Expected object for "+key],reason="invalid_input")
+        try:
+            signature(fn).bind(**args)
+        except TypeError as exc:
+            return dict(status="unknown",issues=[key+": "+str(exc)],reason="input_contract")
+        if any(k in args and not args[k] for k in ("rooms","rules","elements","requirements")):
+            return dict(status="unknown",issues=["Empty required evidence for "+key],reason="missing_evidence")
+        data=fn(**args)
         status,issues=classify(data)
         return dict(status=status,issues=issues,data=data)
     return run
@@ -51,9 +61,16 @@ def _plot(project, previous):
     if "plot" not in project: return dict(status="unknown",issues=["Missing survey plot"])
     args=dict(project["plot"])
     grid=args.pop("grid_step_ft",0.5)
-    plot=PlotGeometry(**args)
+    if "width_ft" in args or "depth_ft" in args:
+        if "vertices" in args or not {"width_ft","depth_ft"}<=args.keys():
+            return dict(status="unknown",issues=["Provide either vertices or both rectangular dimensions"])
+        width,depth=args.pop("width_ft"),args.pop("depth_ft")
+        plot=PlotGeometry.rectangle(width,depth,**args)
+    else:
+        plot=PlotGeometry(**args)
     data=plot.describe()
     data.update(plot.buildable_grid(step_ft=grid))
+    data["site_bounds_ft"]=plot.bounds
     return dict(status="pass" if data["rectangle_bounds_ft"] else "unknown",
                 issues=[] if data["rectangle_bounds_ft"] else ["No conservative grid rectangle found"],data=data)
 
@@ -65,11 +82,24 @@ def _budget(data):
     if data["estimate"]["remaining_inr"]<0: return "fail",["Budget exceeded"]
     return "pass",[]
 
-def _access_graph(**args):
-    return dict(errors=validate_access_graph(**args))
+def _access_graph(rooms, connections, entry, owners=None):
+    return dict(errors=validate_access_graph(rooms,connections,entry,owners))
 
 def _score(data):
     return ("fail",["Strict directional constraint failed"]) if not data["accepted"] else ("unknown",["Layout score incomplete or review required"]) if data["score"] is None or data["requires_review"] else ("pass",[])
+
+def _layout_score(project, previous):
+    args=dict(project.get("layout_score",{}))
+    plot=previous.get("plot",{}).get("data",{})
+    if "site_bounds_ft" in plot: args.setdefault("bounds",plot["site_bounds_ft"])
+    if "rooms" not in args or "bounds" not in args:
+        return dict(status="unknown",issues=["Missing placed rooms or site bounds"])
+    report=dict(args.get("report",{}))
+    ventilation=previous.get("ventilation",{})
+    if "data" in ventilation: report["ventilation"]=ventilation["data"]
+    report["requires_review"]=bool(report.get("requires_review")) or ventilation.get("status")!="pass"
+    args["report"]=report
+    return _adapter("layout_score",score_layout,_score)({"layout_score":args},previous)
 
 def evaluate_project(project, **policy):
     p=prepare_project(project)
@@ -101,7 +131,7 @@ def build_coordinator(*, vastu_strict=False, accessibility_required=True):
         PlanningModule("budget",_adapter("client",assess_client_program,_budget)),
         PlanningModule("architecture",_adapter("architecture",_access_graph,_site)),
         PlanningModule("ventilation",_adapter("ventilation",assess_ventilation,_review),False),
-        PlanningModule("layout_score",_adapter("layout_score",score_layout,_score),False),
+        PlanningModule("layout_score",_layout_score,False,("plot",)),
         PlanningModule("hazards",_adapter("hazards",assess_hazards,_review)),
         PlanningModule("construction",_adapter("construction",assess_construction,_review)),
         PlanningModule("structure",_adapter("structure",assess_structure,_structure)),
@@ -117,6 +147,12 @@ def build_coordinator(*, vastu_strict=False, accessibility_required=True):
             return dict(status="unknown" if vastu_strict else "pass",issues=["Missing strict Vastu inputs"] if vastu_strict else [])
         args=dict(args)
         if vastu_strict: args["mode"]="strict"
+        bounds=previous.get("plot",{}).get("data",{}).get("site_bounds_ft")
+        if bounds is not None: args.setdefault("bounds",bounds)
+        if args.get("mode","off")=="off":
+            return dict(status="pass",issues=[])
+        if not args.get("rooms") or "bounds" not in args:
+            return dict(status="unknown",issues=["Missing placed rooms or site bounds for Vastu"])
         data=assess_vastu(**args)
         status,issues=_vastu(data)
         if vastu_strict and not data["checks"]: status,issues="unknown",["No applicable directional checks"]
