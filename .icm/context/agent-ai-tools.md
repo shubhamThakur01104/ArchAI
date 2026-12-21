@@ -53,3 +53,5 @@
 Geometry diagnostics: optional geometry_labels selects up to two distinct returned schedules, geometry_seconds 1..20 shared solver budget, blocked_sides explicit. One attempt per schedule, no DXF, no selection. Reuses intelligent planning pipeline geometry-only mode; missing statutory rules remain unknown, confirmed request conflicts block. Parking/stairs remain rectangles, custom opening width blocked, default solver circulation policy applies. No budget certification or airflow validation.
 
 Placed functional review runs only after geometry/opening checks pass. Reuses furniture placement with actual openings, ventilation analysis, static functional rectangles, and clear plus uncut wall footprint cost proxy. No maneuvering, stair access, continuous passage, airflow or statutory area certification. All modeled rooms charged; bounding void is not necessarily waste.
+
+Access geometry reports hypothetical straight side-by-side vehicle access and conservative lower stair landing contact. No gate is added to the drawing; no turning, headroom or upper-floor certification. Failed screening is not proof of impossibility.
