@@ -9,6 +9,8 @@ def score_layout(rooms,report,bounds,*,vastu_mode="off",north_angle_deg=90,weigh
         raise ValueError("Invalid scoring weights")
     indoor=[r for r in rooms if not r.get("is_outdoor")]
     if not indoor: raise ValueError("No indoor rooms")
+    if any(any(isinstance(r.get(k),bool) or not isinstance(r.get(k),(int,float)) or not isfinite(r[k]) for k in ("x","z","width","length")) or min(r["width"],r["length"])<=0 for r in indoor):
+        raise ValueError("Scoring requires finite placed room geometry")
     x=min(r["x"] for r in indoor); z=min(r["z"] for r in indoor)
     X=max(r["x"]+r["width"] for r in indoor); Z=max(r["z"]+r["length"] for r in indoor)
     area=sum(r["width"]*r["length"] for r in indoor)
