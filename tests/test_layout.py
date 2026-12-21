@@ -116,8 +116,9 @@ def test_impossible_layout_fails():
         {'id': 'big1', 'type': 'bedroom', 'width': 28.0, 'length': 38.0},
         {'id': 'big2', 'type': 'living_room', 'width': 28.0, 'length': 38.0},
     ]
-    with pytest.raises(RuntimeError):
-        solve_layout(30.0, 40.0, rooms, max_workers=1, max_time_seconds=10.0)
+    result = solve_layout(30.0, 40.0, rooms, max_workers=1, max_time_seconds=10.0)
+    assert result['status'] != 'solved'
+    assert not result['validation']['passed']
 
 
 def test_impossible_exact_dimensions_fail():
@@ -127,8 +128,9 @@ def test_impossible_exact_dimensions_fail():
         {'id': 'a', 'type': 'bedroom', 'width': 20.0, 'length': 30.0},
         {'id': 'b', 'type': 'kitchen', 'width': 20.0, 'length': 30.0},
     ]
-    with pytest.raises(RuntimeError):
-        solve_layout(30.0, 40.0, rooms, max_workers=1, max_time_seconds=10.0)
+    result = solve_layout(30.0, 40.0, rooms, max_workers=1, max_time_seconds=10.0)
+    assert result['status'] != 'solved'
+    assert not result['validation']['passed']
 
 
 # ---------- DXF export ----------
@@ -136,8 +138,8 @@ def test_impossible_exact_dimensions_fail():
 def test_dxf_export_and_verify(tmp_path):
     """Exported DXF reopens and contains the expected room count."""
     rooms = [
-        {'id': 'a', 'type': 'bedroom', 'x': 0.0, 'z': 0.0, 'width': 10.0, 'length': 10.0},
-        {'id': 'b', 'type': 'kitchen', 'x': 10.0, 'z': 0.0, 'width': 10.0, 'length': 10.0},
+        {'id': 'a', 'type': 'bedroom', 'x': 0.75, 'z': 0.75, 'width': 10.0, 'length': 10.0},
+        {'id': 'b', 'type': 'kitchen', 'x': 11.125, 'z': 0.75, 'width': 10.0, 'length': 10.0},
     ]
     dxf_path = str(tmp_path / 'test_layout.dxf')
     assert export_layout_dxf(30.0, 40.0, rooms, dxf_path)
