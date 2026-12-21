@@ -70,7 +70,7 @@ Load only context documents relevant to the request. Context filenames below are
 | Doors, windows, entrances | `openings-entrances.md` | `archai/layout/drawing_intent.py`, `archai/layout/door_placement.py`, `archai/layout/window_placement.py`, `archai/layout/entrance_placement.py` |
 | Furniture & collision | `furniture-collision.md` | `archai/layout/furniture_placement.py` |
 | Drawing pipeline & exports | `drawing-exports.md` | `drawing_pipeline.py`, `svg_export.py`, `dxf_export.py` |
-| CAD asset catalog | `.icm/ASSET_MAP.md`, `assets/catalog.json` | — |
+| CAD asset catalog and loader | `.icm/ASSET_MAP.md`, `assets/catalog.json` | `archai/layout/asset_loader.py` |
 | Electrical systems | `electrical-systems.md` | `archai/layout/electrical_*.py` |
 | Plumbing systems | `plumbing-systems.md` | `archai/layout/plumbing_*.py` |
 | Structural systems | `structural-systems.md` | `structural_*.py`, `staircase*.py` |
