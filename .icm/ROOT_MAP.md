@@ -137,3 +137,5 @@ Generated DXF/SVG/JSON / reports → `output/<NN>_<type>_<plot>_<facing>/` (mana
 - Multiobjective candidate comparison: `archai/homeai/multiobjective_optimization.py:optimize_candidates`; context `layout-solver-topology.md`.
 
 - Bounded layout proposal generation: `archai/homeai/intelligent_candidate_generation.py:generate_candidates`; context `layout-solver-topology.md`.
+
+- Opt-in intelligent planning pipeline: `archai/homeai/intelligent_planning_pipeline.py:plan_candidates`; context `layout-solver-topology.md`.
