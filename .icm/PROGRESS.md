@@ -164,3 +164,8 @@ User confirmed Draft Mode off restores readable text in benchmark 68. Remaining 
 ## CAD service integration (2026-12-21)
 - feature/cad-services-integration based on feature/cad-furniture-integration. Shared renderer 8dc1ee217eb1d7f84f371d581b63a08125a9b908; electrical exporter 1c7eacb686080c04f489726e3dad5d24db893e6c; plumbing exporter 0f2af15fdbc4b5b163e0b3caa94c6dfb8919c048. Existing planning/network contracts unchanged; asset diagnostics in export results.
 - Actual imported architectural assets pending catalog orientation/classification verification; schematic entries intentionally excluded. Native plumbing size and electrical marker envelope checks; no engineered routing, new dependencies, tests or sample DXFs. License review and LibreCAD acceptance pending.
+
+
+## Visual stabilization (2026-12-21)
+- Dark electrical/plumbing layer palettes, shorter electrical labels, inward wall marker offset, room label fallback kept inside room, plumbing reuse of existing architectural fixtures and narrower door obstacles, board conflict diagnostics implemented on fix/visual-stabilization. White-background rule explicit.
+- Runtime and LibreCAD retest pending. Layout compactness/setback policy, actual asset collection, imported block color normalization, annotation collision guarantees and engineered routing remain open. Reused fixture access and dimensions require review; kitchen counter sink position assumes procedural geometry.
