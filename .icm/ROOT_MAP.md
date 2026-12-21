@@ -56,6 +56,8 @@ Load only context documents relevant to the request. Context filenames below are
 |---------|-----------|-------------|
 | AI agent + tool integration | `agent-ai-tools.md` | `agent.py`, `tools/registry.py` |
 | Architectural knowledge | `requirements-constraints.md` | `tools/design_knowledge.py`, `design_knowledge/README.md` |
+| Client family and budget programme | `requirements-constraints.md` | `archai/homeai/client_planning.py` |
+| Ventilation screening | `openings-entrances.md` | `archai/layout/ventilation_analysis.py` |
 | Requirements interview and approval | `requirements-constraints.md` | `tools/requirements_interview.py`, `agent.py` |
 | Feasibility and alternatives | `requirements-constraints.md` | `tools/layout_alternatives.py` |
 | Automatic correction | `requirements-constraints.md` | `tools/design_correction.py` |
