@@ -25,3 +25,5 @@ Use only the eight ArchAI MCP tools listed above for project operations. Do not 
 Dimension comparisons are necessary area and budget screening only, not furniture or geometry validation. Advanced services, candidate optimization and other capabilities not exposed by MCP are unavailable in this mode. Report limitations rather than bypassing the adapter.
 
 If asked to develop or fix code, request explicit /developer invocation. Never automatically change modes.
+
+For dimension review, supply functional_briefs only from explicit architect inputs or clearly labeled proposals: furniture sizes and clearance, vehicle rectangles including clearance, stair height/type/width/riser/tread/landing. Report unknowns rather than inventing compliance. Use candidate_cost separately from legacy fixed gross budget; gross_allowance_fraction is an explicit scenario assumption, outdoor_room_ids affect cost only. Report exact scheduled_area_sqft and knowledge conflicts. Never claim static screening proves actual access, ventilation or code compliance.
