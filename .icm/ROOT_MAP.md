@@ -133,3 +133,5 @@ Generated DXF/SVG/JSON / reports → `output/<NN>_<type>_<plot>_<facing>/` (mana
 - Independent candidate geometry/access validation: `archai/homeai/trusted_candidate_validation.py:validate_candidate`; context requirements-constraints.
 
 - Opt-in production solver bridge: `archai/homeai/production_solver_adapter.py:solve_program`; context `layout-solver-topology.md`.
+
+- Multiobjective candidate comparison: `archai/homeai/multiobjective_optimization.py:optimize_candidates`; context `layout-solver-topology.md`.
