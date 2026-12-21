@@ -227,7 +227,10 @@ def revise_requirements(project_id: str, edits: list[dict]) -> dict:
 def review_room_dimensions(project_id: str, options: list[DimensionOption],
                            functional_briefs: dict[str, FunctionalBrief] | None = None,
                            gross_allowance_fraction: float | None = None,
-                           outdoor_room_ids: list[str] | None = None) -> dict:
+                           outdoor_room_ids: list[str] | None = None,
+                           geometry_labels: list[Literal['saved','compact','preferred','spacious']] | None = None,
+                           geometry_seconds: int = 10,
+                           blocked_sides: list[Literal['north','south','east','west']] | None = None) -> dict:
     """Read-only dimension alternatives. Preferred sizes are architect/AI proposals,
     not standards. Fixed sizes stay unchanged; flexible/automatic ranges must be
     explicitly supplied. No saving, solver execution or approval."""
@@ -284,6 +287,25 @@ def review_room_dimensions(project_id: str, options: list[DimensionOption],
                                    candidate_cost=cost,
                                    knowledge_conflicts=DesignKnowledge().check(args),
                                    scheduled_area_sqft=sum(r["width"]*r["length"] for r in candidate)))
+        if geometry_labels:
+            from tools.geometry_review import review_geometry
+            if len(geometry_labels) > 2 or len(set(geometry_labels)) != len(geometry_labels):
+                raise ValueError("Select one or two distinct geometry labels")
+            if not 1 <= geometry_seconds <= 20:
+                raise ValueError("Geometry seconds must be 1..20")
+            available = {c["label"]: c for c in candidates}
+            if set(geometry_labels) - set(available):
+                raise ValueError("Choose distinct returned candidate labels; identical schedules are deduplicated")
+            for label in geometry_labels:
+                c = available[label]
+                if c["feasibility"]["errors"] or c["knowledge_conflicts"]:
+                    c["geometry_review"] = dict(status="blocked", blockers=c["feasibility"]["errors"]+c["knowledge_conflicts"])
+                elif request.get("opening_width_ft", 3.0) != 3.0:
+                    c["geometry_review"] = dict(status="blocked", blockers=["Custom opening width not supported by diagnostic adapter"])
+                else:
+                    c["geometry_review"] = review_geometry(dict(request, rooms=c["rooms"]),
+                        knowledge_conflicts=c["knowledge_conflicts"], seconds=geometry_seconds/len(geometry_labels),
+                        blocked_sides=blocked_sides or ())
         return dict(candidates=candidates, saved=False, approved=False,
                     limitations=["Area and optional functional screening only; no actual layout, access, ventilation or code verification.",
                                  "Legacy budget uses supplied gross area; candidate_cost is a separate lower bound or explicit allowance scenario. Outdoor exclusions affect candidate cost only.",
