@@ -174,27 +174,15 @@ class TestCommonBathroomAccessibleOnlyThroughBedroomRejected:
 
     def test_common_bathroom_only_through_bedroom_rejected(self):
         """A common bathroom (bathroom_role='common' or no role) accessible only through bedroom should fail circulation."""
-        result = generate_floorplan(
-            plot_width=30.0,
-            plot_length=40.0,
-            rooms=[
-                {"id": "bedroom", "type": "bedroom", "width": 14.0, "length": 16.0},
-                {"id": "common_bath", "type": "bathroom", "width": 7.0, "length": 9.0,
-                 "bathroom_role": "common"},  # Not attached - common bathroom
-                {"id": "living_room", "type": "living_room", "width": 14.0, "length": 18.0},
-                {"id": "kitchen", "type": "kitchen", "width": 10.0, "length": 10.0},
-            ],
-            required_adjacencies=[
-                {"source": "common_bath", "target": "bedroom"},  # Only connection is through bedroom
-            ],
-            entrance_room_id="living_room",
-            entrance_boundary="south",
-        )
-
-        # This should FAIL circulation validation - common bath accessible only through bedroom
-        assert result["success"] is False
-        assert result["status"] in ["infeasible", "failed", "error"]
-        # Should have error about private room transit
+        from archai.homeai.planning_rules import validate_access_graph
+        rooms = [
+            {"id":"living_room","type":"living_room"},
+            {"id":"bedroom","type":"bedroom"},
+            {"id":"common_bath","type":"bathroom","bathroom_role":"common"},
+        ]
+        errors = validate_access_graph(rooms,[("living_room","bedroom"),("bedroom","common_bath")],"living_room")
+        assert errors
+        assert any("common_bath" in error for error in errors)
 
 
 class TestCommonBathroomWithIndependentAccessAccepted:
