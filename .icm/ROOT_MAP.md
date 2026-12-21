@@ -139,3 +139,5 @@ Generated DXF/SVG/JSON / reports → `output/<NN>_<type>_<plot>_<facing>/` (mana
 - Bounded layout proposal generation: `archai/homeai/intelligent_candidate_generation.py:generate_candidates`; context `layout-solver-topology.md`.
 
 - Opt-in intelligent planning pipeline: `archai/homeai/intelligent_planning_pipeline.py:plan_candidates`; context `layout-solver-topology.md`.
+
+- Opt-in agent planning commands: `agent.py:ArchAIAgent.chat`, `tools/intelligent_planning_session.py:IntelligentPlanningSession.command`; context `layout-solver-topology.md`.
