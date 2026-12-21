@@ -62,4 +62,10 @@ def assess_client_program(rooms, context):
                 conflicts.append("Preliminary construction estimate exceeds budget")
                 alternatives.extend(["Review flexible room sizes or combined spaces with client approval.",
                                      "Consider phased construction subject to structural and regulatory review."])
-    return dict(questions=questions,conflicts=conflicts,alternatives=alternatives,estimate=estimate)
+    site=None
+    if 'site_program' in context:
+        from .site_program import assess_site_program
+        site=assess_site_program(**context['site_program'])
+        conflicts.extend(site['errors'])
+        alternatives.extend(site['warnings'])
+    return dict(site_program=site,questions=questions,conflicts=conflicts,alternatives=alternatives,estimate=estimate)
