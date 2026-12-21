@@ -108,3 +108,7 @@ The following categories appear to be absent or under-represented (based on dire
 
 ## Runtime loader (2026-12-21)
 `archai/layout/asset_loader.py`: `AssetCatalog.get/search/path`, `AssetLoader.insert`. Native block import via ezdxf xref, millimeters to feet, explicit unitless scale, reusable definitions, rotated bounds and license metadata. Default search is residential; orientation must be checked explicitly: elevation/front-view assets are not confirmed plan-view furniture. Historical planned/out-of-scope notes above refer to mapping milestone only. Runtime and visual checks pending; no automatic placement or pipeline integration. Failed imports may leave unused block definitions in destination; discard destination on import failure if atomicity is required.
+
+
+## Furniture integration
+`archai/layout/furniture_assets.py:render_furniture` automatically selects explicitly catalog-labelled top/plan-view furniture only; front/elevation/unidentified entries excluded. Native size and actual rotated bounds must fit existing optimizer footprint. Missing/incompatible assets use procedural fallback. No orientation metadata was changed without visual evidence. Runtime and LibreCAD verification pending.
