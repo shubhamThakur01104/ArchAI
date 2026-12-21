@@ -69,7 +69,7 @@ def test_valid_single_room_layout():
     """Single room layout should succeed."""
     result = generate_floorplan(
         plot_width=20.0,
-        plot_length=15.0,
+        plot_length=16.0,  # 14 ft clear plus two 0.75 ft walls
         rooms=[
             {"id": "bedroom", "type": "bedroom", "width": 12.0, "length": 14.0},
         ],
@@ -89,6 +89,7 @@ def test_valid_room_dimension_preservation():
         rooms=[
             {"id": "bedroom", "type": "bedroom", "width": 12.5, "length": 14.5},
             {"id": "kitchen", "type": "kitchen", "width": 10.0, "length": 10.0},
+            {"id": "living", "type": "living_room", "width": 14.0, "length": 16.0},
         ],
     )
 
