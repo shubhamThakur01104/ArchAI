@@ -12,7 +12,7 @@ QUESTIONS = {
     "setbacks": "What north, south, east and west setbacks apply? Confirm zero only for a conceptual no-setback design.",
 }
 OPTIONAL = {"required_adjacencies", "forbidden_adjacencies", "opening_width_ft", "conceptual_design_mode"}
-CONTEXT = {"occupants", "floors", "parking", "kitchen_style", "accessibility", "vastu", "ventilation", "budget", "future_expansion", "family", "room_priorities", "site_exposure"}
+CONTEXT = {"occupants", "floors", "parking", "kitchen_style", "accessibility", "vastu", "ventilation", "budget", "future_expansion", "family", "room_priorities", "site_exposure", "site_program"}
 
 
 class RequirementsInterview:
