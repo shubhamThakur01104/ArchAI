@@ -79,7 +79,7 @@ def validate_candidate(rooms, expected_rooms, *, plot_width, plot_length,
     else:
         result=evaluate_rules(rules,rooms,connections=connections,jurisdiction=jurisdiction)
         blockers=result["blockers"]
-        record("configured_rules",[str(b) for b in blockers] if blockers else [] if result["checks"] else None)
+        record("configured_rules",[str(b) for b in blockers] if blockers else [] if any(c["priority"]=="required" and c["status"]=="pass" for c in result["checks"]) else None)
     record("entrance_realization"); record("window_realization")
     return dict(checks=checks,issues=issues,connections=connections,
                 requires_review=any(v!="pass" for v in checks.values()),
