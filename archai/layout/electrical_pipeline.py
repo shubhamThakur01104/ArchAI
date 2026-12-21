@@ -33,6 +33,17 @@ def build_electrical_plan(drawing_report, *, board_room, board_origin,
     fixtures = ceiling['fixtures'] + wall['fixtures']
     network = plan_network(rooms, fixtures, board_room, board_origin)
     issues = []
+    from archai.layout.door_collision import swing_bounds
+    bx,by=map(float,board_origin)
+    board_box=(bx-.4,by-.25,bx+.4,by+.25)
+    from archai.layout.opening_geometry import intersection
+    room=next(r for r in rooms if r['id']==board_room)
+    if not (room['x']<=board_box[0] and room['z']<=board_box[1] and board_box[2]<=room['x']+room['width'] and board_box[3]<=room['z']+room['length']):
+        issues.append('Distribution board envelope extends outside selected room')
+    if any(intersection(board_box,b) for o in openings if o['kind']=='door' for b in [o['bounds'], *swing_bounds(o)]):
+        issues.append('Distribution board conflicts with doorway or swing; relocate before acceptance')
+    if any(intersection(board_box,f['bounds']) for f in furniture):
+        issues.append('Distribution board conflicts with furniture; relocate before acceptance')
     if drawing_report.get('requires_review'):
         issues.append('Architectural drawing has unresolved issues')
     if wall['unplaced']:

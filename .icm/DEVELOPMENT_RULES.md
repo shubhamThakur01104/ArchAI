@@ -31,3 +31,5 @@ Session-level rules for every ArchAI development task. Global security and workf
 
 ## Development responsibility
 ChatGPT implements source fixes and pushes approved changes to GitHub. Claude Code is for pulling, runtime testing, structural checks and requested output generation only; do not edit production code or tests unless the user explicitly changes this assignment. The user performs manual LibreCAD acceptance.
+
+12. **White-background CAD visibility** — All architectural and service DXFs must be readable in LibreCAD on white. Use adaptive ACI 7 for black text/walls, dark ACI fallback colors and dark true-color RGB for service layers; avoid bright yellow, cyan, white RGB and pale gray. Check entity overrides and imported block colors during acceptance. Do not claim visual acceptance from DXF audit alone.

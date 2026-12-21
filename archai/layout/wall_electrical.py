@@ -40,5 +40,7 @@ def place_wall_electrical(rooms, openings, furniture=(), *, socket_requests=None
                 if kind=='switch': chosen=min(valid,key=lambda c:min(distance(c[1],d) for d in doors))
                 else: chosen=max(valid,key=lambda c:min((distance(c[1],p) for p in used),default=0))
                 side,p=chosen; used.append(p)
+                dx,dy={'south':(0,.25),'north':(0,-.25),'west':(.25,0),'east':(-.25,0)}[side]
+                p=(p[0]+dx,p[1]+dy)
                 points.append(dict(id=f'{rid}:{kind}:{i+1}',room_id=rid,kind=kind,origin=p,side=side,size=.4))
     return dict(fixtures=points,unplaced=missing,conceptual=True,requires_engineering_review=True,limitations=['No mounting heights, wet-zone rules, circuit sizing or wiring design','Switch proximity does not establish latch-side accessibility'])

@@ -1,6 +1,7 @@
 """Conceptual wall-side plumbing fixture packing in feet; not installation design."""
 from math import isfinite, floor
 from archai.layout.opening_geometry import intersection
+from archai.layout.door_collision import swing_bounds
 
 DEFAULT_SIZES = {'toilet': (1.5, 2.5), 'sink': (2, 1.5), 'shower': (3, 3), 'kitchen_sink': (2.5, 2)}
 
@@ -26,9 +27,16 @@ def place_plumbing(rooms, requests, *, openings=(), furniture=(), grid_ft=.25, c
     for o in openings:
         if o['kind'] not in ('door','window'): continue
         x,z,X,Z = o['bounds']
-        d = o['width_ft']+clearance_ft if o['kind']=='door' else clearance_ft
+        d = clearance_ft
+        zones=[(x-d,z-d,X+d,Z+d)]
+        if o['kind']=='door':
+            if all(k in o for k in ('origin','rotation','wall_thickness')):
+                zones.extend((a-d,b-d,A+d,B+d) for a,b,A,B in swing_bounds(o))
+            else:
+                d=o['width_ft']+clearance_ft
+                zones.append((x-d,z-d,X+d,Z+d))
         for rid in rects:
-            obstacles[rid].append((x-d,z-d,X+d,Z+d))
+            obstacles[rid].extend(zones)
     placed, unplaced = [], []
     for req in requests:
         rid, kind = req['room_id'], req['kind']

@@ -33,7 +33,7 @@ def configure_document():
         ('DIMENSIONS', 7, 18), ('DIM_BUILDING', 7, 18),
         ('DIM_PLOT', 7, 18), ('DIM_CLEARANCES', 7, 13),
         ('DOORS', 7, 25), ('WINDOWS', 5, 25),
-        ('FURNITURE', 8, 13), ('ANNOTATIONS', 7, 25),
+        ('FURNITURE', 8, 18), ('ANNOTATIONS', 7, 25),
     ):
         doc.layers.add(name, color=color, lineweight=weight)
     doc.layers.get('PLOT').dxf.linetype='DASHED_PLOT'
@@ -163,7 +163,7 @@ def draw_room(msp,room,*,obstacles=()):
                 draw_dimension(msp,(x,z+l),(x+w,z+l),(x,z+l-.35),text_scale=dim_scale)
                 blocked.append((x,z+l-.9,x+w,z+l))
     # Use conservative text envelopes and a bounded fractional grid.
-    for scale in (1.0,.85,.70,.55):
+    for scale in (1.0,.85,.70,.55,.45,.35):
         half_w=max(len(t)*h*.85 for t,h in zip(lines,heights))*scale/2+.12
         half_h=1.08*scale+.12
         candidates=[]
@@ -176,10 +176,10 @@ def draw_room(msp,room,*,obstacles=()):
             _,cx,cz=min(candidates)
             break
     else:
-        # Keep required information visible even in a fully occupied room.
-        # Put the stack outside the room rather than over furniture.
-        scale=.70
-        cx,cz=x+w/2,z+l+2.0
+        # Keep room identity inside its own room; a crowded annotation
+        # is preferable to a misleading label in another space.
+        scale=min(.35,w/12,l/6)
+        cx,cz=x+w/2,z+l/2
     for text,height,offset,text_layer in zip(lines,heights,offsets,layers):
         _center_text(msp,text,(cx,cz+offset*scale),height*scale,text_layer)
 
