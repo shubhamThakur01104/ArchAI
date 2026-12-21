@@ -183,3 +183,6 @@ User confirmed Draft Mode off restores readable text in benchmark 68. Remaining 
 
 ## Architectural planning intelligence foundation
 - Shared residential access policy af93f215; drawing feasibility integration fda52373. Prevent kitchen/service/private transit, require hub access to bedrooms/common baths, preserve explicit ensuite ownership and validate graph reachability. Existing solver candidate acceptance already invokes drawing intent. No numerical CP-SAT changes, configurable overrides, accessibility dimensions or ventilation-aware topology yet. No tests or samples generated; runtime pending.
+
+## Directional and multi-criteria planning increment
+- Vastu assessment 05e698a9, layout scoring 5271729c, alternatives a3d304fb, Python generator ea15061f, site reservation screening 7c6688ae and interview integration 34709624/1b9079b3. Optional traditional directional rules, strict post-solve rejection, weighted advisory metrics and outdoor/future area checks. No solver objective changes, no actual parking/courtyard placement, no regulatory engine or agent schema integration. No tests or drawings generated; runtime unverified.
