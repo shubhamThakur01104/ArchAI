@@ -12,8 +12,9 @@ Session-level rules for every ArchAI development task. Global security and workf
 6. **Complete functional groups** — Implement a whole functional group rather than a partial stub. Do not prematurely optimize or add infrastructure "just in case".
 7. **No unrequested tests or samples** — Do not create test files or sample outputs unless explicitly requested. Existing tests in `tests/` are extended when relevant.
 8. **No temp clutter** — Avoid temporary scripts, docs, and reports. Do not delete anything you created without approval. Keep the root free of diagnostics and duplicate files.
-9. **Validation honesty** — Distinguish DXF structural validation (entity/geometry checks on the file) from actual LibreCAD visual verification (opening/viewing the drawing). Never claim visual verification you did not perform; state which one you ran.
-10. **Stop when done** — Stop immediately once the requested task is complete: report what changed, files touched, verification, and gaps, then wait. Do not start follow-on work.
+9. **Validation honesty** — Distinguish DXF structural validation from human visual acceptance. Never claim visual verification without the user's confirmation.
+10. **Manual LibreCAD inspection only** — For requested drawing generation, generate the editable DXF using the existing pipeline, perform appropriate file-level structural checks, report the exact output path and stop. Do not search for, install, launch, open, or control LibreCAD for visual inspection. The user opens the files manually and provides visual feedback. HTML/SVG previews are not substitutes for the user's DXF inspection.
+11. **Stop when done** — Stop immediately once the requested task is complete: report what changed, files touched, verification, and gaps, then wait. Do not start follow-on work.
 
 ## Inherited rules (still in force)
 
