@@ -104,3 +104,7 @@ The following categories appear to be absent or under-represented (based on dire
 **Physical vs schematic:** Physical architectural objects (residential furniture/fittings) are distinguished from schematic electrical, plumbing, and electronics symbols, which are indexed but kept out of the default residential architecture lookup.
 
 **Model railway & electronics:** Indexed in `assets/catalog.json` but explicitly outside the default residential architecture lookup.
+
+
+## Runtime loader (2026-12-21)
+`archai/layout/asset_loader.py`: `AssetCatalog.get/search/path`, `AssetLoader.insert`. Native block import via ezdxf xref, millimeters to feet, explicit unitless scale, reusable definitions, rotated bounds and license metadata. Default search is residential; orientation must be checked explicitly: elevation/front-view assets are not confirmed plan-view furniture. Historical planned/out-of-scope notes above refer to mapping milestone only. Runtime and visual checks pending; no automatic placement or pipeline integration. Failed imports may leave unused block definitions in destination; discard destination on import failure if atomicity is required.
