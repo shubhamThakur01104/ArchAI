@@ -107,3 +107,5 @@ Generated DXF/SVG/JSON / reports → `output/<NN>_<type>_<plot>_<facing>/` (mana
 - Outdoor and future reservations: `archai/homeai/site_program.py`; context `requirements-constraints.md`.
 
 - Configurable rule evaluation: `archai/homeai/rule_engine.py`; persistence and retirement: `tools/design_knowledge.py`; context `requirements-constraints.md`.
+
+- Daylight/solar screening: `archai/homeai/daylight_solar.py`; context `openings-entrances.md`.
