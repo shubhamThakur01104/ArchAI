@@ -70,7 +70,7 @@ def generate_floorplan(
     opening_width_ft: float = 3.0,
     conceptual_design_mode: bool = False,
     setbacks: Dict[str, float] = None,
-    *, site_polygon=None, site_grid_ft=0.5,
+    *, site_polygon=None, site_grid_ft=0.5, blocked_window_sides=(), opening_details=None, vastu_mode='off', north_angle_deg=90,
 ) -> Dict[str, Any]:
     """Generate a multi-room floorplan layout on a rectangular plot.
 
@@ -429,6 +429,14 @@ def generate_floorplan(
     plot_area = site_polygon.area_sqft if site_polygon is not None else validated_plot_width * validated_plot_length
     allocated_pct = (total_area / plot_area) * 100
 
+    from archai.homeai.vastu import assess_vastu
+    try:
+        vastu=assess_vastu(placed_rooms,(0,0,validated_plot_width,validated_plot_length),mode=vastu_mode,north_angle_deg=site_polygon.north_angle_deg if site_polygon is not None else north_angle_deg)
+        if not vastu.get('accepted',True):
+            return _error_result('error','Selected layout conflicts with strict Vastu: '+', '.join(vastu['violations']),start_time)
+    except (ValueError,TypeError) as exc:
+        return _error_result('error',str(exc),start_time)
+
     # ---- Generate output files ----
     output_dir = OUTPUT_DIR
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -448,7 +456,7 @@ def generate_floorplan(
             stage = Path(staging)
             drawing = build_drawing(
                 validated_plot_width, validated_plot_length, placed_rooms, stage,
-                allowed_bounds=envelope, site_polygon=site_polygon, **inputs)
+                allowed_bounds=envelope, site_polygon=site_polygon, blocked_window_sides=blocked_window_sides, opening_details=opening_details, **inputs)
             if not (stage / "floorplan.dxf").is_file():
                 raise ValueError("DXF export failed")
             sequence = _next_sequence(output_dir)
@@ -495,6 +503,7 @@ def generate_floorplan(
     if site_polygon is not None:
         json_data['survey_plot']=site_polygon.describe()
         json_data['site_grid']=site_grid
+    json_data['vastu']=vastu
     json_data['drawing'] = drawing
     json_data['auto_added_rooms'] = result.get('auto_added_rooms', [])
     json_path = result_dir / f"{folder_name}.json"
@@ -505,6 +514,7 @@ def generate_floorplan(
         "success": True,
         "survey_plot": site_polygon.describe() if site_polygon is not None else None,
         "site_grid": site_grid,
+        "vastu": vastu,
         "status": "solved",
         "plot": {"width": validated_plot_width, "length": validated_plot_length},
         "rooms": placed_rooms,
