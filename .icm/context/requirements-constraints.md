@@ -64,3 +64,6 @@
 
 ## Central planning review
 `archai/homeai/planning_coordinator.py:PlanningCoordinator.evaluate(project)` evaluates registered PlanningModule callbacks with explicit dependencies and common result status. `archai/homeai/planning_adapters.py:build_coordinator` registers nine domain adapters; project keys contain keyword arguments for the respective independent functions. Mandatory missing/failed/unknown results block screening. Structural review always remains outstanding in this phase. This is not the solver or a construction approval gate yet. No agent schema changes.
+
+## Shared project snapshot
+`archai/homeai/project_model.py:prepare_project` normalizes room_schedule, client_context, placed_rooms, connections, entry_room_id, bathroom_owners, openings, blocked_sides, plot north and location latitude/jurisdiction into domain keyword arguments. Conflicting explicit overrides rejected. `planning_adapters.evaluate_project` normalizes then evaluates all 15 registered domains. Domain-specific inputs still needed; no inferred hazard data or automatic solver control. Runtime unverified.
