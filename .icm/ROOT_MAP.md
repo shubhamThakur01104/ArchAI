@@ -121,3 +121,5 @@ Generated DXF/SVG/JSON / reports → `output/<NN>_<type>_<plot>_<facing>/` (mana
 - Central planning orchestration and domain adapters: `archai/homeai/planning_coordinator.py`, `archai/homeai/planning_adapters.py`; context `requirements-constraints.md`.
 
 - Shared project input normalization: `archai/homeai/project_model.py:prepare_project`; central entry `planning_adapters.evaluate_project`; context `requirements-constraints.md`.
+
+- Location evidence and hazard inputs: `archai/homeai/location_intelligence.py:assess_location`; integration `planning_adapters.evaluate_project`; context `requirements-constraints.md`.
