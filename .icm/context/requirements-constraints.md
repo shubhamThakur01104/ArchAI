@@ -70,3 +70,6 @@
 
 ## Location intelligence
 `assess_location(location, evidence, providers, as_of)` requires site_reference and coordinates; records carry domain, site_reference, source, observed_on, valid_until, scope and value. Conflicts, stale records and missing site-level hazard evidence require review. `evaluate_project` consumes location_evidence and derives hazard inputs. Provider callbacks are injectable; no live API connectors or authentication implemented. Climate/regulatory records are retained, not translated into solver constraints.
+
+## Independent conflict and feasibility review
+`resolve_conflicts(requirements, conflicts, priority_order=...)` ranks explicit incompatible sets; protected safety/regulatory/physical priorities fixed, no applied changes. `assess_feasibility(rooms, buildable_area_sqft=..., wall_allowance_sqft=..., circulation_allowance_sqft=..., budget=...)` checks necessary area/budget bounds only. `review_alternatives(rooms, alternatives, feasibility_inputs=..., protected_room_ids=...)` evaluates explicit candidate schedules, rejects protected room changes, never selects a candidate. No automatic conflict discovery, geometry proof, rule persistence or solver integration yet.
