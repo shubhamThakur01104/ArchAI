@@ -47,3 +47,5 @@
 
 ## Architect-controlled dimension review
 - `tools/mcp_server.py`: Pydantic request/room/budget schemas, strict canonical dimensions, legacy null cleanup on update. `review_room_dimensions(project_id, options)` compares saved, compact, preferred and spacious schedules using existing area and client budget checks; explicit ranges, fixed rooms preserved, no persistence or solver. Eight MCP tools; allow new tool locally. Automatic mode uses architect/AI-proposed bounds, not autonomous sizing. Runtime verification pending.
+
+- Functional review extension: optional typed functional_briefs keyed by room ID (furniture dimensions and clearance, vehicle clearance rectangles, explicit stair parameters), gross_allowance_fraction and outdoor_room_ids. Reuses furniture packing and stair geometry; static parking only. Returns per-room checks, candidate-specific cost scenario/lower bound, knowledge conflicts and exact scheduled area. Outdoor IDs affect cost only, not solver placement. No saved changes, ventilation remains unknown before layout. Runtime pending.
