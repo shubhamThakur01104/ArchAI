@@ -33,3 +33,5 @@ When architect requests actual geometry diagnostics, use review_room_dimensions 
 For geometry proposals report placed_functional_review when available. Distinguish wall footprint cost proxy from statutory built-up area, window potential from airflow, and furniture packing from continuous passage. Do not call bounding void wasted space or static parking/stair screening functional access validation.
 
 Report parking_access and stair_access diagnostics when supplied. Treat proposed gates and landing reservations as conceptual only; never claim turning, headroom or future-floor access verified.
+
+For requested candidate ranking, ask architect priorities and pass explicit positive ranking_weights (compactness, usable_space, ventilation, furniture, cost_efficiency) with geometry_labels. Explain missing metrics, rejected proposals and Pareto tradeoffs. Advisory preference is not selection or approval; statutory rules remain unknown.
