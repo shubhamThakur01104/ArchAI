@@ -31,6 +31,7 @@
 - **Entrance & circulation (3.3):** Code implemented (entrance boundary, reachability BFS, private-room transit rejection). Historical: 4-room 30×40 benchmark fails because bathroom is only reachable through bedroom. Regression tests not added.
 - **Electrical/Plumbing/Structural/Multistorey/Estimation:** Modules exist with pipeline/export entry points; integration into the floorplan generator tool and runtime verification not established.
 - **LibreCAD:** `tools/cad_tools.py` exists (ezdxf create/modify/inspect/verify + `open_in_librecad` launch); LibreCAD has no automation API (2026-12-19 PoC).
+- **CAD asset mapping (2026-12-21):** Catalog generated: 533 DXF file entries + 29 named-block entries (562 total) in `assets/catalog.json`; `.icm/ASSET_MAP.md` documents categories, locations, use cases, asset IDs, licensing (unverified), units (545 mm + 17 unitless requiring scale verification), and restrictions.
 
 ---
 
@@ -58,6 +59,7 @@
 | 2026-12-19 | Documentation consolidation | README/SYSTEM_KNOWLEDGE/PROGRESS created/updated |
 | 2026-12-19 | LibreCAD automation PoC | ezdxf DXF create/verify/modify works; LibreCAD has no automation API |
 | 2026-12-20 | ICM modular context restructure | 11 context docs; ROOT_MAP sole mandatory doc; source unmodified |
+| 2026-12-21 | CAD asset mapping milestone | Catalog generated: 533 DXF file entries + 29 named-block entries (562 total) in `assets/catalog.json`; `.icm/ASSET_MAP.md` written with category/location/use-case/license/unit/restriction data; `ROOT_MAP.md` routing entry and `CAPABILITY_REGISTRY.md` capability row added; runtime asset loader marked planned, not implemented |
 
 ## DXF annotation batch (2026-12-20)
 - Branch: feature/dxf-annotations. Exporter only; solver, wall/opening geometry and drawing pipeline unchanged.

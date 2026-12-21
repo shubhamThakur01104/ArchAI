@@ -62,6 +62,7 @@ Documented here for reference; invoked by application code, not by ICM workflows
 | `python agent.py` | Run conversational agent | Manual agent testing | Testing agent interactively |
 | `python main.py` | Single-room DXF generator | Standalone room DXF creation | Testing DXF output |
 | ICM workspace mapping | Consult `ROOT_MAP.md` → feature group → source files | Locate feature implementation files without exploring entire repo | Token-efficient development: find relevant code for a feature request |
+| Asset inventory & lookup | `assets/catalog.json` + `.icm/ASSET_MAP.md` | Canonical machine-readable registry + routing doc | Resolve asset category, ID, bbox, path from filename or search alias; marked **planned, not implemented** |
 
 ---
 

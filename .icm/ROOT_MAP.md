@@ -15,6 +15,7 @@ Read **only this file** at session start. Load other ICM docs only when the requ
 | Shared architecture, cross-feature contracts, decisions | `.icm/SYSTEM_KNOWLEDGE.md` |
 | "Prepare requirements" / "Design the architecture" / new feature idea | `.icm/workflows/requirements_to_architecture/CONTRACT.md` |
 | Comparative/technological research | `.icm/research/FLOORPLAN_RESEARCH_REPORT.md` |
+| CAD asset catalog lookup | `.icm/ASSET_MAP.md` + `assets/catalog.json` |
 
 Never load broad source trees (`archai/**/*.py`) for ordinary explanation — feature context documents name exact files.
 
@@ -69,6 +70,7 @@ Load only context documents relevant to the request. Context filenames below are
 | Doors, windows, entrances | `openings-entrances.md` | `archai/layout/drawing_intent.py`, `archai/layout/door_placement.py`, `archai/layout/window_placement.py`, `archai/layout/entrance_placement.py` |
 | Furniture & collision | `furniture-collision.md` | `archai/layout/furniture_placement.py` |
 | Drawing pipeline & exports | `drawing-exports.md` | `drawing_pipeline.py`, `svg_export.py`, `dxf_export.py` |
+| CAD asset catalog | `.icm/ASSET_MAP.md`, `assets/catalog.json` | — |
 | Electrical systems | `electrical-systems.md` | `archai/layout/electrical_*.py` |
 | Plumbing systems | `plumbing-systems.md` | `archai/layout/plumbing_*.py` |
 | Structural systems | `structural-systems.md` | `structural_*.py`, `staircase*.py` |
