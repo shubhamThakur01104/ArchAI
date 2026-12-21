@@ -278,11 +278,12 @@ class TestImpossibleHardConstraints:
         ]
         forbidden_adjacencies = []
 
-        # The solver raises RuntimeError for infeasible layouts
-        with pytest.raises(RuntimeError):
-            solver.solve_with_adjacencies(
-                30.0, 40.0, rooms, required_adjacencies, forbidden_adjacencies
-            )
+        result = solver.solve_with_adjacencies(
+            30.0, 40.0, rooms, required_adjacencies, forbidden_adjacencies
+        )
+        assert result['status'] != 'solved'
+        assert not result['validation']['passed']
+        assert result['validation']['errors']
 
 
 class TestPreservedGuarantees:
