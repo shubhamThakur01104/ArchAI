@@ -230,10 +230,11 @@ def review_room_dimensions(project_id: str, options: list[DimensionOption],
                            outdoor_room_ids: list[str] | None = None,
                            geometry_labels: list[Literal['saved','compact','preferred','spacious']] | None = None,
                            geometry_seconds: int = 10,
-                           blocked_sides: list[Literal['north','south','east','west']] | None = None) -> dict:
+                           blocked_sides: list[Literal['north','south','east','west']] | None = None,
+                           ranking_weights: dict[Literal['compactness','usable_space','ventilation','furniture','cost_efficiency'], float] | None = None) -> dict:
     """Read-only dimension alternatives. Preferred sizes are architect/AI proposals,
     not standards. Fixed sizes stay unchanged; flexible/automatic ranges must be
-    explicitly supplied. No saving, solver execution or approval."""
+    explicitly supplied. Optional bounded geometry diagnostics and advisory ranking. No saving or approval."""
     from copy import deepcopy
     from tools.layout_alternatives import assess_feasibility
     from archai.homeai.client_planning import assess_client_program
@@ -311,8 +312,14 @@ def review_room_dimensions(project_id: str, options: list[DimensionOption],
                         proposal["placed_functional_review"] = assess_placed(
                             proposal, dict(request, rooms=c["rooms"]), briefs=briefs,
                             budget=interview.context.get("budget"), blocked_sides=blocked_sides or ())
-        return dict(candidates=candidates, saved=False, approved=False,
-                    limitations=["Area and optional functional screening only; no actual layout, access, ventilation or code verification.",
+        comparison = None
+        if ranking_weights is not None:
+            from archai.homeai.architect_ranking import compare_proposals
+            if not geometry_labels:
+                raise ValueError("Ranking requires explicit geometry labels")
+            comparison = compare_proposals(candidates, weights=ranking_weights, ranges=ranges)
+        return dict(candidates=candidates, comparison=comparison, saved=False, approved=False,
+                    limitations=["Optional geometry diagnostics are conceptual; airflow, structural and statutory compliance remain unverified.",
                                  "Legacy budget uses supplied gross area; candidate_cost is a separate lower bound or explicit allowance scenario. Outdoor exclusions affect candidate cost only.",
                                  "No automatic selection; architect must explicitly save chosen dimensions."])
 
