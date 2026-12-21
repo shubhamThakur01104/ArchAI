@@ -6,7 +6,7 @@ from ezdxf.enums import TextEntityAlignment
 from archai.layout.architectural_symbols import draw_north_arrow
 from archai.layout.wall_generator import generate_walls
 
-DIMSTYLE_NAME = 'ArchDims'
+DIMSTYLE_NAME = 'Standard'
 TEXT_STYLE_NAME = 'Standard'
 
 
@@ -21,7 +21,7 @@ def configure_document():
     doc.units = ezdxf.units.FT
     doc.header['$QTEXTMODE'] = 0
     doc.header['$LWDISPLAY'] = True
-    doc.styles.get(TEXT_STYLE_NAME).dxf.font = 'txt'
+    doc.styles.get(TEXT_STYLE_NAME).dxf.font = 'txt.shx'
     doc.header['$LUNITS'] = 2
     doc.header['$LUPREC'] = 3
     doc.linetypes.add('DASHED_PLOT', pattern=[0.75, 0.5, -0.25])
@@ -37,11 +37,12 @@ def configure_document():
     ):
         doc.layers.add(name, color=color, lineweight=weight)
     doc.layers.get('PLOT').dxf.linetype='DASHED_PLOT'
-    style=doc.dimstyles.new(DIMSTYLE_NAME)
+    style=doc.dimstyles.get(DIMSTYLE_NAME)
+    style.dxf.dimtxsty = doc.styles.get(TEXT_STYLE_NAME).dxf.handle
     # Coordinates are feet, not inches: decimal feet with an explicit suffix.
     for key, value in dict(dimtxt=.40, dimasz=.20, dimexo=.08,
                            dimexe=.10, dimdec=3, dimzin=8, dimtad=1,
-                           dimscale=1, dimlunit=2, dimlfac=1, dimgap=.08,
+                           dimscale=1, dimlunit=2, dimlfac=1, dimgap=.08, dimdsep=46,
                            dimpost='<> ft').items():
         setattr(style.dxf,key,value)
         doc.header['$'+key.upper()]=value
@@ -97,6 +98,17 @@ def draw_dimension(msp,p1,p2,base,angle=0,*,layer="DIMENSIONS",text_scale=1.0):
     dim=msp.add_linear_dim(base=base,p1=p1,p2=p2,angle=angle,dimstyle=DIMSTYLE_NAME,
                            override=override,dxfattribs={'layer':layer})
     dim.render()
+    # Preserve native dimensions, using simple TEXT in their rendered blocks.
+    block = msp.doc.blocks.get(dim.dimension.dxf.geometry)
+    for label in list(block.query('MTEXT')):
+        text = label.plain_text()
+        if '\n' in text:
+            continue
+        block.add_text(text, dxfattribs={
+            'height': label.dxf.char_height, 'rotation': label.get_rotation(),
+            'style': TEXT_STYLE_NAME, 'layer': label.dxf.layer,
+        }).set_placement(label.dxf.insert, align=TextEntityAlignment.MIDDLE_CENTER)
+        block.delete_entity(label)
     return dim.dimension
 
 
@@ -211,5 +223,13 @@ def verify_dxf_geometry(dxf_path,expected_rooms):
     plot_found=any(p.dxf.layer=='PLOT' and p.closed for p in msp.query('LWPOLYLINE'))
     if not plot_found: errors.append('Missing plot boundary')
     if doc.units!=ezdxf.units.FT: errors.append('Incorrect drawing units')
+    for dim in msp.query('DIMENSION'):
+        if dim.dxf.dimstyle not in doc.dimstyles:
+            errors.append('Missing dimension style: '+dim.dxf.dimstyle)
+        if not dim.dxf.geometry or dim.dxf.geometry not in doc.blocks:
+            errors.append('Missing dimension geometry block')
+    for label in msp.query('TEXT MTEXT'):
+        if label.dxf.style not in doc.styles:
+            errors.append('Missing text style: '+label.dxf.style)
     if doc.audit().errors: errors.append('DXF audit errors')
     return dict(valid=not errors,errors=errors,room_count=len(actual),plot_found=plot_found)
