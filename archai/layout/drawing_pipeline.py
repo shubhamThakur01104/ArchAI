@@ -7,6 +7,7 @@ from archai.layout.door_placement import place_doors
 from archai.layout.entrance_placement import place_entrance
 from archai.layout.window_placement import place_windows
 from archai.layout.opening_geometry import cut_openings
+from archai.layout.door_collision import swing_bounds
 from archai.layout.furniture_optimizer import optimize_furniture
 from archai.layout.drawing_quality import evaluate_drawing
 from archai.layout.rule_verification import verify_architectural_rules
@@ -46,7 +47,12 @@ def build_drawing(plot_width, plot_length, rooms, output_dir, *, entrance_room, 
     collisions=optimized['collisions']
     out=Path(output_dir); out.mkdir(parents=True,exist_ok=True)
     dxf=out/'floorplan.dxf'
-    if not export_layout_dxf(plot_width,plot_length,rooms,dxf,walls_data=cut):
+    annotation_obstacles=[f['bounds'] for f in furniture['placed']]
+    for opening in cut['openings']:
+        annotation_obstacles.append(opening['bounds'])
+        if opening['kind']=='door':
+            annotation_obstacles.extend(swing_bounds(opening))
+    if not export_layout_dxf(plot_width,plot_length,rooms,dxf,walls_data=cut,annotation_obstacles=annotation_obstacles):
         raise ValueError('DXF export failed')
     # Existing DXF exporter draws walls and rooms only. Add the same symbols
     # used by the SVG renderer without changing its public interface.
