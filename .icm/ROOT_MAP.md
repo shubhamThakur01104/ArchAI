@@ -113,3 +113,5 @@ Generated DXF/SVG/JSON / reports → `output/<NN>_<type>_<plot>_<facing>/` (mana
 - Climate-sensitive design and seasonal wind screening: `archai/homeai/climate_intelligence.py`; context `openings-entrances.md`.
 
 - Accessibility and disaster resilience: `archai/homeai/accessibility.py`, `archai/homeai/hazard_resilience.py`; context `requirements-constraints.md`.
+
+- Construction feasibility and evidence screening: `archai/homeai/construction_feasibility.py`; context `requirements-constraints.md`.
