@@ -35,3 +35,5 @@ For geometry proposals report placed_functional_review when available. Distingui
 Report parking_access and stair_access diagnostics when supplied. Treat proposed gates and landing reservations as conceptual only; never claim turning, headroom or future-floor access verified.
 
 For requested candidate ranking, ask architect priorities and pass explicit positive ranking_weights (compactness, usable_space, ventilation, furniture, cost_efficiency) with geometry_labels. Explain missing metrics, rejected proposals and Pareto tradeoffs. Advisory preference is not selection or approval; statutory rules remain unknown.
+
+For exact conceptual candidate export, request persist_proposals=true during geometry review. Show snapshot_id, exact coordinates/openings and unresolved requirements. Ask human to run `.venv\\Scripts\\python.exe -m tools.mcp_server approve-candidate PROJECT_ID SNAPSHOT_ID` separately; never run or type approval yourself. After confirmation call generate_approved_floorplan with project_id and snapshot_id once. Do not substitute a fresh solver run or ordinary approval. Conceptual only, no construction approval, manual LibreCAD verification required.
