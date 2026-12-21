@@ -82,6 +82,36 @@ class ContextInput(InputModel):
     site_exposure: dict | None = None
     site_program: dict | None = None
 
+class FurnitureInput(InputModel):
+    id: str
+    kind: Literal["bed","sofa","table","wardrobe","counter","toilet","basin","shower","kitchen_counter","fridge"]
+    width: float = Field(gt=0)
+    length: float = Field(gt=0)
+
+class VehicleInput(InputModel):
+    width: float = Field(gt=0, description="Vehicle plus required lateral clearance")
+    length: float = Field(gt=0, description="Vehicle plus required longitudinal clearance")
+
+class StairInput(InputModel):
+    height_ft: float = Field(gt=0)
+    kind: Literal["straight","L","U"]
+    width_ft: float = Field(gt=0)
+    max_riser_ft: float = Field(gt=0)
+    tread_ft: float = Field(gt=0)
+    landing_ft: float = Field(gt=0)
+
+class FunctionalBrief(InputModel):
+    furniture: list[FurnitureInput] | None = Field(default=None, max_length=20)
+    clearance_ft: float | None = Field(default=None, gt=0)
+    vehicles: list[VehicleInput] | None = Field(default=None, max_length=20)
+    stair: StairInput | None = None
+
+    @model_validator(mode="after")
+    def check_clearance(self):
+        if self.furniture and self.clearance_ft is None:
+            raise ValueError("Supply furniture clearance")
+        return self
+
 class DimensionOption(InputModel):
     room_id: str
     mode: Literal["fixed", "flexible", "automatic"]
@@ -194,13 +224,18 @@ def revise_requirements(project_id: str, edits: list[dict]) -> dict:
         return state
 
 
-def review_room_dimensions(project_id: str, options: list[DimensionOption]) -> dict:
+def review_room_dimensions(project_id: str, options: list[DimensionOption],
+                           functional_briefs: dict[str, FunctionalBrief] | None = None,
+                           gross_allowance_fraction: float | None = None,
+                           outdoor_room_ids: list[str] | None = None) -> dict:
     """Read-only dimension alternatives. Preferred sizes are architect/AI proposals,
     not standards. Fixed sizes stay unchanged; flexible/automatic ranges must be
     explicitly supplied. No saving, solver execution or approval."""
     from copy import deepcopy
     from tools.layout_alternatives import assess_feasibility
     from archai.homeai.client_planning import assess_client_program
+    from archai.homeai.functional_review import assess_functions, candidate_cost
+    briefs = {rid: brief.model_dump(exclude_none=True) for rid, brief in (functional_briefs or {}).items()}
     with project_session(project_id) as (projects, interview):
         request = deepcopy(interview.request)
         rooms = request.get("rooms")
@@ -241,11 +276,17 @@ def review_room_dimensions(project_id: str, options: list[DimensionOption]) -> d
             args = dict(request, rooms=candidate)
             feasibility = assess_feasibility(args)
             planning = assess_client_program(candidate, interview.context)
+            functions = assess_functions(candidate, briefs)
+            cost = candidate_cost(candidate, interview.context.get("budget"),
+                                  gross_allowance_fraction, outdoor_room_ids or ())
             candidates.append(dict(label=label, rooms=candidate, feasibility=feasibility,
-                                   client_planning=planning))
+                                   client_planning=planning, functional_review=functions,
+                                   candidate_cost=cost,
+                                   knowledge_conflicts=DesignKnowledge().check(args),
+                                   scheduled_area_sqft=sum(r["width"]*r["length"] for r in candidate)))
         return dict(candidates=candidates, saved=False, approved=False,
-                    limitations=["Necessary area checks only; no packing, furniture clearance, parking, stair or code verification.",
-                                 "Budget uses supplied gross area, not measured candidate footprint.",
+                    limitations=["Area and optional functional screening only; no actual layout, access, ventilation or code verification.",
+                                 "Legacy budget uses supplied gross area; candidate_cost is a separate lower bound or explicit allowance scenario. Outdoor exclusions affect candidate cost only.",
                                  "No automatic selection; architect must explicitly save chosen dimensions."])
 
 
