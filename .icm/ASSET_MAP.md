@@ -112,3 +112,7 @@ The following categories appear to be absent or under-represented (based on dire
 
 ## Furniture integration
 `archai/layout/furniture_assets.py:render_furniture` automatically selects explicitly catalog-labelled top/plan-view furniture only; front/elevation/unidentified entries excluded. Native size and actual rotated bounds must fit existing optimizer footprint. Missing/incompatible assets use procedural fallback. No orientation metadata was changed without visual evidence. Runtime and LibreCAD verification pending.
+
+
+## Service asset integration
+`archai/layout/service_assets.py:ServiceAssetRenderer` is called by electrical/plumbing DXF exporters. Only explicit architectural plan-view classifications and known mm units qualify; schematic libraries excluded. Electrical symbols uniformly fit existing marker envelope; plumbing native size must match reserved footprint. Fallback retains existing symbols. No asset metadata changed. Export reports include asset_rendering; rejected imports may leave unused definitions and source drawing may already contain licensed assets. Runtime/visual verification pending.
