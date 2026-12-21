@@ -149,3 +149,5 @@ Generated DXF/SVG/JSON / reports → `output/<NN>_<type>_<plot>_<facing>/` (mana
 - Architect-controlled room dimensions and MCP input validation: `tools/mcp_server.py:review_room_dimensions`, `RequestInput`, `RoomInput`; context `agent-ai-tools.md`.
 
 - Functional pre-layout screening: `archai/homeai/functional_review.py:assess_functions`, `candidate_cost`; exposed by `tools/mcp_server.py:review_room_dimensions`; context `agent-ai-tools.md`.
+
+- Read-only solver diagnostics for dimension alternatives: `tools/geometry_review.py:review_geometry`, MCP `review_room_dimensions` optional geometry_labels; context `agent-ai-tools.md`.
