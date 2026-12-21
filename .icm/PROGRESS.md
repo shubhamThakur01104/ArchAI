@@ -149,3 +149,8 @@
 
 ## Annotation collision follow-up
 User confirmed Draft Mode off restores readable text in benchmark 68. Remaining visual defects: labels overlap bed, dimensions cross openings, weak wall hierarchy. Master exporter contains bounded obstacle-aware annotation search and LWDISPLAY enabled; 6b141db wires furniture bounds and opening/swing bounds from drawing_pipeline.py. Dense-room fallback and omitted redundant dimensions require review; native dimensions retain decimal-foot style, viewer suffix rendering pending. Runtime and manual acceptance pending. User pulls code and opens LibreCAD; Claude only tests and generates files.
+
+
+## CAD asset loader (2026-12-21)
+- Branch feature/cad-asset-loader: implemented catalog lookup, native DXF block import, feet normalization, explicit unitless scaling, reusable definitions, insertion transforms and bounds. Source commit 26b7a719806550263eb419e42de855ccd3439875.
+- No automatic furniture integration; verify asset orientation and licensing first. Runtime tests and LibreCAD acceptance deferred. Existing stabilization blockers remain unchanged.
