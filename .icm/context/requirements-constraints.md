@@ -58,3 +58,6 @@
 
 ## Construction feasibility
 `archai/homeai/construction_feasibility.py:assess_construction(project, evidence, additional_reviews, budget)` tracks project-specific reviews for soil, structure, foundation, materials, utilities, access, hazards, local regulations, future floors, basement and adjacent buildings. Optional cost estimate uses supplied gross area/rates. Baseline safety reviews cannot be removed by advisory overrides. Independent module; no automatic foundation selection or engineering approval.
+
+## Structural planning
+`archai/homeai/structural_planning.py:assess_structure(columns, beams, alignment_tolerance_ft, max_review_span_ft, future_floors, openings)` accepts caller-proposed floor-indexed column points, beam endpoint IDs and rectangular opening reservations. Reports centerline spans, alignment and coordination flags. Threshold is caller supplied and advisory. Always requires professional review; no actual structural load analysis or approval. Integration deferred.
