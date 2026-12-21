@@ -46,3 +46,6 @@
 
 ## Client programme foundation
 `archai/homeai/client_planning.py:assess_client_program` checks optional structured family, room priorities and INR gross-area budget context. Interview status includes questions, conflicts and alternatives; conflicts block approval. No automatic room changes, market rates or solver enforcement of preferences.
+
+`archai/homeai/site_program.py:assess_site_program` checks additional nonoverlapping parking/garden/courtyard/utility/future-stair reservations against caller-supplied plot, buildable and gross areas; optional interview context `site_program`. No geometric placement or structural certification.
+`archai/homeai/vastu.py:assess_vastu` evaluates traditional room-center sectors relative to bounding-box center; off/preferred/strict. Generator strict mode rejects selected layout before export, not a directional solve. `archai/homeai/layout_scoring.py:score_layout` supplies advisory weighted metrics to `tools/layout_alternatives.py:generate_layout_alternatives`. Existing ranking criteria take precedence.
