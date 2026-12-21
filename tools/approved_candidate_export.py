@@ -36,6 +36,18 @@ def export_selected_candidate(selection, request):
         raise ValueError("Missing approved opening checks")
     if len([s for s in specs if s["id"]=="main_entrance" and s["kind"]=="door"])!=1:
         raise ValueError("Missing unique entrance")
+    # Reproduce the deterministic opening policy for verification only.
+    # Never substitute regenerated openings for the approved snapshot.
+    from archai.layout.door_placement import place_doors
+    from archai.layout.entrance_placement import place_entrance
+    from archai.layout.window_placement import place_windows
+    expected_doors=place_doors(walls,intent["connections"],entrance_room=opts["entry_room_id"],
+        room_ids=[r["id"] for r in rooms],private_rooms=intent["private_rooms"],ensuite_owners=intent["ensuite_owners"])
+    expected_entry=place_entrance(rooms,walls,opts["entry_room_id"],opts["entrance_boundary"],pw,pl,existing_openings=expected_doors)
+    expected_windows=place_windows(rooms,walls,intent["window_requests"],
+        existing_openings=expected_doors+[expected_entry],blocked_sides=request.get("blocked_sides",()))
+    if specs!=expected_doors+[expected_entry]+expected_windows:
+        raise ValueError("Approved opening snapshot differs from current placement policy; fresh review required")
     cut=cut_openings(walls,specs)
     root=Path(__file__).resolve().parents[1]/"output"/"approved_candidates"
     root.mkdir(parents=True,exist_ok=True)
