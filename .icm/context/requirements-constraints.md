@@ -61,3 +61,6 @@
 
 ## Structural planning
 `archai/homeai/structural_planning.py:assess_structure(columns, beams, alignment_tolerance_ft, max_review_span_ft, future_floors, openings)` accepts caller-proposed floor-indexed column points, beam endpoint IDs and rectangular opening reservations. Reports centerline spans, alignment and coordination flags. Threshold is caller supplied and advisory. Always requires professional review; no actual structural load analysis or approval. Integration deferred.
+
+## Central planning review
+`archai/homeai/planning_coordinator.py:PlanningCoordinator.evaluate(project)` evaluates registered PlanningModule callbacks with explicit dependencies and common result status. `archai/homeai/planning_adapters.py:build_coordinator` registers nine domain adapters; project keys contain keyword arguments for the respective independent functions. Mandatory missing/failed/unknown results block screening. Structural review always remains outstanding in this phase. This is not the solver or a construction approval gate yet. No agent schema changes.
