@@ -195,3 +195,6 @@ User confirmed Draft Mode off restores readable text in benchmark 68. Remaining 
 
 ## Independent climate intelligence
 - `archai/homeai/climate_intelligence.py` 5c1534aa: editable climate advisory profiles, caller-supplied seasonal weather, orientation-aware wind alignment and missing-data flags. No weather lookup, airflow or thermal simulation, solver integration or tests.
+
+## Independent accessibility and hazard resilience
+- accessibility.py 32e6c356: configurable measured clearances and safety feature checks; missing evidence blocks acceptance. hazard_resilience.py 915210ce: seven baseline hazards, site evidence and engineering review tracking; no structural certification. Independent modules, integration and runtime verification pending. No tests or drawings generated.
