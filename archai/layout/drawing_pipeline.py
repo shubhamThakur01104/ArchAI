@@ -24,6 +24,10 @@ def build_drawing(plot_width, plot_length, rooms, output_dir, *, entrance_room, 
     No building-code or continuous circulation certification is implied.
     """
     rooms=list(rooms)
+    connections=list(connections)
+    from archai.homeai.planning_rules import validate_access_graph
+    errors=validate_access_graph(rooms,connections,entrance_room,ensuite_owners)
+    if errors: raise ValueError('; '.join(errors))
     walls=generate_walls(rooms,plot_width,plot_length,allowed_bounds=allowed_bounds)
     if site_polygon is not None and any(not site_polygon.contains_rectangle(w['bounds']) for w in walls['walls']):
         raise ValueError('Physical wall outside survey buildable region')
