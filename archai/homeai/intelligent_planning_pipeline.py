@@ -14,7 +14,7 @@ from ..layout.opening_geometry import cut_openings
 
 def plan_candidates(rooms, requirements, *, solver_options, feasibility_inputs,
                     rules, jurisdiction=None, plot_geometry=None, blocked_sides=(),
-                    weights=None, generation_options=None):
+                    weights=None, generation_options=None, geometry_only=False):
     """Return conceptual proposals; required checks are fixed, not caller flags."""
     rooms=deepcopy(list(rooms)); requirements=deepcopy(list(requirements))
     rules=deepcopy(list(rules)); opts=deepcopy(solver_options)
@@ -35,7 +35,7 @@ def plan_candidates(rooms, requirements, *, solver_options, feasibility_inputs,
                 construction_approval=False)
     if not compiled["ready_for_solver"] or feasibility["status"]!="necessary_checks_passed":
         return report
-    if not rules: return report
+    if not rules and not geometry_only: return report
     generated=generate_candidates(rooms,requirements,solver_options=opts,**(generation_options or {}))
     report["generation"]=generated
     required=["requirements","dimensions","overlap","physical_geometry","internal_openings",
@@ -82,5 +82,6 @@ def plan_candidates(rooms, requirements, *, solver_options, feasibility_inputs,
         evaluated.append(dict(id=proposal["id"],rooms=placed,checks=checks,metrics=metrics,openings=openings,issues=issues))
     report["validation"]=evaluated
     report["optimization"]=optimize_candidates(evaluated,required_checks=required,weights=weights)
-    report["status"]="conceptual_proposals_ready" if report["optimization"]["recommended_id"] else "review_required"
+    report["status"]="conceptual_proposals_ready" if report["optimization"]["recommended_id"] and not geometry_only else "review_required"
+    report["geometry_only"]=geometry_only
     return report
