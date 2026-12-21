@@ -1,4 +1,4 @@
-"""Session-local, opt-in planning commands; never export CAD."""
+"""Session-local planning commands and explicit conceptual CAD export."""
 import json
 from copy import deepcopy
 from secrets import token_hex, compare_digest
@@ -12,6 +12,7 @@ class IntelligentPlanningSession:
         self.token=None
         self.report=None
         self.selection=None
+        self.phase=None
 
     def command(self, command, *, knowledge_revision):
         action, _, payload=command.strip().partition(" ")
@@ -30,6 +31,7 @@ class IntelligentPlanningSession:
             self.request=deepcopy(request)
             self.revision=knowledge_revision
             self.token=token_hex(8)
+            self.phase="run"
             return {"status":"awaiting_review","request":deepcopy(request),
                     "next_command":"/planning run "+self.token,
                     "notice":"Conceptual only. Confirm all inputs and applicable rules; no CAD export."}
@@ -37,7 +39,7 @@ class IntelligentPlanningSession:
             self.clear()
             return {"status":"prepare_required"}
         if action=="run":
-            if self.token is None or not compare_digest(payload,self.token):
+            if self.phase!="run" or self.token is None or not compare_digest(payload,self.token):
                 return {"status":"approval_required"}
             self.token=None
             self.report=None
@@ -50,6 +52,7 @@ class IntelligentPlanningSession:
                        "openings":c["candidate"]["openings"]}
                       for c in ranking.get("eligible",[]) if c["score"] is not None]
             self.token=token_hex(8) if eligible else None
+            self.phase="select" if eligible else None
             return {"status":self.report["status"],"feasibility":self.report["feasibility"],
                     "compiled":self.report["compiled"],"eligible":eligible,
                     "rejected":ranking.get("rejected",[]),
@@ -60,10 +63,18 @@ class IntelligentPlanningSession:
                     "construction_approval":False}
         if action=="select":
             cid, _, code=payload.partition(" ")
-            if self.report is None or self.token is None or not compare_digest(code,self.token):
+            if self.phase!="select" or self.report is None or self.token is None or not compare_digest(code,self.token):
                 return {"status":"approval_required"}
             from archai.homeai.candidate_selection import select_candidate
             self.selection=select_candidate(self.report["optimization"]["ranking"],cid,client_approved=True)
+            self.token=token_hex(8)
+            self.phase="export"
+            return {"status":"conceptual_selection_saved","candidate_id":cid,"construction_approval":False,"cad_exported":False,"next_command":"/planning export "+self.token}
+        if action=="export":
+            if self.phase!="export" or self.selection is None or self.token is None or not compare_digest(payload,self.token):
+                return {"status":"approval_required"}
             self.token=None
-            return {"status":"conceptual_selection_saved","candidate_id":cid,"construction_approval":False,"cad_exported":False}
+            self.phase=None
+            from tools.approved_candidate_export import export_selected_candidate
+            return export_selected_candidate(self.selection,self.request)
         return {"status":"unknown_command"}
