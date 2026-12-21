@@ -117,3 +117,5 @@ Generated DXF/SVG/JSON / reports → `output/<NN>_<type>_<plot>_<facing>/` (mana
 - Construction feasibility and evidence screening: `archai/homeai/construction_feasibility.py`; context `requirements-constraints.md`.
 
 - Conceptual structural grid and opening coordination: `archai/homeai/structural_planning.py`; context `requirements-constraints.md`.
+
+- Central planning orchestration and domain adapters: `archai/homeai/planning_coordinator.py`, `archai/homeai/planning_adapters.py`; context `requirements-constraints.md`.
