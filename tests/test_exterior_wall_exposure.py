@@ -62,11 +62,11 @@ class TestExteriorWallExposure:
 
         # External footprint: clear room plus wall thickness on all four sides.
         minx, minz, maxx, maxz = _bbox(walls["exterior_walls"])
-        assert abs((minx - ROOM_X) - WALL_THICKNESS_EXTERIOR) < 1e-9, \
+        assert abs((ROOM_X - minx) - WALL_THICKNESS_EXTERIOR) < 1e-9, \
             "West wall must sit on the outside of the room edge"
         assert abs((maxx - (ROOM_X + ROOM_W)) - WALL_THICKNESS_EXTERIOR) < 1e-9, \
             "East wall must sit on the outside of the room edge"
-        assert abs((minz - ROOM_Z) - WALL_THICKNESS_EXTERIOR) < 1e-9, \
+        assert abs((ROOM_Z - minz) - WALL_THICKNESS_EXTERIOR) < 1e-9, \
             "South wall must sit on the outside of the room edge"
         assert abs((maxz - (ROOM_Z + ROOM_L)) - WALL_THICKNESS_EXTERIOR) < 1e-9, \
             "North wall must sit on the outside of the room edge"
@@ -102,28 +102,12 @@ class TestExteriorWallExposure:
         """Exterior walls must extend away from the room into open air,
         not overlap the room interior."""
         walls = generate_walls(_single_room(), PLOT_W, PLOT_L)
-        wall_pts = [v for poly in walls["exterior_walls"] for v in poly]
-
-        # Room interior corners must not be covered by wall polygons.
-        room_corners = [
-            (ROOM_X, ROOM_Z),
-            (ROOM_X + ROOM_W, ROOM_Z),
-            (ROOM_X + ROOM_W, ROOM_Z + ROOM_L),
-            (ROOM_X, ROOM_Z + ROOM_L),
-        ]
-        for corner in room_corners:
-            for wall in walls["exterior_walls"]:
-                assert corner not in wall, (
-                    f"Room corner {corner} is part of an exterior wall polygon {wall}; "
-                    "exterior walls were placed inside the clear room"
-                )
-
-        # Wall polygons must lie outside the room rectangle.
+        # Boundary contact is valid; positive-area intrusion is not.
         for wall in walls["exterior_walls"]:
-            xs = [p[0] for p in wall]
-            zs = [p[1] for p in wall]
-            assert min(xs) >= ROOM_X - 1e-9 and max(xs) <= ROOM_X + ROOM_W + 1e-9
-            assert min(zs) >= ROOM_Z - 1e-9 and max(zs) <= ROOM_Z + ROOM_L + 1e-9
+            x,z,X,Z = _bbox([wall])
+            overlap_x = min(X, ROOM_X+ROOM_W)-max(x, ROOM_X)
+            overlap_z = min(Z, ROOM_Z+ROOM_L)-max(z, ROOM_Z)
+            assert overlap_x <= 1e-9 or overlap_z <= 1e-9
 
     def test_single_room_dxf_has_exterior_wall_geometry(self, tmp_path):
         """DXF must contain actual wall polygons on WALLS_EXTERIOR."""
@@ -138,14 +122,14 @@ class TestExteriorWallExposure:
 
         doc = ezdxf.readfile(str(dxf_path))
         msp = doc.modelspace()
-        ext = list(msp.query("LWPOLYLINE[layer=='WALLS_EXTERIOR']"))
-        assert len(ext) == 4, f"Expected 4 exterior wall polylines in DXF, got {len(ext)}"
+        ext = list(msp.query("LINE[layer=='WALLS_EXTERIOR']"))
+        assert len(ext) == 8, f"Expected inner and outer rectangular outlines, got {len(ext)}"
 
-        interior = list(msp.query("LWPOLYLINE[layer=='WALLS_INTERIOR']"))
+        interior = list(msp.query("LINE[layer=='WALLS_INTERIOR']"))
         assert len(interior) == 0, f"Expected 0 interior walls in DXF, got {len(interior)}"
 
         # External envelope from the DXF itself must be 13.5 x 15.5.
-        pts = [tuple(p[:2]) for poly in ext for p in poly.get_points("xy")]
+        pts = [(p.x,p.y) for line in ext for p in (line.dxf.start,line.dxf.end)]
         xs = [p[0] for p in pts]
         zs = [p[1] for p in pts]
         assert abs((max(xs) - min(xs)) - 13.5) < 1e-9
