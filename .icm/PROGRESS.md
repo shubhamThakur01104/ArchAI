@@ -207,3 +207,6 @@ User confirmed Draft Mode off restores readable text in benchmark 68. Remaining 
 
 ## Central integration phase 1
 - planning_coordinator.py 2a262366: explicit module registry, dependency ordering, common pass/fail/unknown contract, mandatory blockers and advisory results. planning_adapters.py 65f1a1a3: nine adapters for hazard, construction, structure, rules, accessibility, site programme, daylight, climate and Vastu. Structural review intentionally remains unresolved; no construction approval. Remaining modules, canonical project schema, evidence validation, solver and agent integration pending. No tests or DXFs.
+
+## Central integration phase 2
+- planning_adapters.py 47b3e6a: remaining six domain adapters registered (plot, client, budget, access graph, ventilation, score). project_model.py 5f52861: common room schedule/placed geometry, opening, access and location inputs with conflicting override rejection. All 15 adapter registrations present; no runtime verification. Location evidence retrieval, complete canonical validation, solver/agent integration and conflict resolution pending.
