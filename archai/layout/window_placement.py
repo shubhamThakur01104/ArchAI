@@ -4,7 +4,7 @@ from archai.layout.opening_geometry import cut_openings, intersection
 
 EPS=1e-7
 
-def place_windows(rooms, walls_data, requests, *, existing_openings=(), end_clearance_ft=0.5, separation_ft=0.5, exterior_clearance_ft=1.0):
+def place_windows(rooms, walls_data, requests, *, existing_openings=(), end_clearance_ft=0.5, separation_ft=0.5, exterior_clearance_ft=1.0, blocked_sides=()):
     """Requests map room IDs to widths in feet. Return new opening specs only.
 
     Uses original uncut walls. Exterior clearance is a geometric screening
@@ -12,6 +12,8 @@ def place_windows(rooms, walls_data, requests, *, existing_openings=(), end_clea
     """
     if not all(isfinite(v) and v>0 for v in (end_clearance_ft,separation_ft,exterior_clearance_ft)):
         raise ValueError('Invalid clearances')
+    blocked_sides=set(blocked_sides)
+    if blocked_sides-{'north','south','east','west'}: raise ValueError('Unknown blocked facade')
     rects={str(r['id']):(float(r['x']),float(r['z']),float(r['x'])+float(r['width']),float(r['z'])+float(r['length'])) for r in rooms}
     if len(rects)!=len(rooms) or any(not all(map(isfinite,b)) or b[2]<=b[0] or b[3]<=b[1] for b in rects.values()): raise ValueError('Invalid rooms')
     existing=list(existing_openings); specs=[]
@@ -31,6 +33,7 @@ def place_windows(rooms, walls_data, requests, *, existing_openings=(), end_clea
                 if abs(Z-b)<EPS: sides.append((x,X,a,A,(x,z-c,X,z),'south'))
                 if abs(z-B)<EPS: sides.append((x,X,a,A,(x,Z,X,Z+c),'north'))
             for start,end,lo,hi,probe,side in sides:
+                if side in blocked_sides: continue
                 vertical=side in ('west','east'); axis=1 if vertical else 0
                 intervals=[(max(start,lo)+end_clearance_ft,min(end,hi)-end_clearance_ft)]
                 blockers=[q['bounds'] for q in walls_data['walls'] if q['id']!=wall['id']]+list(rects.values())

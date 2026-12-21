@@ -12,7 +12,7 @@ QUESTIONS = {
     "setbacks": "What north, south, east and west setbacks apply? Confirm zero only for a conceptual no-setback design.",
 }
 OPTIONAL = {"required_adjacencies", "forbidden_adjacencies", "opening_width_ft", "conceptual_design_mode"}
-CONTEXT = {"occupants", "floors", "parking", "kitchen_style", "accessibility", "vastu", "ventilation", "budget", "future_expansion"}
+CONTEXT = {"occupants", "floors", "parking", "kitchen_style", "accessibility", "vastu", "ventilation", "budget", "future_expansion", "family", "room_priorities", "site_exposure", "site_program"}
 
 
 class RequirementsInterview:
@@ -100,12 +100,20 @@ class RequirementsInterview:
                 errors.extend(feasibility["errors"])
             except (ValueError, TypeError, KeyError) as exc:
                 errors.append(str(exc))
+        client_planning=None
+        try:
+            from archai.homeai.client_planning import assess_client_program
+            client_planning=assess_client_program([room for room in rooms if isinstance(room,dict)],self.context)
+            questions.extend(client_planning['questions'])
+            errors.extend(client_planning['conflicts'])
+        except (ValueError,TypeError,KeyError) as exc:
+            errors.append(str(exc))
         ready=not (questions or errors or self.unresolved)
         if ready and self.token is None:
             self.token=uuid4().hex[:8]
         return dict(success=True,ready=ready,approved=self.approved,request=deepcopy(r),
                     context=deepcopy(self.context),questions=list(dict.fromkeys(questions)),
-                    errors=errors,feasibility=feasibility,unresolved=list(self.unresolved),approval_code=self.token if ready else None)
+                    errors=errors,feasibility=feasibility,client_planning=client_planning,unresolved=list(self.unresolved),approval_code=self.token if ready else None)
 
     def confirm(self, text):
         if self.token and text.strip()==f"approve {self.token}" and self.status()["ready"]:

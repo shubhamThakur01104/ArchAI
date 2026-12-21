@@ -1,5 +1,6 @@
 """Derive drawing inputs from solved physical partitions."""
 from .wall_generator import generate_walls
+from archai.homeai.planning_rules import zone, can_connect, can_transit, validate_access_graph
 
 
 def _is_private_room(rid: str, by_id: dict) -> bool:
@@ -22,7 +23,7 @@ def _build_door_connections(rooms, plot_width, plot_length, walls, entrance_room
     by_id = {r['id']: r for r in rooms}
     owners = dict(ownership or {})
     private = {rid for rid, r in by_id.items()
-               if any(t in r['type'].lower() for t in ('bed', 'bath', 'toilet'))}
+               if zone(r) in ('private','sanitary')}
     public = [rid for rid in by_id if rid not in private and rid not in owners]
 
     entry = entrance_room or next((rid for rid in public if by_id[rid]['type'] in
@@ -48,23 +49,8 @@ def _build_door_connections(rooms, plot_width, plot_length, walls, entrance_room
         ) or "bed" not in by_id[owner]["type"].lower():
             raise ValueError("Invalid ensuite ownership")
 
-    def kind(rid):
-        return by_id[rid]["type"].lower()
-
-    def hub(rid):
-        return any(t in kind(rid) for t in ("living", "corridor", "lobby", "foyer", "hallway", "passage"))
-
-    def allowed(a, b):
-        if a in owners or b in owners:
-            return all(owners.get(r, other) == other for r, other in ((a,b),(b,a)))
-        if a in private and b in private:
-            return False
-        if a in private or b in private:
-            p, other = (a,b) if a in private else (b,a)
-            if "kitchen" in kind(other):
-                return False
-            return hub(other)
-        return True
+    def allowed(a,b):
+        return can_connect(a,b,by_id,owners)
 
     # Each partition contributes at most one undirected candidate per room pair.
     spans = {}
@@ -85,7 +71,7 @@ def _build_door_connections(rooms, plot_width, plot_length, walls, entrance_room
             candidates = []
             for (a,b), span in spans.items():
                 for u,v in ((a,b),(b,a)):
-                    if u in reached and v in remaining:
+                    if u in reached and v in remaining and (can_transit(by_id[u]) or owners.get(v)==u):
                         candidates.append((-span,u,v))
             if not candidates:
                 raise ValueError("No privacy-safe physical door network for: "+", ".join(sorted(remaining)))
@@ -95,6 +81,8 @@ def _build_door_connections(rooms, plot_width, plot_length, walls, entrance_room
             remaining.remove(v)
     if reached != set(by_id):
         raise ValueError("Unreachable rooms: "+", ".join(sorted(set(by_id)-reached)))
+    errors=validate_access_graph(rooms,connections,entry,owners)
+    if errors: raise ValueError('; '.join(errors))
     return connections
 
 
@@ -106,7 +94,7 @@ def plan_drawing_inputs(rooms, plot_width, plot_length, *, entrance_room=None,
     by_id = {r['id']: r for r in rooms}
     owners = dict(ownership or {})
     private = {rid for rid, r in by_id.items()
-               if any(t in r['type'].lower() for t in ('bed', 'bath', 'toilet'))}
+               if zone(r) in ('private','sanitary')}
     public = [rid for rid in by_id if rid not in private and rid not in owners]
 
     entry = entrance_room or next((rid for rid in public if by_id[rid]['type'] in
@@ -131,7 +119,7 @@ def plan_drawing_inputs(rooms, plot_width, plot_length, *, entrance_room=None,
 
     by_id = {r['id']: r for r in rooms}
     private = {rid for rid, r in by_id.items()
-               if any(t in r['type'].lower() for t in ('bed', 'bath', 'toilet'))}
+               if zone(r) in ('private','sanitary')}
 
     windows = {}
     furniture = []

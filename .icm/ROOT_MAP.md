@@ -56,14 +56,18 @@ Load only context documents relevant to the request. Context filenames below are
 |---------|-----------|-------------|
 | AI agent + tool integration | `agent-ai-tools.md` | `agent.py`, `tools/registry.py` |
 | Architectural knowledge | `requirements-constraints.md` | `tools/design_knowledge.py`, `design_knowledge/README.md` |
+| Client family and budget programme | `requirements-constraints.md` | `archai/homeai/client_planning.py` |
+| Ventilation screening | `openings-entrances.md` | `archai/layout/ventilation_analysis.py` |
 | Requirements interview and approval | `requirements-constraints.md` | `tools/requirements_interview.py`, `agent.py` |
 | Feasibility and alternatives | `requirements-constraints.md` | `tools/layout_alternatives.py` |
 | Automatic correction | `requirements-constraints.md` | `tools/design_correction.py` |
 | Project memory and revisions | `requirements-constraints.md` | `tools/project_memory.py`, `tools/design_revision.py` |
 | Unified project generation | `drawing-exports.md` | `tools/unified_project.py` |
+| Residential access planning policy | `circulation-accessibility.md` | `archai/homeai/planning_rules.py` |
 | Architectural rule verification | `geometry-validation.md` | `archai/layout/rule_verification.py` |
 | Requirements & constraints | `requirements-constraints.md` | `archai/homeai/constraint_schema.py` |
 | Layout solver & topology | `layout-solver-topology.md` | `archai/layout/solver.py`, `topology_generator.py` |
+| Universal plot geometry | `walls-setbacks-spacing.md` | `archai/homeai/plot_geometry.py` |
 | Walls, setbacks, room spacing | `walls-setbacks-spacing.md` | `archai/layout/wall_generator.py` |
 | Geometry validation | `geometry-validation.md` | `archai/layout/validator.py` |
 | Circulation & accessibility | `circulation-accessibility.md` | `archai/layout/drawing_intent.py`, `archai/layout/circulation_analysis.py` |
@@ -97,3 +101,25 @@ Generated DXF/SVG/JSON / reports → `output/<NN>_<type>_<plot>_<facing>/` (mana
 | Requirements → Architecture | "Prepare requirements" or "I have a new feature idea" | `.icm/workflows/requirements_to_architecture/CONTRACT.md` | Yes (2 checkpoints) |
 
 **All other requests** route to interactive chat with selective context loading — no workflow overhead.
+
+### Additional planning entry points
+- Vastu and alternative scoring: `archai/homeai/vastu.py`, `archai/homeai/layout_scoring.py`, `tools/layout_alternatives.py`; context `requirements-constraints.md`.
+- Outdoor and future reservations: `archai/homeai/site_program.py`; context `requirements-constraints.md`.
+
+- Configurable rule evaluation: `archai/homeai/rule_engine.py`; persistence and retirement: `tools/design_knowledge.py`; context `requirements-constraints.md`.
+
+- Daylight/solar screening: `archai/homeai/daylight_solar.py`; context `openings-entrances.md`.
+
+- Climate-sensitive design and seasonal wind screening: `archai/homeai/climate_intelligence.py`; context `openings-entrances.md`.
+
+- Accessibility and disaster resilience: `archai/homeai/accessibility.py`, `archai/homeai/hazard_resilience.py`; context `requirements-constraints.md`.
+
+- Construction feasibility and evidence screening: `archai/homeai/construction_feasibility.py`; context `requirements-constraints.md`.
+
+- Conceptual structural grid and opening coordination: `archai/homeai/structural_planning.py`; context `requirements-constraints.md`.
+
+- Central planning orchestration and domain adapters: `archai/homeai/planning_coordinator.py`, `archai/homeai/planning_adapters.py`; context `requirements-constraints.md`.
+
+- Shared project input normalization: `archai/homeai/project_model.py:prepare_project`; central entry `planning_adapters.evaluate_project`; context `requirements-constraints.md`.
+
+- Location evidence and hazard inputs: `archai/homeai/location_intelligence.py:assess_location`; integration `planning_adapters.evaluate_project`; context `requirements-constraints.md`.

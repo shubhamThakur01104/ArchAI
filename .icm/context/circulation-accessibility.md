@@ -28,3 +28,5 @@
 - Previous integration run failed on mirrored door pairs. Commit f1f9d81 implements unique public-first tree and ensuite ownership checks; CASE A rerun and actual DXF door inspection pending.
 - Do not equate solver adjacency or sampled circulation with actual door connectivity. Verify selected and physically cut openings separately.
 - No code-level compliance verification for accessibility standards (e.g. ADA/EN), only geometric transit checks
+## Shared residential access policy
+`archai/homeai/planning_rules.py:zone`, `can_connect`, `can_transit`, `validate_access_graph` distinguish public hubs, bedrooms, sanitary rooms, kitchens and service rooms. `drawing_intent.py:_build_door_connections` uses these policies and validates the resulting graph. Existing solver calls drawing intent before accepting a candidate, so invalid access is rejected before export. Shared wall adjacency is not prohibited by door rules. No statutory accessibility certification or topology scoring changes; runtime verification pending.

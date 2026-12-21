@@ -169,3 +169,47 @@ User confirmed Draft Mode off restores readable text in benchmark 68. Remaining 
 ## Visual stabilization (2026-12-21)
 - Dark electrical/plumbing layer palettes, shorter electrical labels, inward wall marker offset, room label fallback kept inside room, plumbing reuse of existing architectural fixtures and narrower door obstacles, board conflict diagnostics implemented on fix/visual-stabilization. White-background rule explicit.
 - Runtime and LibreCAD retest pending. Layout compactness/setback policy, actual asset collection, imported block color normalization, annotation collision guarantees and engineered routing remain open. Reused fixture access and dimensions require review; kitchen counter sink position assumes procedural geometry.
+
+## Universal plot geometry foundation
+- Branch feature/universal-plot-geometry; source commit 90acf848c49ee31f854f4bc99e96d2f07d216b82. Simple concave/convex survey polygons, validation, area, road edge metadata, north bearings, implicit edge-specific setback and footprint checks. No dependencies added.
+- Module exists; not integrated or runtime verified. Explicit buildable envelope/area, boundary-touch policy, solver and CAD integration remain next within Batch 1. No tests or sample drawings generated.
+
+## Survey plot integration update
+- feature/universal-plot-geometry: grid area lower bound and largest aligned envelope (5e1e06de); native survey DXF (00fe1ef9); physical wall check (3c5a278f); Python generator integration (56ebf26c). No new dependencies, tests or samples.
+- Integrated source only, runtime unverified. Conservative single rectangular building envelope inside irregular plot, not full polygon-native room optimization. Road access requires manual verification; previews remain rectangular, survey DXF authoritative. Exact setback offset, zero-contact policy, agent schema and multiple envelope alternatives remain open.
+
+## Client and ventilation foundation
+- Same feature branch: client programme checks integrated into interview approval (6882b51, f97936d); ventilation screening module (a1d7e0b), blocked facade filtering and drawing report integration. Existing fixed windows are not assumed openable. No airflow/daylight certification, courtyard solver, multi-window placement or agent exposure schema yet. Budget is caller-supplied gross-area estimate, not BOQ. Runtime and LibreCAD verification deferred; no tests or sample outputs.
+
+## Architectural planning intelligence foundation
+- Shared residential access policy af93f215; drawing feasibility integration fda52373. Prevent kitchen/service/private transit, require hub access to bedrooms/common baths, preserve explicit ensuite ownership and validate graph reachability. Existing solver candidate acceptance already invokes drawing intent. No numerical CP-SAT changes, configurable overrides, accessibility dimensions or ventilation-aware topology yet. No tests or samples generated; runtime pending.
+
+## Directional and multi-criteria planning increment
+- Vastu assessment 05e698a9, layout scoring 5271729c, alternatives a3d304fb, Python generator ea15061f, site reservation screening 7c6688ae and interview integration 34709624/1b9079b3. Optional traditional directional rules, strict post-solve rejection, weighted advisory metrics and outdoor/future area checks. No solver objective changes, no actual parking/courtyard placement, no regulatory engine or agent schema integration. No tests or drawings generated; runtime unverified.
+
+## Independent configurable rule evaluator
+- `archai/homeai/rule_engine.py` f97471d: declarative active snapshot validation and evaluation of dimension, area, access and openable area rules; required unknown evidence blocks acceptance. Existing DesignKnowledge owns persistent proposals and retirement; adapter pending. No runtime tests, solver integration or regulatory data. User requests independent modules before integration.
+
+## Independent daylight and solar screening
+- `archai/homeai/daylight_solar.py` 055ee8fd: approximate solar altitude/azimuth, facade exposure samples, supplied angular obstruction screening, glazing/floor ratio and missing evidence flags. No lux, heat-load simulation, legal thresholds or solver integration. No tests or DXFs generated.
+
+## Independent climate intelligence
+- `archai/homeai/climate_intelligence.py` 5c1534aa: editable climate advisory profiles, caller-supplied seasonal weather, orientation-aware wind alignment and missing-data flags. No weather lookup, airflow or thermal simulation, solver integration or tests.
+
+## Independent accessibility and hazard resilience
+- accessibility.py 32e6c356: configurable measured clearances and safety feature checks; missing evidence blocks acceptance. hazard_resilience.py 915210ce: seven baseline hazards, site evidence and engineering review tracking; no structural certification. Independent modules, integration and runtime verification pending. No tests or drawings generated.
+
+## Independent construction feasibility
+- construction_feasibility.py dcbd3fe: project-scoped evidence checklist, construction system and future floors, basement/neighbor review, optional preliminary cost screening. No engineering design or certification. Location-specific hazard data retrieval remains pending. No tests or DXFs.
+
+## Independent structural planning
+- `archai/homeai/structural_planning.py` 72c9df2: conceptual column/beam centerline screening, vertical alignment, duplicate/isolated connections, optional advisory span threshold, rectangular opening conflicts and future-floor review. No automatic grid generation, load path verification, sizing or structural approval. Independent foundations now cover the current roadmap; integration and runtime verification remain pending. No tests or DXFs.
+
+## Central integration phase 1
+- planning_coordinator.py 2a262366: explicit module registry, dependency ordering, common pass/fail/unknown contract, mandatory blockers and advisory results. planning_adapters.py 65f1a1a3: nine adapters for hazard, construction, structure, rules, accessibility, site programme, daylight, climate and Vastu. Structural review intentionally remains unresolved; no construction approval. Remaining modules, canonical project schema, evidence validation, solver and agent integration pending. No tests or DXFs.
+
+## Central integration phase 2
+- planning_adapters.py 47b3e6a: remaining six domain adapters registered (plot, client, budget, access graph, ventilation, score). project_model.py 5f52861: common room schedule/placed geometry, opening, access and location inputs with conflicting override rejection. All 15 adapter registrations present; no runtime verification. Location evidence retrieval, complete canonical validation, solver/agent integration and conflict resolution pending.
+
+## Location intelligence
+- location_intelligence.py 6c6ea03: location-bound evidence, explicit provider callbacks, dates/scope/conflict screening; planning_adapters.py 1b11ba4 connects hazard inputs and mandatory location review. No live providers, source authentication, tests or DXFs. Runtime and adapter contracts require targeted verification.

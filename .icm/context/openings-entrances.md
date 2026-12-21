@@ -35,3 +35,11 @@
 - `drawing_pipeline.py:build_drawing()` integrates placement and physical cuts. Source inspected; end-to-end runtime and LibreCAD verification pending after stabilization.
 - Commit f1f9d81 replaces mirrored candidate pairs with unique selected connections, public-first reachability and ownership checks. Keep `place_doors` duplicate rejection; distinguish candidate adjacency from actual openings.
 - No building-code verification for egress width, sill heights, or fire-rated openings
+## Ventilation screening
+`ventilation_analysis.py:assess_ventilation` reports available window sides, known openable area from explicit metadata, unknowns and exhaust review. `place_windows` accepts blocked_sides; `build_drawing` accepts blocked_window_sides and opening_details. Defaults do not establish site exposure. No airflow simulation, daylight calculation, code thresholds or cross-ventilation solver constraints.
+
+## Daylight and solar screening
+`archai/homeai/daylight_solar.py:solar_position(latitude_deg,day_of_year,solar_hour)` uses apparent solar time. `assess_daylight` takes rooms, window specs, latitude, north angle, sample days/hours, optional per-window angular obstruction sectors and glazing details. Unknown obstruction/glazing data remains unknown. Direct sun samples are not daylight adequacy or heat-load estimates. Independent module; integration deferred.
+
+## Climate intelligence
+`archai/homeai/climate_intelligence.py:assess_climate` accepts climate zone, optional seasonal wind-from compass bearings, humidity percent, rainfall mm, outdoor temperature Celsius, window IDs/room IDs/cardinal sides, north angle and blocked sides. Override `profiles` to add/remove advisory recommendations or zones. Returns seasonal geometric exposure and review flags; not thermal or airflow certification. Independent module, integration deferred.

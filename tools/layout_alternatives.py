@@ -50,7 +50,7 @@ def assess_feasibility(request):
 def _signature(rooms):
     return tuple(sorted((r["id"],*(round(float(r[k]),2) for k in ("x","z","width","length"))) for r in rooms))
 
-def generate_layout_alternatives(request, count=3):
+def generate_layout_alternatives(request, count=3, *, vastu_mode='off', north_angle_deg=90, weights=None):
     if isinstance(count,bool) or not isinstance(count,int) or not 2<=count<=4:
         raise ValueError("Request 2 to 4 alternatives")
     preflight=assess_feasibility(request)
@@ -79,8 +79,13 @@ def generate_layout_alternatives(request, count=3):
         metrics=dict(missing_windows=len(report["missing_windows"]),collisions=len(report["collisions"]),
                      unplaced_furniture=len(report["furniture"]["unplaced"]),
                      auto_added_area_ft2=sum(r["width"]*r["length"] for r in result.get("auto_added_rooms",[])))
-        rank_key=[int(bool(report["requires_review"])),metrics["missing_windows"],metrics["collisions"],metrics["unplaced_furniture"],metrics["auto_added_area_ft2"]]
-        alternatives.append(dict(result=result,metrics=metrics,rank_key=rank_key,requires_review=report["requires_review"]))
+        from archai.homeai.layout_scoring import score_layout
+        scoring=score_layout(result['rooms'],report,(0,0,request['plot_width'],request['plot_length']),vastu_mode=vastu_mode,north_angle_deg=north_angle_deg,weights=weights)
+        if not scoring['accepted']:
+            attempt['vastu_rejected']=scoring['vastu']['violations']
+            continue
+        rank_key=[int(bool(report["requires_review"])),metrics["missing_windows"],metrics["collisions"],metrics["unplaced_furniture"],metrics["auto_added_area_ft2"],-(scoring["score"] or 0)]
+        alternatives.append(dict(result=result,metrics=metrics,scoring=scoring,rank_key=rank_key,requires_review=report["requires_review"]))
     alternatives.sort(key=lambda a:a["rank_key"])
     for i,a in enumerate(alternatives,1): a["rank"]=i
     return dict(success=bool(alternatives),requested_count=count,unique_count=len(alternatives),
