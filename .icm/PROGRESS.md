@@ -159,3 +159,8 @@ User confirmed Draft Mode off restores readable text in benchmark 68. Remaining 
 ## CAD furniture integration (2026-12-21)
 - feature/cad-furniture-integration based on feature/cad-asset-loader. Renderer de82c3248e2abcd0a7a5fdd78373b3f3840fdb44; pipeline integration 5d0d12ae8d7a73110c7b26b86e170f74a4cdbeb6. Existing optimizer unchanged. Plan-view selection, native size/footprint checks, fallback and per-item diagnostics implemented.
 - Actual CAD furniture availability blocked by unconfirmed plan-view orientation; no metadata guesses. License review required for imported definitions. No runtime tests or sample DXFs; SVG/HTML remain schematic.
+
+
+## CAD service integration (2026-12-21)
+- feature/cad-services-integration based on feature/cad-furniture-integration. Shared renderer 8dc1ee217eb1d7f84f371d581b63a08125a9b908; electrical exporter 1c7eacb686080c04f489726e3dad5d24db893e6c; plumbing exporter 0f2af15fdbc4b5b163e0b3caa94c6dfb8919c048. Existing planning/network contracts unchanged; asset diagnostics in export results.
+- Actual imported architectural assets pending catalog orientation/classification verification; schematic entries intentionally excluded. Native plumbing size and electrical marker envelope checks; no engineered routing, new dependencies, tests or sample DXFs. License review and LibreCAD acceptance pending.
