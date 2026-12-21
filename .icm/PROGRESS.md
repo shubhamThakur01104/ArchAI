@@ -198,3 +198,6 @@ User confirmed Draft Mode off restores readable text in benchmark 68. Remaining 
 
 ## Independent accessibility and hazard resilience
 - accessibility.py 32e6c356: configurable measured clearances and safety feature checks; missing evidence blocks acceptance. hazard_resilience.py 915210ce: seven baseline hazards, site evidence and engineering review tracking; no structural certification. Independent modules, integration and runtime verification pending. No tests or drawings generated.
+
+## Independent construction feasibility
+- construction_feasibility.py dcbd3fe: project-scoped evidence checklist, construction system and future floors, basement/neighbor review, optional preliminary cost screening. No engineering design or certification. Location-specific hazard data retrieval remains pending. No tests or DXFs.
