@@ -44,3 +44,6 @@
 - .claude/skills/architect/SKILL.md: user-invoked /architect; seven MCP tools; no shell, edits or alternate generators; local human approval and manual DXF acceptance.
 - .claude/skills/developer/SKILL.md: user-invoked /developer; existing ICM development and authorization rules. Switching mode does not authorize changes.
 - Skill allowed-tools is not a denylist. For technical isolation use a separate Claude Code session with locally verified deny permissions for shell, edits, delegation and other non-MCP tools; never use bypass-permissions. Do not overwrite existing user settings or hooks. Hard mode isolation and installed-version skill discovery remain unverified. Switching to developer in a restricted session requires exiting and starting a normal session.
+
+## Architect-controlled dimension review
+- `tools/mcp_server.py`: Pydantic request/room/budget schemas, strict canonical dimensions, legacy null cleanup on update. `review_room_dimensions(project_id, options)` compares saved, compact, preferred and spacious schedules using existing area and client budget checks; explicit ranges, fixed rooms preserved, no persistence or solver. Eight MCP tools; allow new tool locally. Automatic mode uses architect/AI-proposed bounds, not autonomous sizing. Runtime verification pending.
