@@ -70,6 +70,7 @@ def generate_floorplan(
     opening_width_ft: float = 3.0,
     conceptual_design_mode: bool = False,
     setbacks: Dict[str, float] = None,
+    *, site_polygon=None, site_grid_ft=0.5,
 ) -> Dict[str, Any]:
     """Generate a multi-room floorplan layout on a rectangular plot.
 
@@ -104,6 +105,25 @@ def generate_floorplan(
         validated_plot_length = validate_dimension("plot_length", plot_length)
     except ValidationError as e:
         return _error_result("error", str(e), start_time)
+
+    site_grid = None
+    if site_polygon is not None:
+        from archai.homeai.plot_geometry import PlotGeometry
+        try:
+            if not isinstance(site_polygon, PlotGeometry) or setbacks is not None:
+                raise ValueError('Use PlotGeometry with its own setbacks, not cardinal setbacks')
+            x,z,X,Z=site_polygon.bounds
+            if abs(x)>1e-8 or abs(z)>1e-8 or abs(X-validated_plot_width)>1e-8 or abs(Z-validated_plot_length)>1e-8:
+                raise ValueError('Normalize survey vertices to origin and supply matching bounding dimensions')
+            if not entrance_boundary or entrance_boundary not in ('south','north','east','west'):
+                raise ValueError('Explicit cardinal entrance direction required; verify road access manually')
+            site_grid=site_polygon.buildable_grid(site_grid_ft)
+            if site_grid['rectangle_bounds_ft'] is None:
+                raise ValueError('No conservative buildable rectangle found at selected resolution')
+            a,c,A,C=site_grid['rectangle_bounds_ft']
+            setbacks={'west':a,'south':c,'east':X-A,'north':Z-C}
+        except (ValueError,TypeError,OverflowError) as exc:
+            return _error_result('error',str(exc),start_time)
 
     # Validate plot dimensions are within reasonable limits
     if validated_plot_width > MAX_PLOT_DIMENSION or validated_plot_length > MAX_PLOT_DIMENSION:
@@ -406,7 +426,7 @@ def generate_floorplan(
 
     # ---- Calculate metrics ----
     total_area = sum(r["width"] * r["length"] for r in placed_rooms)
-    plot_area = validated_plot_width * validated_plot_length
+    plot_area = site_polygon.area_sqft if site_polygon is not None else validated_plot_width * validated_plot_length
     allocated_pct = (total_area / plot_area) * 100
 
     # ---- Generate output files ----
@@ -428,7 +448,7 @@ def generate_floorplan(
             stage = Path(staging)
             drawing = build_drawing(
                 validated_plot_width, validated_plot_length, placed_rooms, stage,
-                allowed_bounds=envelope, **inputs)
+                allowed_bounds=envelope, site_polygon=site_polygon, **inputs)
             if not (stage / "floorplan.dxf").is_file():
                 raise ValueError("DXF export failed")
             sequence = _next_sequence(output_dir)
@@ -472,6 +492,9 @@ def generate_floorplan(
         "conceptual_warnings": conceptual_warnings,
         "conceptual_mode": conceptual_design_mode,
     }
+    if site_polygon is not None:
+        json_data['survey_plot']=site_polygon.describe()
+        json_data['site_grid']=site_grid
     json_data['drawing'] = drawing
     json_data['auto_added_rooms'] = result.get('auto_added_rooms', [])
     json_path = result_dir / f"{folder_name}.json"
@@ -480,6 +503,8 @@ def generate_floorplan(
 
     return {
         "success": True,
+        "survey_plot": site_polygon.describe() if site_polygon is not None else None,
+        "site_grid": site_grid,
         "status": "solved",
         "plot": {"width": validated_plot_width, "length": validated_plot_length},
         "rooms": placed_rooms,
