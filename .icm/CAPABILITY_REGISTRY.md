@@ -8,6 +8,8 @@
 
 | Skill | Invocation | When to Use | When NOT to Use |
 |-------|------------|-------------|-----------------|
+| `architect` | `/architect` | Client design via ArchAI MCP, no source changes | Development or setup |
+| `developer` | `/developer` | Explicitly authorized development or local verification | Client design |
 | `ecc:code-explorer` | `Skill("ecc:code-explorer")` | Understanding unfamiliar code, tracing execution paths, mapping architecture layers | Simple lookups you can do with Grep/Read |
 | `ecc:code-architect` | `Skill("ecc:code-architect")` | Designing new feature architecture, analyzing codebase patterns | Minor bug fixes, single-file changes |
 | `ecc:feature-dev` | `Skill("ecc:feature-dev")` | Implementing approved features with codebase understanding | Research, debugging, unapproved work |
