@@ -230,3 +230,5 @@ User confirmed Draft Mode off restores readable text in benchmark 68. Remaining 
 - 0890b48 bounded candidate generation foundation using existing solver bridge; unique room orders and geometry deduplication, default four attempts/30s cooperative budget. No runtime tests/DXF, master unchanged. Next integrate opening validation, objective extraction and ranking into opt-in central pipeline.
 
 - 9d57738 opt-in central conceptual pipeline connects generation, physical opening realization and ranking; only compactness/window coverage derived. Conflict alternatives, full domain coordinator, agent and CAD export remain separate. No runtime tests or DXF, master unchanged.
+
+- 8c163e0 / 42ef1b6 opt-in agent planning session and direct commands with explicit review/run/select tokens. Natural-language translation, confirmed rule mapping and CAD export pending. No tests or DXF, master unchanged.
