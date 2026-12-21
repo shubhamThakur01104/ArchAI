@@ -123,3 +123,23 @@ Generated DXF/SVG/JSON / reports → `output/<NN>_<type>_<plot>_<facing>/` (mana
 - Shared project input normalization: `archai/homeai/project_model.py:prepare_project`; central entry `planning_adapters.evaluate_project`; context `requirements-constraints.md`.
 
 - Location evidence and hazard inputs: `archai/homeai/location_intelligence.py:assess_location`; integration `planning_adapters.evaluate_project`; context `requirements-constraints.md`.
+
+- Conflict review / priority: `archai/homeai/conflict_resolution.py:resolve_conflicts`; area/budget screening: `design_feasibility.py:assess_feasibility`; candidate program review: `planning_alternatives.py:review_alternatives`. Context: `.icm/context/requirements-constraints.md`.
+
+- Automatic normalized constraint conflicts: `archai/homeai/conflict_detection.py:detect_conflicts`; bounded dimension proposals: `archai/homeai/alternative_generation.py:generate_alternatives`. See requirements-constraints context.
+
+- Solver-neutral constraint compilation: `archai/homeai/solver_constraints.py:compile_constraints`; candidate ranking and selection: `archai/homeai/candidate_selection.py`. Context: requirements-constraints.
+
+- Independent candidate geometry/access validation: `archai/homeai/trusted_candidate_validation.py:validate_candidate`; context requirements-constraints.
+
+- Opt-in production solver bridge: `archai/homeai/production_solver_adapter.py:solve_program`; context `layout-solver-topology.md`.
+
+- Multiobjective candidate comparison: `archai/homeai/multiobjective_optimization.py:optimize_candidates`; context `layout-solver-topology.md`.
+
+- Bounded layout proposal generation: `archai/homeai/intelligent_candidate_generation.py:generate_candidates`; context `layout-solver-topology.md`.
+
+- Opt-in intelligent planning pipeline: `archai/homeai/intelligent_planning_pipeline.py:plan_candidates`; context `layout-solver-topology.md`.
+
+- Opt-in agent planning commands: `agent.py:ArchAIAgent.chat`, `tools/intelligent_planning_session.py:IntelligentPlanningSession.command`; context `layout-solver-topology.md`.
+
+- Selected conceptual CAD export: `tools/approved_candidate_export.py:export_selected_candidate`; `/planning export CODE` via planning session; context `layout-solver-topology.md`.

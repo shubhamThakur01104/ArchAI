@@ -213,3 +213,26 @@ User confirmed Draft Mode off restores readable text in benchmark 68. Remaining 
 
 ## Location intelligence
 - location_intelligence.py 6c6ea03: location-bound evidence, explicit provider callbacks, dates/scope/conflict screening; planning_adapters.py 1b11ba4 connects hazard inputs and mandatory location review. No live providers, source authentication, tests or DXFs. Runtime and adapter contracts require targeted verification.
+
+## Parallel development — feature/planning-conflict-resolution
+- 380ad00 conflict/priority review; e4b0414 necessary area/budget screening; 7319a85 explicit candidate program review. Independent modules only; master unchanged while Claude tests. Runtime tests pending; no DXF generated. Next: validate contracts and connect to existing planning/solver after test report.
+
+- 57beb0a automatic normalized constraint contradiction detection; 4ac0bbe bounded automatic dimension alternatives. Independent modules, no runtime verification or solver integration. Master unchanged.
+
+- e7b0e6c solver-neutral constraint compilation; 20d0cbb hard-gated candidate ranking and explicit selection. Independent foundations only, no production solver changes, no tests or DXF; master unchanged. Next: trusted candidate validation and solver adapter after regression findings.
+
+- f2a7774 independent candidate validation foundation; existing validators reused, internal access derived from partition openings. Entrance/window realization, canonical candidate adapter and ranking integration pending. No runtime tests or DXF; master unchanged.
+
+- 7abadde opt-in production solver adapter, existing LayoutSolver reused with fixed approved schedules, unsupported hard constraints block, no automatic corridor additions. Successful solve pending opening validation. No runtime tests/DXF, master unchanged.
+
+- 7614ede multiobjective post-solve comparison foundation: hard-gated ranking reuse, Pareto frontier, explicit normalization and tradeoffs. No actual metric extraction, CP-SAT objective change, tests or DXF; master unchanged. Next bounded candidate generation and validation integration.
+
+- 0890b48 bounded candidate generation foundation using existing solver bridge; unique room orders and geometry deduplication, default four attempts/30s cooperative budget. No runtime tests/DXF, master unchanged. Next integrate opening validation, objective extraction and ranking into opt-in central pipeline.
+
+- 9d57738 opt-in central conceptual pipeline connects generation, physical opening realization and ranking; only compactness/window coverage derived. Conflict alternatives, full domain coordinator, agent and CAD export remain separate. No runtime tests or DXF, master unchanged.
+
+- 8c163e0 / 42ef1b6 opt-in agent planning session and direct commands with explicit review/run/select tokens. Natural-language translation, confirmed rule mapping and CAD export pending. No tests or DXF, master unchanged.
+
+- d487453 / 02d104a selected conceptual CAD export and phase-bound approval codes. Exact stored rooms/openings, existing DXF primitives and readback audit, unique output directory. All 15 batch foundation milestones addressed; integration defects/runtime acceptance, natural-language input, full coordinator and downstream services remain pending. No tests or DXF generated; master unchanged.
+
+- 98862d2 / ff872d0 stabilization: mandatory rule evidence required for conceptual eligibility; export reproduces deterministic opening policy for comparison only and rejects changed snapshots. No solver rerun, runtime tests or DXF. Full rule coverage and independent exterior audit still pending.

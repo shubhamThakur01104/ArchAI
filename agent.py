@@ -16,6 +16,7 @@ from dotenv import load_dotenv
 from openai import OpenAI, APITimeoutError, APIConnectionError, RateLimitError
 
 from tools.registry import registry, ToolSpec
+from tools.intelligent_planning_session import IntelligentPlanningSession
 from tools.requirements_interview import RequirementsInterview
 from tools.project_memory import ProjectMemory
 from tools.design_knowledge import DesignKnowledge
@@ -215,6 +216,7 @@ class ArchAIAgent:
             {"role": "system", "content": SYSTEM_PROMPT}
         ]
         self.requirements = RequirementsInterview()
+        self.intelligent_planning = IntelligentPlanningSession()
         self.package_requested = False
         self.projects = ProjectMemory()
         self.knowledge = DesignKnowledge()
@@ -418,6 +420,9 @@ class ArchAIAgent:
     def chat(self, user_input: str) -> str:
         """Process a user message and return the agent's response."""
         try:
+            if user_input.startswith('/planning '):
+                return json.dumps(self.intelligent_planning.command(user_input[10:], knowledge_revision=self.knowledge.revision()), ensure_ascii=False, indent=2)
+            self.intelligent_planning.clear()
             if user_input.startswith('/knowledge approve '):
                 result=self.knowledge.confirm(user_input[len('/knowledge approve '):].strip())
                 self.requirements.approved=False
