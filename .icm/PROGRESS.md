@@ -201,3 +201,6 @@ User confirmed Draft Mode off restores readable text in benchmark 68. Remaining 
 
 ## Independent construction feasibility
 - construction_feasibility.py dcbd3fe: project-scoped evidence checklist, construction system and future floors, basement/neighbor review, optional preliminary cost screening. No engineering design or certification. Location-specific hazard data retrieval remains pending. No tests or DXFs.
+
+## Independent structural planning
+- `archai/homeai/structural_planning.py` 72c9df2: conceptual column/beam centerline screening, vertical alignment, duplicate/isolated connections, optional advisory span threshold, rectangular opening conflicts and future-floor review. No automatic grid generation, load path verification, sizing or structural approval. Independent foundations now cover the current roadmap; integration and runtime verification remain pending. No tests or DXFs.
