@@ -213,3 +213,6 @@ User confirmed Draft Mode off restores readable text in benchmark 68. Remaining 
 
 ## Location intelligence
 - location_intelligence.py 6c6ea03: location-bound evidence, explicit provider callbacks, dates/scope/conflict screening; planning_adapters.py 1b11ba4 connects hazard inputs and mandatory location review. No live providers, source authentication, tests or DXFs. Runtime and adapter contracts require targeted verification.
+
+## Parallel development — feature/planning-conflict-resolution
+- 380ad00 conflict/priority review; e4b0414 necessary area/budget screening; 7319a85 explicit candidate program review. Independent modules only; master unchanged while Claude tests. Runtime tests pending; no DXF generated. Next: validate contracts and connect to existing planning/solver after test report.
