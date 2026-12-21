@@ -3,7 +3,7 @@ from math import isfinite, floor
 from archai.layout.opening_geometry import intersection
 from archai.layout.door_collision import swing_bounds
 
-KINDS = {'bed', 'sofa', 'table', 'wardrobe', 'counter'}
+KINDS = {'bed', 'sofa', 'table', 'wardrobe', 'counter', 'toilet', 'basin', 'shower', 'kitchen_counter', 'fridge'}
 
 def place_furniture(rooms, requests, *, openings=(), clearance_ft=0.5, grid_ft=0.5):
     """Return symbol arguments and unplaced IDs; reserve conservative door zones.
@@ -50,7 +50,10 @@ def place_furniture(rooms, requests, *, openings=(), clearance_ft=0.5, grid_ft=0
                 for j,z in enumerate(zs):
                     bounds=(x,z,x+u,z+v)
                     if any(intersection(bounds,p) for p in reserved+occupied): continue
-                    score=(min(x-a,z-b,A-x-u,B-z-v),rot,i,j)
+                    # Prefer the back edge of directional fixtures against a wall.
+                    directional = f['kind'] in {'bed','sofa','toilet','basin','kitchen_counter','fridge','wardrobe'}
+                    back_gap = (B-z-v if rot==0 else x-a)
+                    score=(back_gap if directional else min(x-a,z-b,A-x-u,B-z-v),rot,i,j)
                     if best is None or score<best[0]: best=(score,bounds,rot)
         if best is None: unplaced.append(f['id']); continue
         _,(x,z,X,Z),rot=best
