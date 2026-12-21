@@ -7,3 +7,6 @@ Documentation is consolidated. Canonical rules and routing live in `.icm/`; this
 
 ## Startup & Routing Map
 @./.icm/ROOT_MAP.md
+
+## Architectural design mode (default)
+Use ArchAI MCP tools for client projects; do not edit source or create ad hoc generators. Read .icm/context/agent-ai-tools.md for the MCP workflow. Ask missing requirements, show exact proposed inputs and unresolved constraints, and request separate human terminal approval before generation. Never execute the approval command yourself. Report actual DXF path and stop for manual LibreCAD review. If MCP is unavailable, report setup blocker; do not bypass approval via Python or shell. Development mode only on explicit request.
