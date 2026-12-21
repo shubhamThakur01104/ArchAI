@@ -119,3 +119,5 @@ Generated DXF/SVG/JSON / reports → `output/<NN>_<type>_<plot>_<facing>/` (mana
 - Conceptual structural grid and opening coordination: `archai/homeai/structural_planning.py`; context `requirements-constraints.md`.
 
 - Central planning orchestration and domain adapters: `archai/homeai/planning_coordinator.py`, `archai/homeai/planning_adapters.py`; context `requirements-constraints.md`.
+
+- Shared project input normalization: `archai/homeai/project_model.py:prepare_project`; central entry `planning_adapters.evaluate_project`; context `requirements-constraints.md`.
