@@ -33,7 +33,9 @@ def plan_candidates(rooms, requirements, *, solver_options, feasibility_inputs,
     report=dict(status="review_required",compiled=compiled,feasibility=feasibility,
                 generation=None,validation=[],optimization=None,selected=None,
                 construction_approval=False)
-    if not compiled["ready_for_solver"] or feasibility["status"]!="necessary_checks_passed":
+    geometry_preflight = (geometry_only and not feasibility["blockers"]
+                          and set(feasibility["missing"]) <= {"budget"})
+    if not compiled["ready_for_solver"] or (feasibility["status"]!="necessary_checks_passed" and not geometry_preflight):
         return report
     if not rules and not geometry_only: return report
     generated=generate_candidates(rooms,requirements,solver_options=opts,**(generation_options or {}))
