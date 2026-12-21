@@ -105,3 +105,5 @@ Generated DXF/SVG/JSON / reports → `output/<NN>_<type>_<plot>_<facing>/` (mana
 ### Additional planning entry points
 - Vastu and alternative scoring: `archai/homeai/vastu.py`, `archai/homeai/layout_scoring.py`, `tools/layout_alternatives.py`; context `requirements-constraints.md`.
 - Outdoor and future reservations: `archai/homeai/site_program.py`; context `requirements-constraints.md`.
+
+- Configurable rule evaluation: `archai/homeai/rule_engine.py`; persistence and retirement: `tools/design_knowledge.py`; context `requirements-constraints.md`.
