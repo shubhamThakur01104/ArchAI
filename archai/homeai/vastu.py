@@ -19,7 +19,11 @@ def assess_vastu(rooms,bounds,*,mode="off",north_angle_deg=90,rules=None):
         raise ValueError("Invalid directional rules")
     checks=[]
     for r in rooms:
-        t=str(r["type"]).lower().replace(" ","_")
+        if not isinstance(r.get("type"),str) or not r["type"].strip():
+            raise ValueError("Room type required for Vastu assessment")
+        if any(isinstance(r.get(k),bool) or not isinstance(r.get(k),(int,float)) or not isfinite(r[k]) for k in ("x","z","width","length")) or min(r["width"],r["length"])<=0:
+            raise ValueError("Placed room geometry required for Vastu assessment")
+        t=r["type"].lower().replace(" ","_")
         if t not in rules: continue
         dx=float(r["x"])+float(r["width"])/2-(x+X)/2
         dz=float(r["z"])+float(r["length"])/2-(z+Z)/2
