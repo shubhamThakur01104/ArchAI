@@ -40,3 +40,6 @@
 
 ## Daylight and solar screening
 `archai/homeai/daylight_solar.py:solar_position(latitude_deg,day_of_year,solar_hour)` uses apparent solar time. `assess_daylight` takes rooms, window specs, latitude, north angle, sample days/hours, optional per-window angular obstruction sectors and glazing details. Unknown obstruction/glazing data remains unknown. Direct sun samples are not daylight adequacy or heat-load estimates. Independent module; integration deferred.
+
+## Climate intelligence
+`archai/homeai/climate_intelligence.py:assess_climate` accepts climate zone, optional seasonal wind-from compass bearings, humidity percent, rainfall mm, outdoor temperature Celsius, window IDs/room IDs/cardinal sides, north angle and blocked sides. Override `profiles` to add/remove advisory recommendations or zones. Returns seasonal geometric exposure and review flags; not thermal or airflow certification. Independent module, integration deferred.
