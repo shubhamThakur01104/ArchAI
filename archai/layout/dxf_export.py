@@ -38,7 +38,7 @@ def configure_document():
         doc.layers.add(name, color=color, lineweight=weight)
     doc.layers.get('PLOT').dxf.linetype='DASHED_PLOT'
     style=doc.dimstyles.get(DIMSTYLE_NAME)
-    style.dxf.dimtxsty = doc.styles.get(TEXT_STYLE_NAME).dxf.handle
+    style.dxf.dimtxsty = TEXT_STYLE_NAME
     # Coordinates are feet, not inches: decimal feet with an explicit suffix.
     for key, value in dict(dimtxt=.40, dimasz=.20, dimexo=.08,
                            dimexe=.10, dimdec=3, dimzin=8, dimtad=1,
