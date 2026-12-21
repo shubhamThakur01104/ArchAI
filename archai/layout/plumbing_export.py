@@ -11,10 +11,12 @@ def export_plumbing_dxf(base_path, output_path, placed, network, *, show_associa
     doc=ezdxf.readfile(source)
     if doc.units!=2: raise ValueError('Expected feet')
     m=doc.modelspace(); placed=list(placed)
-    layers={'PL_FIXTURE':7,'PL_TANK':5,'PL_DRAIN':3,'PL_SUPPLY_INTENT':5,'PL_SOIL_INTENT':6,'PL_WASTE_INTENT':3,'PL_LABEL':7}
+    layers={'PL_FIXTURE':7,'PL_TANK':174,'PL_DRAIN':214,'PL_SUPPLY_INTENT':174,'PL_SOIL_INTENT':214,'PL_WASTE_INTENT':94,'PL_LABEL':7}
     for name,color in layers.items():
         if name in doc.layers: raise ValueError('Plumbing overlay already exists')
-        doc.layers.add(name,color=color)
+        layer = doc.layers.add(name,color=color,lineweight=25)
+        rgb = {'PL_TANK':(13,71,161),'PL_DRAIN':(106,27,154),'PL_SUPPLY_INTENT':(13,71,161),'PL_SOIL_INTENT':(106,27,154),'PL_WASTE_INTENT':(27,94,32)}.get(name)
+        if rgb: layer.rgb = rgb
     if 'PL_INTENT_DASH' not in doc.linetypes: doc.linetypes.add('PL_INTENT_DASH',pattern=[.6,.4,-.2])
     nodes={n['id']:n for n in network['nodes']}
     if len(nodes)!=len(network['nodes']): raise ValueError('Duplicate network node')
@@ -22,8 +24,9 @@ def export_plumbing_dxf(base_path, output_path, placed, network, *, show_associa
     renderer = ServiceAssetRenderer(doc)
     for f in placed:
         if f['id'] not in nodes: raise ValueError('Missing fixture node')
-        renderer.plumbing(f, 'PL_FIXTURE')
-        label(nodes[f['id']]['origin'],f['id'])
+        if not f.get('reused_architectural_fixture'):
+            renderer.plumbing(f, 'PL_FIXTURE')
+        # Existing fixture geometry is retained; avoid labels over its center.
     for n in nodes.values():
         if n['kind'] in ('tank','drain_endpoint'):
             x,z=n['origin']; layer='PL_TANK' if n['kind']=='tank' else 'PL_DRAIN'
