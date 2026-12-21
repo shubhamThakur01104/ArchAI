@@ -231,10 +231,11 @@ def review_room_dimensions(project_id: str, options: list[DimensionOption],
                            geometry_labels: list[Literal['saved','compact','preferred','spacious']] | None = None,
                            geometry_seconds: int = 10,
                            blocked_sides: list[Literal['north','south','east','west']] | None = None,
-                           ranking_weights: dict[Literal['compactness','usable_space','ventilation','furniture','cost_efficiency'], float] | None = None) -> dict:
-    """Read-only dimension alternatives. Preferred sizes are architect/AI proposals,
+                           ranking_weights: dict[Literal['compactness','usable_space','ventilation','furniture','cost_efficiency'], float] | None = None,
+                           persist_proposals: bool = False) -> dict:
+    """Dimension alternatives; optionally persist exact conceptual proposals. Preferred sizes are architect/AI proposals,
     not standards. Fixed sizes stay unchanged; flexible/automatic ranges must be
-    explicitly supplied. Optional bounded geometry diagnostics and advisory ranking. No saving or approval."""
+    explicitly supplied. Optional bounded geometry diagnostics and advisory ranking. No requirement changes or approval."""
     from copy import deepcopy
     from tools.layout_alternatives import assess_feasibility
     from archai.homeai.client_planning import assess_client_program
@@ -318,7 +319,14 @@ def review_room_dimensions(project_id: str, options: list[DimensionOption],
             if not geometry_labels:
                 raise ValueError("Ranking requires explicit geometry labels")
             comparison = compare_proposals(candidates, weights=ranking_weights, ranges=ranges)
-        return dict(candidates=candidates, comparison=comparison, saved=False, approved=False,
+        snapshots = []
+        if persist_proposals:
+            if not geometry_labels:
+                raise ValueError("Persistence requires explicit geometry labels")
+            from tools.candidate_snapshot import save_proposals
+            snapshots = save_proposals(projects, review(projects, interview), candidates,
+                                       blocked_sides or (), ranges)
+        return dict(candidates=candidates, comparison=comparison, snapshot_ids=snapshots, saved=False, approved=False,
                     limitations=["Optional geometry diagnostics are conceptual; airflow, structural and statutory compliance remain unverified.",
                                  "Legacy budget uses supplied gross area; candidate_cost is a separate lower bound or explicit allowance scenario. Outdoor exclusions affect candidate cost only.",
                                  "No automatic selection; architect must explicitly save chosen dimensions."])
@@ -329,11 +337,26 @@ def read_design_rules() -> list:
     return DesignKnowledge().rules()
 
 
-def generate_approved_floorplan(project_id: str) -> dict:
+def generate_approved_floorplan(project_id: str, snapshot_id: str | None = None) -> dict:
     """Generate exact saved requirements only after separate local human approval.
     No construction approval or visual verification is implied."""
     with project_session(project_id) as (projects, interview):
         state = review(projects, interview)
+        if snapshot_id is not None:
+            from tools.candidate_snapshot import load_snapshot, export_request
+            from tools.approved_candidate_export import export_selected_candidate
+            event = load_snapshot(projects,state,snapshot_id)
+            receipts = [e for e in projects.history(project_id)
+                        if e["kind"] in ("candidate_approval","candidate_consumed")]
+            if not receipts or receipts[-1]["kind"]!="candidate_approval" or receipts[-1]["snapshot_id"]!=snapshot_id or receipts[-1]["digest"]!=event["digest"]:
+                return dict(success=False,status="human_candidate_approval_required",
+                            command=f"python -m tools.mcp_server approve-candidate {project_id} {snapshot_id}")
+            projects._write(projects._folder(project_id),dict(kind="candidate_consumed",snapshot_id=snapshot_id,digest=event["digest"]))
+            payload=event["payload"]
+            result=export_selected_candidate(dict(client_approved=True,selected=payload["candidate"]),
+                export_request(payload),conceptual_geometry_only=True)
+            projects.record_generation("export_selected_candidate",dict(snapshot_id=snapshot_id),result)
+            return dict(result,success=True,snapshot_id=snapshot_id)
         if not state["ready"]:
             return {"success": False, "status": "requirements_not_ready", "review": state}
         events = projects.history(project_id)
@@ -366,11 +389,36 @@ def approve_locally(project_id):
         print("One generation approved. Return to Claude Code.")
 
 
+def approve_candidate_locally(project_id,snapshot_id):
+    if not sys.stdin.isatty() or not sys.stdout.isatty():
+        raise ValueError("Approval requires a separate interactive human terminal")
+    from tools.candidate_snapshot import load_snapshot
+    with project_session(project_id) as (projects,interview):
+        state=review(projects,interview)
+        event=load_snapshot(projects,state,snapshot_id)
+        print(json.dumps(dict(current_review=state,proposal=event["payload"],
+                              conceptual_only=True,construction_approval=False),indent=2,ensure_ascii=False))
+        phrase="APPROVE CONCEPT "+event["digest"][:12]
+        if input("Review exact geometry and unresolved requirements. Type "+phrase+": ").strip()!=phrase:
+            print("Approval cancelled")
+            return
+        projects._write(projects._folder(project_id),dict(kind="candidate_approval",snapshot_id=snapshot_id,digest=event["digest"]))
+        print("One conceptual candidate export approved.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["serve", "approve"], nargs="?", default="serve")
+    parser.add_argument("action", choices=["serve", "approve", "approve-candidate"], nargs="?", default="serve")
     parser.add_argument("project_id", nargs="?")
+    parser.add_argument("snapshot_id", nargs="?")
     args = parser.parse_args()
+    if args.action == "approve-candidate":
+        if not args.project_id or not args.snapshot_id:
+            parser.error("approve-candidate requires project and snapshot IDs")
+        approve_candidate_locally(args.project_id,args.snapshot_id)
+        return
+    if args.snapshot_id:
+        parser.error("Unexpected snapshot ID")
     if args.action == "approve":
         if not args.project_id:
             parser.error("approve requires project_id")
