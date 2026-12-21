@@ -64,6 +64,7 @@ Load only context documents relevant to the request. Context filenames below are
 | Architectural rule verification | `geometry-validation.md` | `archai/layout/rule_verification.py` |
 | Requirements & constraints | `requirements-constraints.md` | `archai/homeai/constraint_schema.py` |
 | Layout solver & topology | `layout-solver-topology.md` | `archai/layout/solver.py`, `topology_generator.py` |
+| Universal plot geometry | `walls-setbacks-spacing.md` | `archai/homeai/plot_geometry.py` |
 | Walls, setbacks, room spacing | `walls-setbacks-spacing.md` | `archai/layout/wall_generator.py` |
 | Geometry validation | `geometry-validation.md` | `archai/layout/validator.py` |
 | Circulation & accessibility | `circulation-accessibility.md` | `archai/layout/drawing_intent.py`, `archai/layout/circulation_analysis.py` |
