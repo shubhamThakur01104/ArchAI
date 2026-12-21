@@ -141,3 +141,5 @@ Generated DXF/SVG/JSON / reports → `output/<NN>_<type>_<plot>_<facing>/` (mana
 - Opt-in intelligent planning pipeline: `archai/homeai/intelligent_planning_pipeline.py:plan_candidates`; context `layout-solver-topology.md`.
 
 - Opt-in agent planning commands: `agent.py:ArchAIAgent.chat`, `tools/intelligent_planning_session.py:IntelligentPlanningSession.command`; context `layout-solver-topology.md`.
+
+- Selected conceptual CAD export: `tools/approved_candidate_export.py:export_selected_candidate`; `/planning export CODE` via planning session; context `layout-solver-topology.md`.
