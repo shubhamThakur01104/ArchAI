@@ -30,3 +30,12 @@
 ## Additional dispatch paths
 - `agent.py:ArchAIAgent.execute_tool_call/chat/project_command` route tools, approval and project commands. Dependencies: RequirementsInterview, DesignKnowledge, ProjectMemory, alternatives, correction, revision and unified package tools; see requirements-constraints.md.
 - Verification: main.py restored in 4ac275c; runtime import and dispatch retest pending.
+
+## Primary interface: Claude Code MCP
+- Entry: `python -m tools.mcp_server serve` (stdio, optional official Python MCP SDK; no FreeLLMAPI credentials).
+- Register from repository root: `claude mcp add --transport stdio archai -- G:\Architect\ArchAI\.venv\Scripts\python.exe -m tools.mcp_server serve` (run from project root; verify CLI syntax locally).
+- Tools: create_project, list_projects, get_project_status, update_requirements, revise_requirements, read_design_rules, generate_approved_floorplan.
+- Use project IDs explicitly. Requirements and feasibility reuse RequirementsInterview, ProjectMemory and DesignKnowledge. Store only structured project records under output/.projects.
+- Show exact request/context and unresolved items. Human runs ` .venv\Scripts\python.exe -m tools.mcp_server approve PROJECT_ID` in a separate terminal, reviews and types displayed phrase. Claude must not run approval. Generation consumes receipt before solver invocation; changed snapshot or knowledge revision invalidates it. Approval is conceptual only, not a security sandbox against an agent with unrestricted filesystem/shell access.
+- Do not concurrently edit the same project via legacy agent. MCP project lock serializes adapter operations; after a crash inspect stale .mcp.lock before manual recovery. No automatic retries.
+- Existing agent remains optional. Advanced services and candidate optimization are not yet exposed via MCP. Runtime verification pending.
