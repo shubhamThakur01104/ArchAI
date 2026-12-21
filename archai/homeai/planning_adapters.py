@@ -9,6 +9,12 @@ from .daylight_solar import assess_daylight
 from .climate_intelligence import assess_climate
 from .site_program import assess_site_program
 from .vastu import assess_vastu
+from .project_model import prepare_project
+from .client_planning import assess_client_program
+from .planning_rules import validate_access_graph
+from .layout_scoring import score_layout
+from ..layout.ventilation_analysis import assess_ventilation
+from .plot_geometry import PlotGeometry
 
 def _adapter(key, fn, classify):
     def run(project, previous):
@@ -40,6 +46,33 @@ def _vastu(data):
 def _structure(data):
     return ("unknown",["Professional structural review required"])
 
+def _plot(project, previous):
+    if "plot" not in project: return dict(status="unknown",issues=["Missing survey plot"])
+    args=dict(project["plot"])
+    grid=args.pop("grid_step_ft",0.5)
+    plot=PlotGeometry(**args)
+    data=plot.describe()
+    data.update(plot.buildable_grid(step_ft=grid))
+    return dict(status="pass" if data["rectangle_bounds_ft"] else "unknown",
+                issues=[] if data["rectangle_bounds_ft"] else ["No conservative grid rectangle found"],data=data)
+
+def _client(data):
+    return ("fail",data["conflicts"]) if data["conflicts"] else ("unknown",data["questions"]) if data["questions"] else ("pass",[])
+
+def _budget(data):
+    if data["estimate"] is None: return "unknown",["Missing complete budget estimate"]
+    if data["estimate"]["remaining_inr"]<0: return "fail",["Budget exceeded"]
+    return "pass",[]
+
+def _access_graph(**args):
+    return dict(errors=validate_access_graph(**args))
+
+def _score(data):
+    return ("fail",["Strict directional constraint failed"]) if not data["accepted"] else ("unknown",["Layout score incomplete or review required"]) if data["score"] is None or data["requires_review"] else ("pass",[])
+
+def evaluate_project(project, **policy):
+    return build_coordinator(**policy).evaluate(prepare_project(project))
+
 def build_coordinator(*, vastu_strict=False, accessibility_required=True):
     """Default review policy; no automatic approval or solver mutation.
 
@@ -47,6 +80,12 @@ def build_coordinator(*, vastu_strict=False, accessibility_required=True):
     must set the policy explicitly and supply matching mode in input.
     """
     modules=[
+        PlanningModule("plot",_plot),
+        PlanningModule("client",_adapter("client",assess_client_program,_client)),
+        PlanningModule("budget",_adapter("client",assess_client_program,_budget)),
+        PlanningModule("architecture",_adapter("architecture",_access_graph,_site)),
+        PlanningModule("ventilation",_adapter("ventilation",assess_ventilation,_review),False),
+        PlanningModule("layout_score",_adapter("layout_score",score_layout,_score),False),
         PlanningModule("hazards",_adapter("hazards",assess_hazards,_review)),
         PlanningModule("construction",_adapter("construction",assess_construction,_review)),
         PlanningModule("structure",_adapter("structure",assess_structure,_structure)),
