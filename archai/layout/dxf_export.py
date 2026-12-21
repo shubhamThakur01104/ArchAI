@@ -20,6 +20,7 @@ def configure_document():
     doc = ezdxf.new('R2010')
     doc.units = ezdxf.units.FT
     doc.header['$QTEXTMODE'] = 0
+    doc.header['$LWDISPLAY'] = True
     doc.styles.get(TEXT_STYLE_NAME).dxf.font = 'txt'
     doc.header['$LUNITS'] = 2
     doc.header['$LUPREC'] = 3
@@ -99,7 +100,7 @@ def draw_dimension(msp,p1,p2,base,angle=0,*,layer="DIMENSIONS",text_scale=1.0):
     return dim.dimension
 
 
-def draw_room(msp,room):
+def draw_room(msp,room,*,obstacles=()):
     x,z,w,l=(room[k] for k in ('x','z','width','length'))
     layer='ROOM_'+room['type'].upper()
     doc=msp.doc
@@ -113,19 +114,51 @@ def draw_room(msp,room):
     heights = (.55, .40, .35)
     offsets = (.65, 0, -.55)
     layers = ('ROOM_LABELS', 'ROOM_SIZES', 'ROOM_AREAS')
-    # Reserve a strip along the left and bottom for clear-room dimensions.
-    # Fit labels in the remaining rectangle; scale the entire stack uniformly.
-    inset_x, inset_z = min(.65, w*.18), min(.65, l*.18)
-    label_left, label_bottom = x+inset_x, z+inset_z
-    available_w, available_l = w-inset_x, l-inset_z
-    scale = min(1.0, available_w*.85/max(len(t)*h*.85 for t,h in zip(lines,heights)),
-                available_l*.70/1.65)
-    cx, cz = label_left+available_w/2, label_bottom+available_l/2
-    for text, height, offset, text_layer in zip(lines, heights, offsets, layers):
-        _center_text(msp, text, (cx, cz+offset*scale), height*scale, text_layer)
-    dim_scale = min(1.0, w/4, l/4)
-    draw_dimension(msp,(x,z),(x+w,z),(x,z+inset_z*.85),text_scale=dim_scale)
-    draw_dimension(msp,(x,z),(x,z+l),(x+inset_x*.85,z),90,text_scale=dim_scale)
+    # Search clear annotation space without moving any physical geometry.
+    def clear(box, blocked):
+        a,b,A,B=box
+        return (x+.12<=a and z+.12<=b and A<=x+w-.12 and B<=z+l-.12
+                and not any(a<q[2] and A>q[0] and b<q[3] and B>q[1] for q in blocked))
+    blocked=list(obstacles)
+    # Prefer a complete clear dimension strip; omit redundant native room
+    # dimensions if no strip fits (the exact size remains in the label).
+    dim_scale=min(1.0,w/4,l/4)
+    for vertical in (False,True):
+        for offset in (.65,1.0,1.5):
+            for far in (False,True):
+                pos=(x+w-offset if far else x+offset) if vertical else (z+l-offset if far else z+offset)
+                band=(pos-.18,z+.12,pos+.65*dim_scale,z+l-.12) if vertical else (x+.12,pos-.18,x+w-.12,pos+.65*dim_scale)
+                if not clear(band,blocked): continue
+                if vertical:
+                    edge=x+w if far else x
+                    draw_dimension(msp,(edge,z),(edge,z+l),(pos,z),90,text_scale=dim_scale)
+                else:
+                    edge=z+l if far else z
+                    draw_dimension(msp,(x,edge),(x+w,edge),(x,pos),text_scale=dim_scale)
+                blocked.append(band)
+                break
+            else: continue
+            break
+    # Use conservative text envelopes and a bounded fractional grid.
+    for scale in (1.0,.85,.70,.55):
+        half_w=max(len(t)*h*.85 for t,h in zip(lines,heights))*scale/2+.12
+        half_h=.98*scale+.12
+        candidates=[]
+        for i in range(1,20):
+            for j in range(1,20):
+                cx,cz=x+w*i/20,z+l*j/20
+                if clear((cx-half_w,cz-half_h,cx+half_w,cz+half_h),blocked):
+                    candidates.append(((cx-x-w/2)**2+(cz-z-l/2)**2,cx,cz))
+        if candidates:
+            _,cx,cz=min(candidates)
+            break
+    else:
+        # Keep required information visible even in a fully occupied room.
+        # Put the stack outside the room rather than over furniture.
+        scale=.70
+        cx,cz=x+w/2,z+l+2.0
+    for text,height,offset,text_layer in zip(lines,heights,offsets,layers):
+        _center_text(msp,text,(cx,cz+offset*scale),height*scale,text_layer)
 
 
 def _center_text(msp, text, point, height, layer):
@@ -154,12 +187,12 @@ def draw_site_annotations(msp, plot_width, plot_length, walls):
     _center_text(msp,'Dimensions in feet',(w/2,-4.8),.34,'ANNOTATIONS')
 
 
-def export_layout_dxf(plot_width,plot_length,rooms,output_path,*,walls_data=None,allowed_bounds=None):
+def export_layout_dxf(plot_width,plot_length,rooms,output_path,*,walls_data=None,allowed_bounds=None,annotation_obstacles=()):
     walls=walls_data if walls_data is not None else generate_walls(rooms,plot_width,plot_length,allowed_bounds=allowed_bounds)
     doc=configure_document(); msp=doc.modelspace()
     draw_rectangle(msp,(0,0,plot_width,plot_length),'PLOT')
     draw_wall_outlines(msp,walls)
-    for room in rooms: draw_room(msp,room)
+    for room in rooms: draw_room(msp,room,obstacles=annotation_obstacles)
     draw_site_annotations(msp,plot_width,plot_length,walls)
     Path(output_path).parent.mkdir(parents=True,exist_ok=True)
     doc.saveas(output_path)
