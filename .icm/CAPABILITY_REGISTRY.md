@@ -26,6 +26,7 @@
 
 | Server | Tool Prefix | Capability | When to Use |
 |--------|-------------|------------|-------------|
+| `archai` (local setup pending) | `mcp__archai__*` | Persistent requirements, feasibility, revisions, approved floorplan generation | Client architectural projects; see agent-ai-tools.md |
 | `blender` | `mcp__blender__*` | 3D generation, rendering, scene inspection | Only when user explicitly requests 3D assets or Blender operations |
 
 ---
