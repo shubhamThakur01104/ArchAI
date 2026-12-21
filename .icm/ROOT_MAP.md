@@ -115,3 +115,5 @@ Generated DXF/SVG/JSON / reports → `output/<NN>_<type>_<plot>_<facing>/` (mana
 - Accessibility and disaster resilience: `archai/homeai/accessibility.py`, `archai/homeai/hazard_resilience.py`; context `requirements-constraints.md`.
 
 - Construction feasibility and evidence screening: `archai/homeai/construction_feasibility.py`; context `requirements-constraints.md`.
+
+- Conceptual structural grid and opening coordination: `archai/homeai/structural_planning.py`; context `requirements-constraints.md`.
