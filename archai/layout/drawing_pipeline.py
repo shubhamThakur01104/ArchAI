@@ -17,7 +17,7 @@ from archai.layout.architectural_symbols import draw_door, draw_window
 from archai.layout.furniture_assets import render_furniture
 
 
-def build_drawing(plot_width, plot_length, rooms, output_dir, *, entrance_room, road_side, connections, window_requests, furniture_requests=(), private_rooms=(), ensuite_owners=None, allowed_bounds=None, max_attempts=12, passage_ft=2.5, grid_ft=.25, site_polygon=None):
+def build_drawing(plot_width, plot_length, rooms, output_dir, *, entrance_room, road_side, connections, window_requests, furniture_requests=(), private_rooms=(), ensuite_owners=None, allowed_bounds=None, max_attempts=12, passage_ft=2.5, grid_ft=.25, site_polygon=None, blocked_window_sides=(), opening_details=None):
     """Generate a conceptual drawing; report unresolved collisions and furniture.
 
     The solver supplies room rectangles and explicit access connections.
@@ -40,7 +40,7 @@ def build_drawing(plot_width, plot_length, rooms, output_dir, *, entrance_room, 
     missing_windows=[]
     for rid,width in sorted(window_requests.items()):
         try:
-            specs+=place_windows(rooms,walls,{rid:width},existing_openings=specs)
+            specs+=place_windows(rooms,walls,{rid:width},existing_openings=specs,blocked_sides=blocked_window_sides)
         except ValueError as exc:
             missing_windows.append(dict(room_id=rid,error=str(exc)))
     cut=cut_openings(walls,specs)
@@ -83,5 +83,8 @@ def build_drawing(plot_width, plot_length, rooms, output_dir, *, entrance_room, 
     report['requires_review']=bool(missing_windows or optimized['requires_review'] or report['quality']['requires_review'])
     report['architectural_rules']=verify_architectural_rules(report,walls,cut,entrance_room=entrance_room,private_rooms=private_rooms,ensuite_owners=ensuite_owners,window_required=window_requests)
     report['requires_review']=bool(report['requires_review'] or report['architectural_rules']['known_violations'])
+    from archai.layout.ventilation_analysis import assess_ventilation
+    report['ventilation']=assess_ventilation(rooms,cut['openings'],blocked_sides=blocked_window_sides,opening_details=opening_details)
+    report['requires_review']=bool(report['requires_review'] or report['ventilation']['requires_review'])
     (out/'report.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
     return report
