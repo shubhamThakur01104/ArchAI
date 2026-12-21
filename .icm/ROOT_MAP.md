@@ -145,3 +145,5 @@ Generated DXF/SVG/JSON / reports → `output/<NN>_<type>_<plot>_<facing>/` (mana
 - Opt-in agent planning commands: `agent.py:ArchAIAgent.chat`, `tools/intelligent_planning_session.py:IntelligentPlanningSession.command`; context `layout-solver-topology.md`.
 
 - Selected conceptual CAD export: `tools/approved_candidate_export.py:export_selected_candidate`; `/planning export CODE` via planning session; context `layout-solver-topology.md`.
+
+- Architect-controlled room dimensions and MCP input validation: `tools/mcp_server.py:review_room_dimensions`, `RequestInput`, `RoomInput`; context `agent-ai-tools.md`.
