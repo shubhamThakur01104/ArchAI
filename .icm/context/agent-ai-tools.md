@@ -39,3 +39,8 @@
 - Show exact request/context and unresolved items. Human runs ` .venv\Scripts\python.exe -m tools.mcp_server approve PROJECT_ID` in a separate terminal, reviews and types displayed phrase. Claude must not run approval. Generation consumes receipt before solver invocation; changed snapshot or knowledge revision invalidates it. Approval is conceptual only, not a security sandbox against an agent with unrestricted filesystem/shell access.
 - Do not concurrently edit the same project via legacy agent. MCP project lock serializes adapter operations; after a crash inspect stale .mcp.lock before manual recovery. No automatic retries.
 - Existing agent remains optional. Advanced services and candidate optimization are not yet exposed via MCP. Runtime verification pending.
+
+## Explicit mode skills
+- .claude/skills/architect/SKILL.md: user-invoked /architect; seven MCP tools; no shell, edits or alternate generators; local human approval and manual DXF acceptance.
+- .claude/skills/developer/SKILL.md: user-invoked /developer; existing ICM development and authorization rules. Switching mode does not authorize changes.
+- Skill allowed-tools is not a denylist. For technical isolation use a separate Claude Code session with locally verified deny permissions for shell, edits, delegation and other non-MCP tools; never use bypass-permissions. Do not overwrite existing user settings or hooks. Hard mode isolation and installed-version skill discovery remain unverified. Switching to developer in a restricted session requires exiting and starting a normal session.
