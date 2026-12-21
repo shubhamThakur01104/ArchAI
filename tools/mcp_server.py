@@ -306,6 +306,11 @@ def review_room_dimensions(project_id: str, options: list[DimensionOption],
                     c["geometry_review"] = review_geometry(dict(request, rooms=c["rooms"]),
                         knowledge_conflicts=c["knowledge_conflicts"], seconds=geometry_seconds/len(geometry_labels),
                         blocked_sides=blocked_sides or ())
+                    from archai.homeai.placed_functional_review import assess_placed
+                    for proposal in c["geometry_review"].get("candidates", []):
+                        proposal["placed_functional_review"] = assess_placed(
+                            proposal, dict(request, rooms=c["rooms"]), briefs=briefs,
+                            budget=interview.context.get("budget"), blocked_sides=blocked_sides or ())
         return dict(candidates=candidates, saved=False, approved=False,
                     limitations=["Area and optional functional screening only; no actual layout, access, ventilation or code verification.",
                                  "Legacy budget uses supplied gross area; candidate_cost is a separate lower bound or explicit allowance scenario. Outdoor exclusions affect candidate cost only.",
