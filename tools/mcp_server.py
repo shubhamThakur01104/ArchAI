@@ -10,6 +10,89 @@ from tools.project_memory import ProjectMemory
 from tools.requirements_interview import RequirementsInterview
 from tools.design_knowledge import DesignKnowledge
 
+from typing import Literal
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+class InputModel(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, allow_inf_nan=False)
+
+class RoomInput(InputModel):
+    id: str = Field(min_length=1)
+    type: str = Field(min_length=1)
+    width: float = Field(gt=0, description="Clear internal width in feet")
+    length: float = Field(gt=0, description="Clear internal length in feet")
+    bathroom_role: Literal["attached", "common"] | None = None
+    assigned_to: str | None = None
+    attached_to_id: str | None = None
+
+    @model_validator(mode="after")
+    def ownership(self):
+        if self.assigned_to and self.attached_to_id and self.assigned_to != self.attached_to_id:
+            raise ValueError("Conflicting bathroom owners")
+        if any(t in self.type.lower() for t in ("bath", "toilet")):
+            if not self.bathroom_role:
+                raise ValueError("Specify bathroom_role: attached or common")
+            if self.bathroom_role == "attached" and not (self.assigned_to or self.attached_to_id):
+                raise ValueError("Attached bathroom requires owner room ID")
+        return self
+
+class SetbacksInput(InputModel):
+    north: float = Field(ge=0)
+    south: float = Field(ge=0)
+    east: float = Field(ge=0)
+    west: float = Field(ge=0)
+
+class AdjacencyInput(InputModel):
+    source: str
+    target: str
+
+class RequestInput(InputModel):
+    plot_width: float | None = Field(default=None, gt=0)
+    plot_length: float | None = Field(default=None, gt=0)
+    entrance_boundary: Literal["north", "south", "east", "west"] | None = None
+    entrance_room_id: str | None = None
+    rooms: list[RoomInput] | None = Field(default=None, min_length=1, max_length=20)
+    setbacks: SetbacksInput | None = None
+    required_adjacencies: list[AdjacencyInput] | None = None
+    forbidden_adjacencies: list[AdjacencyInput] | None = None
+    opening_width_ft: float | None = Field(default=None, gt=0)
+    conceptual_design_mode: bool | None = None
+
+class BudgetInput(InputModel):
+    limit_inr: float | None = Field(default=None, gt=0)
+    rate_per_sqft_inr: float | None = Field(default=None, gt=0)
+    extras_inr: float | None = Field(default=None, ge=0)
+    contingency_fraction: float | None = Field(default=None, ge=0, le=1)
+    gross_area_sqft: float | None = Field(default=None, gt=0)
+
+class ContextInput(InputModel):
+    configuration: str | None = None
+    family_members: int | None = Field(default=None, ge=0)
+    occupants: str | None = None
+    floors: str | None = None
+    parking: str | None = None
+    kitchen_style: str | None = None
+    accessibility: str | None = None
+    vastu: str | None = None
+    ventilation: str | None = None
+    future_expansion: str | None = None
+    budget: BudgetInput | None = None
+    family: dict | None = None
+    room_priorities: dict | None = None
+    site_exposure: dict | None = None
+    site_program: dict | None = None
+
+class DimensionOption(InputModel):
+    room_id: str
+    mode: Literal["fixed", "flexible", "automatic"]
+    preferred_width: float = Field(gt=0)
+    preferred_length: float = Field(gt=0)
+    minimum_width: float | None = Field(default=None, gt=0)
+    minimum_length: float | None = Field(default=None, gt=0)
+    maximum_width: float | None = Field(default=None, gt=0)
+    maximum_length: float | None = Field(default=None, gt=0)
+
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -71,8 +154,8 @@ def get_project_status(project_id: str) -> dict:
         return review(projects, interview)
 
 
-def update_requirements(project_id: str, request: dict | None = None,
-                        context: dict | None = None, unresolved: list[str] | None = None) -> dict:
+def update_requirements(project_id: str, request: RequestInput | None = None,
+                        context: ContextInput | None = None, unresolved: list[str] | None = None) -> dict:
     """Save client facts using existing interview schema. Omit unchanged fields.
     Request: plot_width, plot_length, entrance_boundary, rooms, entrance_room_id,
     setbacks, required_adjacencies, forbidden_adjacencies, opening_width_ft,
@@ -83,6 +166,14 @@ def update_requirements(project_id: str, request: dict | None = None,
     gross_area_sqft. Unresolved is the complete outstanding list if supplied.
     """
     with project_session(project_id) as (projects, interview):
+        request = request.model_dump(exclude_none=True) if request is not None else None
+        context = context.model_dump(exclude_none=True) if context is not None else None
+        # Recover legacy null optional values without erasing confirmed facts.
+        for key in ("opening_width_ft", "required_adjacencies", "forbidden_adjacencies", "conceptual_design_mode"):
+            if interview.request.get(key) is None:
+                interview.request.pop(key, None)
+        if isinstance(interview.context.get("budget"), dict):
+            interview.context["budget"] = {k: v for k, v in interview.context["budget"].items() if v is not None}
         json.dumps([request, context, unresolved], allow_nan=False)
         interview.update(request=request, context=context, unresolved=unresolved)
         projects.save_requirements(interview)
@@ -101,6 +192,61 @@ def revise_requirements(project_id: str, edits: list[dict]) -> dict:
         state["edits"] = result["edits"]
         state["limitations"] = result["limitations"]
         return state
+
+
+def review_room_dimensions(project_id: str, options: list[DimensionOption]) -> dict:
+    """Read-only dimension alternatives. Preferred sizes are architect/AI proposals,
+    not standards. Fixed sizes stay unchanged; flexible/automatic ranges must be
+    explicitly supplied. No saving, solver execution or approval."""
+    from copy import deepcopy
+    from tools.layout_alternatives import assess_feasibility
+    from archai.homeai.client_planning import assess_client_program
+    with project_session(project_id) as (projects, interview):
+        request = deepcopy(interview.request)
+        rooms = request.get("rooms")
+        if not isinstance(rooms, list) or not rooms:
+            raise ValueError("Save a structured room schedule first")
+        rooms = [RoomInput.model_validate(r).model_dump(exclude_none=True) for r in rooms]
+        indexed = {r["id"]: r for r in rooms}
+        if len(indexed) != len(rooms):
+            raise ValueError("Duplicate room IDs")
+        seen = set()
+        ranges = {}
+        for option in options:
+            rid = option.room_id
+            if rid not in indexed or rid in seen:
+                raise ValueError("Unknown or duplicate option room ID")
+            seen.add(rid)
+            room = indexed[rid]
+            preferred = (option.preferred_width, option.preferred_length)
+            if option.mode == "fixed":
+                if preferred != (room["width"], room["length"]):
+                    raise ValueError("Fixed room must retain saved dimensions")
+                continue
+            low = (option.minimum_width, option.minimum_length)
+            high = (option.maximum_width, option.maximum_length)
+            if any(v is None for v in low + high):
+                raise ValueError("Flexible/automatic rooms require explicit min/max bounds")
+            if any(not a <= b <= c for a,b,c in zip(low, preferred, high)):
+                raise ValueError("Preferred dimensions must lie within bounds")
+            ranges[rid] = (low, preferred, high)
+        candidates = []
+        for label, index in (("saved", None), ("compact", 0), ("preferred", 1), ("spacious", 2)):
+            candidate = deepcopy(rooms)
+            for room in candidate:
+                if index is not None and room["id"] in ranges:
+                    room["width"], room["length"] = ranges[room["id"]][index]
+            if any(c["rooms"] == candidate for c in candidates):
+                continue
+            args = dict(request, rooms=candidate)
+            feasibility = assess_feasibility(args)
+            planning = assess_client_program(candidate, interview.context)
+            candidates.append(dict(label=label, rooms=candidate, feasibility=feasibility,
+                                   client_planning=planning))
+        return dict(candidates=candidates, saved=False, approved=False,
+                    limitations=["Necessary area checks only; no packing, furniture clearance, parking, stair or code verification.",
+                                 "Budget uses supplied gross area, not measured candidate footprint.",
+                                 "No automatic selection; architect must explicitly save chosen dimensions."])
 
 
 def read_design_rules() -> list:
@@ -160,7 +306,7 @@ def main():
     from mcp.server.fastmcp import FastMCP
     server = FastMCP("ArchAI")
     for function in (create_project, list_projects, get_project_status, update_requirements,
-                     revise_requirements, read_design_rules, generate_approved_floorplan):
+                     revise_requirements, review_room_dimensions, read_design_rules, generate_approved_floorplan):
         server.tool()(function)
     server.run(transport="stdio")
 
