@@ -189,3 +189,6 @@ User confirmed Draft Mode off restores readable text in benchmark 68. Remaining 
 
 ## Independent configurable rule evaluator
 - `archai/homeai/rule_engine.py` f97471d: declarative active snapshot validation and evaluation of dimension, area, access and openable area rules; required unknown evidence blocks acceptance. Existing DesignKnowledge owns persistent proposals and retirement; adapter pending. No runtime tests, solver integration or regulatory data. User requests independent modules before integration.
+
+## Independent daylight and solar screening
+- `archai/homeai/daylight_solar.py` 055ee8fd: approximate solar altitude/azimuth, facade exposure samples, supplied angular obstruction screening, glazing/floor ratio and missing evidence flags. No lux, heat-load simulation, legal thresholds or solver integration. No tests or DXFs generated.
