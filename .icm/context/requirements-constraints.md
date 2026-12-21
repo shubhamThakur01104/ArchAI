@@ -67,3 +67,6 @@
 
 ## Shared project snapshot
 `archai/homeai/project_model.py:prepare_project` normalizes room_schedule, client_context, placed_rooms, connections, entry_room_id, bathroom_owners, openings, blocked_sides, plot north and location latitude/jurisdiction into domain keyword arguments. Conflicting explicit overrides rejected. `planning_adapters.evaluate_project` normalizes then evaluates all 15 registered domains. Domain-specific inputs still needed; no inferred hazard data or automatic solver control. Runtime unverified.
+
+## Location intelligence
+`assess_location(location, evidence, providers, as_of)` requires site_reference and coordinates; records carry domain, site_reference, source, observed_on, valid_until, scope and value. Conflicts, stale records and missing site-level hazard evidence require review. `evaluate_project` consumes location_evidence and derives hazard inputs. Provider callbacks are injectable; no live API connectors or authentication implemented. Climate/regulatory records are retained, not translated into solver constraints.
