@@ -140,7 +140,8 @@ def plan_drawing_inputs(rooms, plot_width, plot_length, *, entrance_room=None,
         if any(k in t for k in ('bed', 'living', 'kitchen', 'dining', 'bath')):
             windows[rid] = 2.0 if 'bath' in t else 3.0
         items = [('bed', 5, 6.5), ('wardrobe', 4, 2)] if 'bed' in t else (
-            [('sofa', 6, 2.5)] if 'living' in t else [('counter', 6, 2)] if 'kitchen' in t else
+            [('sofa', 6, 2.5)] if 'living' in t else [('kitchen_counter', 6, 2), ('fridge', 2.5, 2.5)] if 'kitchen' in t else
+            [('toilet', 1.5, 2.5), ('basin', 1.75, 1.5), ('shower', 2.5, 2.5)] if any(k in t for k in ('bath','toilet','washroom','wash_room','restroom')) else
             [('table', 4, 3)] if 'dining' in t else [])
         for i, (kind, w, l) in enumerate(items):
             furniture.append(dict(id=f'{rid}_f{i}', room_id=rid, kind=kind, width=w, length=l))
