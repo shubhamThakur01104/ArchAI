@@ -43,3 +43,6 @@
 - `tools/design_correction.py:correct_design(request)` uses feasibility, generator and saved reports; bounded regeneration, not direct DXF repair.
 - `tools/design_revision.py:propose_revision(interview,edits)` copies requirements and requires fresh approval. `tools/project_memory.py:ProjectMemory.resume/save_requirements/record_generation` persists local events.
 - Verification: source entry points inspected on master; agent runtime and persistence tests pending.
+
+## Client programme foundation
+`archai/homeai/client_planning.py:assess_client_program` checks optional structured family, room priorities and INR gross-area budget context. Interview status includes questions, conflicts and alternatives; conflicts block approval. No automatic room changes, market rates or solver enforcement of preferences.
