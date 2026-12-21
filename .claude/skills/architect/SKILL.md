@@ -31,3 +31,5 @@ For dimension review, supply functional_briefs only from explicit architect inpu
 When architect requests actual geometry diagnostics, use review_room_dimensions with geometry_labels selecting at most two returned distinct labels, geometry_seconds at most 20, and confirmed blocked_sides. Report solver attempts, placed coordinates, opening and circulation checks, and unknown configured rules. No automatic retries, selection, approval or drawing. A failed bounded search is not proof of impossibility.
 
 For geometry proposals report placed_functional_review when available. Distinguish wall footprint cost proxy from statutory built-up area, window potential from airflow, and furniture packing from continuous passage. Do not call bounding void wasted space or static parking/stair screening functional access validation.
+
+Report parking_access and stair_access diagnostics when supplied. Treat proposed gates and landing reservations as conceptual only; never claim turning, headroom or future-floor access verified.
