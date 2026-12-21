@@ -54,6 +54,7 @@ Load only context documents relevant to the request. Context filenames below are
 
 | Feature | Context doc | Core module |
 |---------|-----------|-------------|
+| Claude Code architectural workflow / MCP | `agent-ai-tools.md` | `tools/mcp_server.py` |
 | AI agent + tool integration | `agent-ai-tools.md` | `agent.py`, `tools/registry.py` |
 | Architectural knowledge | `requirements-constraints.md` | `tools/design_knowledge.py`, `design_knowledge/README.md` |
 | Client family and budget programme | `requirements-constraints.md` | `archai/homeai/client_planning.py` |
