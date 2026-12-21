@@ -29,3 +29,6 @@
 ## Known limitations
 - Electrical plan is not yet integrated as a first-class floorplan-generator phase (workflow Phase 10-style)
 - No code-level compliance verification for electrical codes (load calculations, breaker sizing beyond network model)
+
+## CAD asset rendering
+`archai/layout/service_assets.py:ServiceAssetRenderer.electrical` called by electrical exporter. Explicit architectural fixture classification and plan-view orientation required; schematic relays/breakers excluded. Uniformly fit existing marker envelope, fallback to procedural symbols, export.asset_rendering diagnostics. Board and associations unchanged. Imported nested entities may retain source layers. Runtime and visual checks pending.

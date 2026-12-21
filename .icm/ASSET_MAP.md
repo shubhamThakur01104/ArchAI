@@ -104,3 +104,15 @@ The following categories appear to be absent or under-represented (based on dire
 **Physical vs schematic:** Physical architectural objects (residential furniture/fittings) are distinguished from schematic electrical, plumbing, and electronics symbols, which are indexed but kept out of the default residential architecture lookup.
 
 **Model railway & electronics:** Indexed in `assets/catalog.json` but explicitly outside the default residential architecture lookup.
+
+
+## Runtime loader (2026-12-21)
+`archai/layout/asset_loader.py`: `AssetCatalog.get/search/path`, `AssetLoader.insert`. Native block import via ezdxf xref, millimeters to feet, explicit unitless scale, reusable definitions, rotated bounds and license metadata. Default search is residential; orientation must be checked explicitly: elevation/front-view assets are not confirmed plan-view furniture. Historical planned/out-of-scope notes above refer to mapping milestone only. Runtime and visual checks pending; no automatic placement or pipeline integration. Failed imports may leave unused block definitions in destination; discard destination on import failure if atomicity is required.
+
+
+## Furniture integration
+`archai/layout/furniture_assets.py:render_furniture` automatically selects explicitly catalog-labelled top/plan-view furniture only; front/elevation/unidentified entries excluded. Native size and actual rotated bounds must fit existing optimizer footprint. Missing/incompatible assets use procedural fallback. No orientation metadata was changed without visual evidence. Runtime and LibreCAD verification pending.
+
+
+## Service asset integration
+`archai/layout/service_assets.py:ServiceAssetRenderer` is called by electrical/plumbing DXF exporters. Only explicit architectural plan-view classifications and known mm units qualify; schematic libraries excluded. Electrical symbols uniformly fit existing marker envelope; plumbing native size must match reserved footprint. Fallback retains existing symbols. No asset metadata changed. Export reports include asset_rendering; rejected imports may leave unused definitions and source drawing may already contain licensed assets. Runtime/visual verification pending.

@@ -27,3 +27,6 @@
 ## Known limitations
 - Furniture placement is a separate pipeline, not yet exposed as a first-class floorplan-generator phase (Phase 10-style evaluation)
 - No ergonomics/use-case models beyond placement and collision checks
+
+## CAD furniture rendering
+`archai/layout/furniture_assets.py:render_furniture(doc, placed)` is called by `drawing_pipeline.build_drawing` after existing optimization. Select residential plan-view furniture by semantic aliases, known mm units, native dimensions within 90–100% of requested dimensions and actual rotated bounds inside reserved footprint. Otherwise retain procedural symbol. Report per-item reason, asset ID and license status in `furniture_rendering`. SVG/HTML remain schematic. Current catalog has no confirmed suitable plan-view assets in inspected residential standalone entries; actual imports and visual verification pending. Rejected imports can leave unused definitions; drawings containing imported definitions require license review even if no references remain.

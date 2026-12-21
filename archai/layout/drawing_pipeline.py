@@ -13,7 +13,8 @@ from archai.layout.drawing_quality import evaluate_drawing
 from archai.layout.rule_verification import verify_architectural_rules
 from archai.layout.dxf_export import export_layout_dxf, verify_dxf_geometry
 from archai.layout.svg_export import export_layout_html, export_layout_svg
-from archai.layout.architectural_symbols import draw_door, draw_window, draw_furniture
+from archai.layout.architectural_symbols import draw_door, draw_window
+from archai.layout.furniture_assets import render_furniture
 
 
 def build_drawing(plot_width, plot_length, rooms, output_dir, *, entrance_room, road_side, connections, window_requests, furniture_requests=(), private_rooms=(), ensuite_owners=None, allowed_bounds=None, max_attempts=12, passage_ft=2.5, grid_ft=.25):
@@ -61,13 +62,14 @@ def build_drawing(plot_width, plot_length, rooms, output_dir, *, entrance_room, 
         args=dict(origin=o['origin'],width=o['width_ft'],wall_thickness=o['wall_thickness'],rotation=o['rotation'])
         if o['kind']=='door': draw_door(m,**args,kind=o.get('style','single'),swing=o.get('swing',1))
         else: draw_window(m,**args,kind=o.get('style','fixed'))
-    for f in symbols: draw_furniture(m,**f)
+    furniture_rendering = render_furniture(doc, furniture['placed'])
     doc.saveas(dxf)
     check=verify_dxf_geometry(dxf,rooms)
     if not check['valid']: raise ValueError(f'DXF verification failed: {check}')
     export_layout_svg(plot_width,plot_length,rooms,cut,out/'floorplan.svg',furniture=symbols)
     export_layout_html(plot_width,plot_length,rooms,cut,out/'floorplan.html',furniture=symbols)
     report=dict(rooms=rooms,openings=cut['openings'],furniture=furniture,collisions=collisions,dxf_check=check,conceptual=True,requires_review=bool(collisions or furniture['unplaced']))
+    report['furniture_rendering']=furniture_rendering
     report['missing_windows']=missing_windows
     report['entrance_side']=entrance['side']
     report['circulation']=optimized['circulation']

@@ -2,7 +2,7 @@
 from pathlib import Path
 import ezdxf
 from ezdxf import bbox
-from archai.layout.architectural_symbols import draw_plumbing
+from archai.layout.service_assets import ServiceAssetRenderer
 
 
 def export_plumbing_dxf(base_path, output_path, placed, network, *, show_associations=False):
@@ -19,12 +19,10 @@ def export_plumbing_dxf(base_path, output_path, placed, network, *, show_associa
     nodes={n['id']:n for n in network['nodes']}
     if len(nodes)!=len(network['nodes']): raise ValueError('Duplicate network node')
     def label(p,s): m.add_text(str(s),dxfattribs={'layer':'PL_LABEL','height':.2,'insert':p})
+    renderer = ServiceAssetRenderer(doc)
     for f in placed:
         if f['id'] not in nodes: raise ValueError('Missing fixture node')
-        before={e.dxf.handle for e in m}
-        draw_plumbing(m,**f['symbol'])
-        for e in m:
-            if e.dxf.handle not in before: e.dxf.layer='PL_FIXTURE'
+        renderer.plumbing(f, 'PL_FIXTURE')
         label(nodes[f['id']]['origin'],f['id'])
     for n in nodes.values():
         if n['kind'] in ('tank','drain_endpoint'):
@@ -39,4 +37,4 @@ def export_plumbing_dxf(base_path, output_path, placed, network, *, show_associa
     label(p,'CONCEPTUAL PLUMBING - NOT FOR INSTALLATION; DASHES ARE NOT PIPE ROUTES')
     if doc.audit().errors: raise ValueError('DXF audit failed')
     target.parent.mkdir(parents=True,exist_ok=True); doc.saveas(target)
-    return dict(path=str(target),conceptual=True,requires_engineering_review=True)
+    return dict(asset_rendering=renderer.report(),path=str(target),conceptual=True,requires_engineering_review=True)

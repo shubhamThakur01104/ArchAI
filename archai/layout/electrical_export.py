@@ -2,7 +2,7 @@
 from pathlib import Path
 from math import isfinite
 import ezdxf
-from archai.layout.architectural_symbols import draw_electrical
+from archai.layout.service_assets import ServiceAssetRenderer
 
 
 def export_electrical_dxf(base_path, output_path, fixtures, network, *, show_associations=False):
@@ -34,10 +34,10 @@ def export_electrical_dxf(base_path, output_path, fixtures, network, *, show_ass
         doc.layers.add(name,color=color,lineweight=18)
     if 'EL_INTENT_DASH' not in doc.linetypes:
         doc.linetypes.add('EL_INTENT_DASH',pattern=[.6,.4,-.2],description='Logical association only')
+    renderer = ServiceAssetRenderer(doc)
     for f in fixtures:
         p=points[f['id']]; size=float(f.get('size',.6))
-        for entity in draw_electrical(msp,p,kind=f['kind'],size=size):
-            entity.dxf.layer='EL_'+f['kind'].upper()
+        renderer.electrical(f, size, 'EL_'+f['kind'].upper())
         msp.add_text(str(f['id']),dxfattribs={'layer':'EL_LABEL','height':.18,'insert':(p[0]+size/2+.08,p[1]+.1)})
     x,z=points[board['id']]
     msp.add_lwpolyline([(x-.4,z-.25),(x+.4,z-.25),(x+.4,z+.25),(x-.4,z+.25)],close=True,dxfattribs={'layer':'EL_BOARD'})
@@ -56,4 +56,4 @@ def export_electrical_dxf(base_path, output_path, fixtures, network, *, show_ass
     if doc.audit().errors: raise ValueError('DXF audit failed')
     target.parent.mkdir(parents=True,exist_ok=True)
     doc.saveas(target)
-    return dict(path=str(target),fixture_count=len(fixtures),association_count=len(network['associations']) if show_associations else 0,conceptual=True,requires_engineering_review=True)
+    return dict(asset_rendering=renderer.report(),path=str(target),fixture_count=len(fixtures),association_count=len(network['associations']) if show_associations else 0,conceptual=True,requires_engineering_review=True)
