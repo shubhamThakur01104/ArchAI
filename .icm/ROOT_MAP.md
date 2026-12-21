@@ -68,7 +68,7 @@ Load only context documents relevant to the request. Context filenames below are
 | Geometry validation | `geometry-validation.md` | `archai/layout/validator.py` |
 | Circulation & accessibility | `circulation-accessibility.md` | `archai/layout/drawing_intent.py`, `archai/layout/circulation_analysis.py` |
 | Doors, windows, entrances | `openings-entrances.md` | `archai/layout/drawing_intent.py`, `archai/layout/door_placement.py`, `archai/layout/window_placement.py`, `archai/layout/entrance_placement.py` |
-| Furniture & collision | `furniture-collision.md` | `archai/layout/furniture_placement.py` |
+| Furniture & collision | `furniture-collision.md` | `archai/layout/furniture_placement.py`, `archai/layout/furniture_assets.py` |
 | Drawing pipeline & exports | `drawing-exports.md` | `drawing_pipeline.py`, `svg_export.py`, `dxf_export.py` |
 | CAD asset catalog and loader | `.icm/ASSET_MAP.md`, `assets/catalog.json` | `archai/layout/asset_loader.py` |
 | Electrical systems | `electrical-systems.md` | `archai/layout/electrical_*.py` |
