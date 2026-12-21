@@ -53,7 +53,7 @@ class PlanningCoordinator:
                         raise ValueError("Invalid issue list")
                     result=deepcopy(result)
                 except Exception as exc:
-                    result=dict(status="unknown",issues=["Module evaluation error: "+type(exc).__name__])
+                    result=dict(status="unknown",issues=["Module evaluation error: "+type(exc).__name__],reason="evaluation_error",error_type=type(exc).__name__)
             result["mandatory"]=m.mandatory
             results[name]=result
             if result["status"]!="pass":
