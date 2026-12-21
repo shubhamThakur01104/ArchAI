@@ -12,7 +12,27 @@ QUESTIONS = {
     "setbacks": "What north, south, east and west setbacks apply? Confirm zero only for a conceptual no-setback design.",
 }
 OPTIONAL = {"required_adjacencies", "forbidden_adjacencies", "opening_width_ft", "conceptual_design_mode"}
-CONTEXT = {"occupants", "floors", "parking", "kitchen_style", "accessibility", "vastu", "ventilation", "budget", "future_expansion", "family", "room_priorities", "site_exposure", "site_program"}
+CONTEXT = {"configuration", "family_members", "occupants", "floors", "parking", "kitchen_style", "accessibility", "vastu", "ventilation", "budget", "future_expansion", "family", "room_priorities", "site_exposure", "site_program"}
+
+def requirements_tool_spec():
+    """Expose the same field allowlists used by the interview."""
+    request = {key: {} for key in sorted(set(QUESTIONS) | OPTIONAL)}
+    request.update(plot_width={"type":"number"}, plot_length={"type":"number"},
+                   entrance_boundary={"type":"string","enum":["north","south","east","west"]},
+                   rooms={"type":"array","items":{"type":"object"}},
+                   entrance_room_id={"type":"string"}, setbacks={"type":"object"})
+    context = {key: {} for key in sorted(CONTEXT)}
+    context.update(configuration={"type":"string"}, family_members={"type":"integer"},
+                   family={"type":"object"}, budget={"type":"object","properties":{
+                       "limit_inr":{"type":"number"}, "rate_per_sqft_inr":{"type":"number"},
+                       "extras_inr":{"type":"number"}, "contingency_fraction":{"type":"number"},
+                       "gross_area_sqft":{"type":"number"}}, "additionalProperties":False})
+    return {"type":"function","function":{"name":"update_requirements",
+        "description":"Save newly supplied client facts before asking more questions. Plot dimensions and road direction belong in request; family, configuration, parking and budget belong in context. Preserve exact quantities. Budget uses INR numeric fields. Unresolved is the complete outstanding list; omit it to preserve prior entries.",
+        "parameters":{"type":"object","additionalProperties":False,"properties":{
+            "request":{"type":"object","properties":request,"additionalProperties":False},
+            "context":{"type":"object","properties":context,"additionalProperties":False},
+            "unresolved":{"type":"array","items":{"type":"string"}},"reset":{"type":"boolean"}}}}}
 
 
 class RequirementsInterview:
@@ -27,16 +47,25 @@ class RequirementsInterview:
         self.approved = False
 
     def update(self, request=None, context=None, unresolved=None, reset=False):
-        if reset:
-            self.reset()
-        request = request or {}
-        context = context or {}
-        if set(request)-set(QUESTIONS)-OPTIONAL or set(context)-CONTEXT:
-            raise ValueError("Unknown requirements field")
+        if request is not None and not isinstance(request,dict) or context is not None and not isinstance(context,dict):
+            raise ValueError("request and context must be objects")
+        request = deepcopy(request or {})
+        context = deepcopy(context or {})
+        unknown_request = set(request)-set(QUESTIONS)-OPTIONAL
+        unknown_context = set(context)-CONTEXT
+        if unknown_request or unknown_context:
+            raise ValueError(f"Unknown requirements fields: request={sorted(unknown_request)}, context={sorted(unknown_context)}. Use the advertised tool schema.")
         if unresolved is not None and (not isinstance(unresolved,list) or not all(isinstance(x,str) and x.strip() for x in unresolved)):
             raise ValueError("Unresolved requirements must be nonempty descriptions")
-        self.request.update(deepcopy(request))
-        self.context.update(deepcopy(context))
+        if reset:
+            self.reset()
+        if not (request or context or unresolved is not None or reset):
+            return self.status()
+        for key in ("family","budget","room_priorities"):
+            if isinstance(context.get(key),dict) and isinstance(self.context.get(key),dict):
+                context[key] = {**self.context[key], **context[key]}
+        self.request.update(request)
+        self.context.update(context)
         if unresolved is not None:
             self.unresolved = list(unresolved)
         self.token = None
