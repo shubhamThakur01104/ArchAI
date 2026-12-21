@@ -22,3 +22,9 @@ Thumbs.db
 NUL
 # Local architect knowledge records
 design_knowledge/.compiled/
+
+
+# Downloaded CAD assets
+/assets/**
+!/assets/catalog.json
+!/assets/README.md
