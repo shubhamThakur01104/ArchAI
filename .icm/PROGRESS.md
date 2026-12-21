@@ -186,3 +186,6 @@ User confirmed Draft Mode off restores readable text in benchmark 68. Remaining 
 
 ## Directional and multi-criteria planning increment
 - Vastu assessment 05e698a9, layout scoring 5271729c, alternatives a3d304fb, Python generator ea15061f, site reservation screening 7c6688ae and interview integration 34709624/1b9079b3. Optional traditional directional rules, strict post-solve rejection, weighted advisory metrics and outdoor/future area checks. No solver objective changes, no actual parking/courtyard placement, no regulatory engine or agent schema integration. No tests or drawings generated; runtime unverified.
+
+## Independent configurable rule evaluator
+- `archai/homeai/rule_engine.py` f97471d: declarative active snapshot validation and evaluation of dimension, area, access and openable area rules; required unknown evidence blocks acceptance. Existing DesignKnowledge owns persistent proposals and retirement; adapter pending. No runtime tests, solver integration or regulatory data. User requests independent modules before integration.
