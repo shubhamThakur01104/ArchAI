@@ -55,3 +55,6 @@
 
 ## Accessibility and disaster resilience
 `archai/homeai/accessibility.py:assess_accessibility(elements, requirements)` checks explicit approved min/max/true requirements against measured elements; no default legal thresholds. `archai/homeai/hazard_resilience.py:assess_hazards(site_assessments, review_evidence, additional_hazards)` tracks site-specific hazard levels, source and review evidence; unknown hazards require review. Additional hazards/reviews may be added without removing baseline checks. Evidence recording is not professional verification. Safety must take precedence during later integration; no construction approval.
+
+## Construction feasibility
+`archai/homeai/construction_feasibility.py:assess_construction(project, evidence, additional_reviews, budget)` tracks project-specific reviews for soil, structure, foundation, materials, utilities, access, hazards, local regulations, future floors, basement and adjacent buildings. Optional cost estimate uses supplied gross area/rates. Baseline safety reviews cannot be removed by advisory overrides. Independent module; no automatic foundation selection or engineering approval.
