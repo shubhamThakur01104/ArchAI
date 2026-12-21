@@ -131,3 +131,5 @@ Generated DXF/SVG/JSON / reports → `output/<NN>_<type>_<plot>_<facing>/` (mana
 - Solver-neutral constraint compilation: `archai/homeai/solver_constraints.py:compile_constraints`; candidate ranking and selection: `archai/homeai/candidate_selection.py`. Context: requirements-constraints.
 
 - Independent candidate geometry/access validation: `archai/homeai/trusted_candidate_validation.py:validate_candidate`; context requirements-constraints.
+
+- Opt-in production solver bridge: `archai/homeai/production_solver_adapter.py:solve_program`; context `layout-solver-topology.md`.
