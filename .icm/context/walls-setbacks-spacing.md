@@ -45,3 +45,5 @@
 
 ## Advisory realized geometry audit
 `archai/layout/shapely_validation.py:audit_geometry(rooms, walls_data, *, allowed_bounds, plot_geometry=None, original_walls=None)` consumes actual generated cells, not regenerated walls. Returns status/checks/issues, advisory true, construction_approval false. Supply pre-cut wall payload for material conservation and surveyed PlotGeometry for setbacks. Does not verify opening target identity, swing, width rules or connectivity; existing validators remain authoritative. Standalone until runtime verification and production integration.
+
+- Drawing pipeline now invokes audit_geometry on actual cut walls with original wall evidence and optional survey polygon. report.json includes geometry_audit; failures or execution errors request review without replacing existing hard gates. Missing optional survey evidence alone does not request review. No geometry or DXF rendering changes. Runtime verification pending; feature branch only.
