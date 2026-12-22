@@ -1,0 +1,2 @@
+# Optional structural analysis; compatibility must be verified locally.
+PyNiteFEA==3.3.0
