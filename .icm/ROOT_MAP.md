@@ -159,3 +159,5 @@ Generated DXF/SVG/JSON / reports → `output/<NN>_<type>_<plot>_<facing>/` (mana
 - Cross-schedule advisory ranking: `archai/homeai/architect_ranking.py:compare_proposals`, MCP `review_room_dimensions` optional ranking_weights; context `agent-ai-tools.md`.
 
 - Exact conceptual candidate persistence and approval: `tools/candidate_snapshot.py`, `tools/mcp_server.py:approve_candidate_locally`, `generate_approved_floorplan(snapshot_id=...)`; exporter `tools/approved_candidate_export.py`. Context agent-ai-tools.md.
+
+- Structural site hazard intake `structural_site_review.review_site_hazards` (377fdec): mandatory roadmap requirement for location-specific earthquake, landslide, flood, cyclone, snow and subsidence evidence; unknown remains unknown, no automatic safety or sizing, geotechnical/site suitability review required. Live authoritative data and pipeline integration pending. `structural_coordination.audit_structural_coordination` (779cc9e) adds standalone Shapely column/opening overlap and optional survey containment screening; no beam elevation verification. Local candidate optimization and integration pending. No tests or DXF generation; dev/master unchanged.
