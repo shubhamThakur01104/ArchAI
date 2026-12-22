@@ -29,3 +29,10 @@
 
 ### Survey integration update
 `PlotGeometry.buildable_grid(step_ft=0.5,max_cells=20000)` returns a conservative area lower bound and largest grid-aligned contained rectangle. `tools/floorplan_generator.py:generate_floorplan(..., site_polygon=PlotGeometry(...), site_grid_ft=0.5)` requires normalized origin, matching bounding dimensions, explicit cardinal entrance direction and no separate setbacks. Existing solver uses the contained rectangle via cardinal setbacks; drawing pipeline checks physical walls against actual polygon and DXF draws native closed survey polyline. SVG/HTML remain bounding-box previews. Road access, true polygon offset, nonrectangular building footprints, agent schema and runtime verification remain unsupported. Zero-setback contact is still conservatively excluded.
+
+
+## Shapely integration — 2026-12-22
+- Approved initial integration on dev: requirements commit 05729e6, plot geometry commit d80a236.
+- `requirements.txt`: shapely>=2.1,<3; exact Windows/Python 3.15 and NumPy compatibility pending.
+- `archai/homeai/plot_geometry.py`: GEOS distance, polygon validity, area and containment; retained per-edge finite-distance setbacks, strict footprint boundary contact rejection and grid budget. Full footprint covers predicate is stricter than previous vertex tolerance.
+- No wall/opening/solver changes. Runtime, regression and LibreCAD verification pending; do not promote master. PlanScript direct replacement deferred (zero-gap adjacency and exact sizing concerns); FloorPlanner MIT code/CC0 furnishing licenses inspected. Floorplan license unverified.
