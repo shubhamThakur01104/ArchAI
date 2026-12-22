@@ -379,3 +379,9 @@ Merge reconciliation: implementation retained; runtime and visual verification p
 - Structural workflow (e74c557), equilibrium (34340d8/faef4f1): structural_workflow.review_structural_project connects explicit floor geometry coordination, multistorey frame, gravity ledger, PyNite and optional DXF package. Global force/moment balance per combination includes nodal forces/couples, exact integrated full-length linear distributed loads and reactions; failed equilibrium flags analysis and blocks workflow drawing export. Foundation screening remains separate; no automatic sizing, lateral hazard analysis, production tool integration or numerical benchmark. Source only; runtime pending. Dev/master unchanged. Next bounded source corrections and runtime acceptance handoff.
 
 Merge reconciliation: runtime and engineering verification pending.
+
+## Historical rulebook branch reconciliation
+
+## Permanent knowledge management (2026-12-20)
+Documentation rulebooks established: ARCHITECTURAL_RULES.md (ARC-001–012), DEVELOPMENT_RULES.md (ENG-001–010), LESSONS_LEARNED.md (LES-001–006). ROOT_MAP.md routes development to these files. No runtime code changed or tests executed in this documentation task.
+Latest user-reported CASE A execution succeeded and generated DXF, but appropriate bedroom/shared-bathroom circulation and visual acceptance remain unverified. Follow ARC-001–005; do not relax private transit to pass benchmarks. Current implementation work may be ahead of this branch; reconcile progress with the active development branch before merging, preserving newer evidence. Next acceptance: inspect actual door pairs and editable DXF in LibreCAD.

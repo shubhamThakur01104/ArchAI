@@ -41,3 +41,19 @@ ChatGPT implements source fixes and pushes approved changes to GitHub. Claude Co
 - Only after successful verification and explicit user approval, merge the tested dev commit into master and push. If dev changes after testing, reverify before promotion. No force pushes.
 - Tag verified milestones on master with a unique `good-YYYY-MM-DD` tag (add a suffix if needed), and push the tag after approval. Recover via a separate branch from a verified tag; never reset shared history without approval.
 - GitHub Actions deferred; these are manual gates, not enforced branch protection. Existing master is not yet a verified stable baseline.
+
+## Permanent engineering rules
+| ID | Requirement | Verification |
+|---|---|---|
+| ENG-001 | Never weaken validation to make a benchmark pass. | Review validator diff and negative cases. |
+| ENG-002 | Reject architecturally invalid candidates; try valid alternatives. | Check actual layout against ARC rules. |
+| ENG-003 | Revalidate all constraints after coordinate changes. | Bounds, overlaps, dimensions, adjacency, openings and circulation pass. |
+| ENG-004 | Shared-wall adjacency is not permitted door connectivity. | Compare allowed edges with actual door graph. |
+| ENG-005 | Maintain consistent geometric units and tolerances. | Check solver/export conversions and boundary cases. |
+| ENG-006 | Never hardcode benchmark coordinates or room IDs. | Verify generic behavior with existing relevant cases. |
+| ENG-007 | Successful DXF generation does not prove architectural correctness. | Separate execution, structural and visual results. |
+| ENG-008 | Visual defects require actual editable DXF inspection in LibreCAD. | Record manual inspection evidence; HTML is not a substitute. |
+| ENG-009 | Fix root causes rather than superficial workarounds. | Document cause, change and remaining limitations. |
+| ENG-010 | Preserve existing functionality. | Run relevant existing regression checks when authorized; follow rule 7 for new tests/samples. |
+## Mandatory knowledge maintenance
+Before implementation/debugging, read ARCHITECTURAL_RULES.md and relevant LESSONS_LEARNED.md entries via ROOT_MAP.md. Check changes against applicable rule IDs. After each completed task, record newly discovered durable rules (unique ID, scope, acceptance criteria), confirmed or suspected causes, rejected approaches, solutions and verification evidence in the appropriate canonical file. Update PROGRESS.md with current status only. Do not silently remove or weaken rules; request approval for exceptions. Do not mark a reported or implemented fix as verified without evidence. Keep CLAUDE.md thin and cross-reference rather than duplicate knowledge. This workflow does not authorize unrelated runtime edits, new test files or sample DXFs.
