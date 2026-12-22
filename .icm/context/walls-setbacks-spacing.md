@@ -36,3 +36,9 @@
 - `requirements.txt`: shapely>=2.1,<3; exact Windows/Python 3.15 and NumPy compatibility pending.
 - `archai/homeai/plot_geometry.py`: GEOS distance, polygon validity, area and containment; retained per-edge finite-distance setbacks, strict footprint boundary contact rejection and grid budget. Full footprint covers predicate is stricter than previous vertex tolerance.
 - No wall/opening/solver changes. Runtime, regression and LibreCAD verification pending; do not promote master. PlanScript direct replacement deferred (zero-gap adjacency and exact sizing concerns); FloorPlanner MIT code/CC0 furnishing licenses inspected. Floorplan license unverified.
+
+
+## Shapely performance stabilization
+- User-supplied local report for e927f7f: Python 3.15.3, Shapely 2.2.0, GEOS 3.14.1, pip check clean; 170 regression and 20 geometry checks passed, two DXFs structurally verified, user positive LibreCAD feedback. Grid timings old/new 601/2334 ms rectangle, 978/3701 ms L-shape.
+- dbf3f8b caches prepared survey polygon, boundary and finite survey edges; uses one footprint boundary distance per survey edge; ordinary rectangles bypass redundant polygon validation, exceptional dimensions retain generic validation. Existing setback/contact tolerances and grid search retained. eb545c2 pins Shapely 2.2.0.
+- New commits not runtime tested. Compare against e927f7f for geometry parity and timings before further integration. No solver, room layout, lobby, door rules or wall changes. Master untouched.
