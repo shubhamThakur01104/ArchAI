@@ -61,7 +61,7 @@ def project_roof(roof, side, *, projection_origin_ft):
     if not isfinite(origin):
         raise ValueError('Invalid projection origin')
     axis=0 if side in ('south','north') else 2
-    sign=-1 if side in ('north','east') else 1
+    sign=-1 if side in ('north','west') else 1
     faces=[]; edges=set(); polygons=[]
     for face in roof['faces']:
         pts=[(sign*pt[axis]-origin,pt[1]) for pt in face]
