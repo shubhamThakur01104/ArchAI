@@ -1,5 +1,6 @@
 """Opt-in 2D elevation package; does not rerun the architectural solver."""
 import json
+from tempfile import TemporaryDirectory
 from pathlib import Path
 from uuid import uuid4
 from .validation import validate_output_path
@@ -88,10 +89,17 @@ def generate_elevation_package(storeys, *, plinth_ft, location,
                     "Roof and slab projections are conceptual proxies",
                     "No 3D model or rendering generated"])
     json.dumps(report,allow_nan=False)
-    paths=export_elevation_set(models,target,components=components)
-    report.update(dxf_paths=paths,success=True,report_path=str(target/"elevation_report.json"))
-    with (target/"elevation_report.json").open("x",encoding="utf-8") as stream:
-        json.dump(report,stream,indent=2,allow_nan=False)
+    OUTPUT_DIR.mkdir(parents=True,exist_ok=True)
+    with TemporaryDirectory(prefix=".elevation_stage_",dir=OUTPUT_DIR) as staging:
+        staged=Path(staging)/"package"
+        paths=export_elevation_set(models,staged,components=components)
+        report.update(dxf_paths={side:str(target/Path(path).name) for side,path in paths.items()},
+                      success=True,report_path=str(target/"elevation_report.json"))
+        with (staged/"elevation_report.json").open("x",encoding="utf-8") as stream:
+            json.dump(report,stream,indent=2,allow_nan=False)
+        if target.exists():
+            raise FileExistsError(target)
+        staged.rename(target)
     return report
 
 TOOL_SPEC={
@@ -115,6 +123,7 @@ TOOL_SPEC={
                 "kind":{"type":"string","enum":["flat","shed","gable","hip"]},
                 "pitch_deg":{"type":"number"},"overhang_ft":{"type":"number"},
                 "ridge_axis":{"type":"string","enum":["x","z"]}}},
-            "climate_evidence":{"type":"object"}
+            "climate_evidence":{"type":"object"},
+            "automatic_facade":{"type":"object","additionalProperties":False,"required":["style","side","storey_id","opening_clearance_ft","allowed_bounds","component_specs"],"properties":{"style":{"type":"string","enum":["modern","minimalist","traditional","luxury","economical"]},"side":{"type":"string","enum":["south","north","east","west"]},"storey_id":{"type":"string"},"opening_clearance_ft":{"type":"number","exclusiveMinimum":0},"allowed_bounds":{"type":"array","minItems":4,"maxItems":4,"items":{"type":"number"}},"component_specs":{"type":"object","additionalProperties":{"type":"object","additionalProperties":False,"required":["width_ft","height_ft","depth_ft"],"properties":{"width_ft":{"type":"number","exclusiveMinimum":0},"height_ft":{"type":"number","exclusiveMinimum":0},"depth_ft":{"type":"number","exclusiveMinimum":0},"member_ft":{"type":"number","exclusiveMinimum":0},"count":{"type":"integer","minimum":2,"maximum":100}}}}}}
         }}
 }
