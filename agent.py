@@ -31,6 +31,7 @@ from tools.building_services import TOOL_SPEC as SERVICES_TOOL_SPEC
 from tools.multistorey_planner import TOOL_SPEC as MULTISTOREY_TOOL_SPEC
 from tools.construction_planner import TOOL_SPEC as CONSTRUCTION_TOOL_SPEC
 from tools.elevation_generator import TOOL_SPEC as ELEVATION_TOOL_SPEC
+from tools.elevation_package import TOOL_SPEC as ELEVATION_PACKAGE_TOOL_SPEC
 
 
 # Load environment
@@ -92,6 +93,7 @@ registry.register(**SERVICES_TOOL_SPEC)
 registry.register(**MULTISTOREY_TOOL_SPEC)
 registry.register(**CONSTRUCTION_TOOL_SPEC)
 registry.register(**ELEVATION_TOOL_SPEC)
+registry.register(**ELEVATION_PACKAGE_TOOL_SPEC)
 registry.register(name='generate_project_package', description='Generate one approved architectural source and requested conceptual downstream modules. Missing inputs are reported, never invented.', parameters={'type':'object','required':['request'],'properties':{'request':{'type':'object'}}}, function=generate_project_package)
 registry.register(name='correct_design', description='Bounded regeneration from explicitly approved requirements; report unresolved defects.', parameters={'type':'object','properties':{'request':{'type':'object'}},'required':['request']}, function=correct_design)
 registry.register(name='generate_layout_alternatives', description='Compare approved layouts; explicit alternatives approval required.', parameters={'type':'object','properties':{'request':{'type':'object'},'count':{'type':'integer','minimum':2,'maximum':4}},'required':['request','count']}, function=generate_layout_alternatives)
@@ -119,7 +121,7 @@ When explicitly asked to teach permanent design rules, or import Markdown instru
 3. generate_floorplan(plot_width, plot_length, rooms, required_adjacencies, forbidden_adjacencies) - Generate a multi-room floorplan layout on a rectangular plot
 
 **Exterior elevations:**
-Use generate_elevation for saved floorplans; ask for wall height and opening sill/head levels. Front defaults to entrance side. Decorative features require explicit elevation coordinates. Do not claim 3D or structural design.
+Use generate_elevation_package for four-side 2D elevations of saved solved floorplans after explicit user approval. Collect location, plinth, clear wall and slab heights, every opening sill/head and explicit roof options if requested. Confirm common coordinate alignment for multiple floors; never invent dimensions or evidence. For optional automatic_facade, collect selected style, side, storey ID, explicit component dimensions, opening access clearance and permitted plan bounds (xmin,zmin,xmax,zmax). Never invent these inputs or claim structural attachment or setback verification. Report unresolved placement instead of retrying blindly. 3D and rendering are deferred. Use generate_elevation for individual saved floorplan views; ask for wall height and opening sill/head levels. Front defaults to entrance side. Decorative features require explicit elevation coordinates. Do not claim 3D or structural design.
 
 **Construction planning:**
 Use generate_construction_plan for saved floorplans. Request engineer-supplied structural grid and member dimensions, explicit wall and opening heights, and user-supplied unit rates. Report conflicts and unpriced items; never invent member sizing, claim safety or present estimates as complete quotations.
