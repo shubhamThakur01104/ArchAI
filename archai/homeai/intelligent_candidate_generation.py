@@ -39,6 +39,10 @@ def generate_candidates(rooms, requirements, *, solver_options,
         seen_orders.add(signature)
         result=solve_program(order,requirements,max_time_seconds=min(per_attempt,remaining),**options)
         attempt=dict(order=list(signature),status=result["status"],blockers=result["blockers"])
+        solver_result = result.get("solver_result") or {}
+        attempt["solver_diagnostics"] = {key: deepcopy(solver_result[key])
+            for key in ("status", "solve_time", "validation", "adjacency_validation", "topology_attempts")
+            if key in solver_result}
         attempts.append(attempt)
         if result["status"]=="blocked": stop="program_blocked"; break
         if result["status"]!="candidate_pending_opening_validation": continue
