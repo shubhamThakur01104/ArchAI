@@ -35,9 +35,16 @@ def plan_candidates(rooms, requirements, *, solver_options, feasibility_inputs,
                 construction_approval=False)
     geometry_preflight = (geometry_only and not feasibility["blockers"]
                           and set(feasibility["missing"]) <= {"budget"})
-    if not compiled["ready_for_solver"] or (feasibility["status"]!="necessary_checks_passed" and not geometry_preflight):
-        return report
-    if not rules and not geometry_only: return report
+    blockers=[]
+    if not compiled["ready_for_solver"]:
+        blockers.append("Constraint compilation requires review")
+    if feasibility["status"]!="necessary_checks_passed" and not geometry_preflight:
+        blockers.append("Feasibility preflight requires review")
+    if not rules and not geometry_only:
+        blockers.append("Configured rules required")
+    report["preflight"]=dict(status="blocked" if blockers else "passed",
+        blockers=blockers, geometry_only=geometry_only)
+    if blockers: return report
     generated=generate_candidates(rooms,requirements,solver_options=opts,**(generation_options or {}))
     report["generation"]=generated
     required=["requirements","dimensions","overlap","physical_geometry","internal_openings",
