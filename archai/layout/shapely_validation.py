@@ -20,7 +20,7 @@ def _rectangle(bounds):
 
 
 def audit_geometry(rooms, walls_data, *, allowed_bounds, plot_geometry=None,
-                   original_walls=None):
+                   original_walls=None, exterior_thickness=0.75, interior_thickness=0.375):
     """Return advisory checks on actual wall cells and realized openings.
 
     Shared edges are allowed; positive-area intersections above AREA_EPS
@@ -109,6 +109,7 @@ def audit_geometry(rooms, walls_data, *, allowed_bounds, plot_geometry=None,
         checks["opening_clearance"] = ("fail" if len(issues) > start else
             "pass" if "openings" in walls_data and checks["room_wall_geometry"] == "pass"
             else "unknown")
+        checks["wall_material_and_partitions"] = "unknown"
         checks["opening_material_conservation"] = "unknown"
         if original_walls is not None and "openings" in walls_data:
             start = len(issues)
@@ -116,6 +117,67 @@ def audit_geometry(rooms, walls_data, *, allowed_bounds, plot_geometry=None,
             pairs(source, "source_wall")
             if not source:
                 issue("missing_source_wall_material")
+            # Independently reconstruct the intended uncut material from
+            # clear room rectangles and square-corner exterior offsets.
+            # Do not reuse the wall generator's compressed cell algorithm.
+            wall_start = len(issues)
+            try:
+                ext = float(exterior_thickness)
+                gap = float(interior_thickness)
+                if not all(isfinite(v) and v > 0 for v in (ext, gap)):
+                    raise ValueError("Invalid expected wall thickness")
+                clear = unary_union(list(rs.values()))
+                shells = unary_union([box(x-ext, z-ext, X+ext, Z+ext)
+                                      for x, z, X, Z in
+                                      (shape.bounds for shape in rs.values())])
+                expected_partitions = {}
+                items = list(rs.items())
+                for i, (aid, a) in enumerate(items):
+                    for bid, b in items[i+1:]:
+                        for first, second in ((a, b), (b, a)):
+                            x, z, X, Z = first.bounds
+                            u, v, U, V = second.bounds
+                            lo, hi = max(z, v), min(Z, V)
+                            if hi-lo > LINEAR_EPS and abs(u-X-gap) < LINEAR_EPS:
+                                expected_partitions[frozenset((aid, bid))] = box(X, lo, u, hi)
+                            lo, hi = max(x, u), min(X, U)
+                            if hi-lo > LINEAR_EPS and abs(v-Z-gap) < LINEAR_EPS:
+                                expected_partitions[frozenset((aid, bid))] = box(lo, Z, hi, v)
+                interior = unary_union(list(expected_partitions.values())).difference(clear)
+                expected_material = shells.union(interior).difference(clear)
+                actual_material = unary_union(list(source.values()))
+                if expected_material.difference(actual_material).area > AREA_EPS:
+                    issue("missing_expected_wall_material")
+                if actual_material.difference(expected_material).area > AREA_EPS:
+                    issue("excess_wall_material")
+                actual_interior = unary_union([source[w["id"]] for w in original_walls["walls"]
+                    if w.get("kind") == "interior" and w["id"] in source])
+                if interior.symmetric_difference(actual_interior).area > AREA_EPS:
+                    issue("interior_wall_classification_mismatch")
+                actual_pairs = set()
+                for p in original_walls.get("partitions", []):
+                    owners = frozenset(p["room_ids"])
+                    if owners in actual_pairs or owners not in expected_partitions:
+                        issue("unexpected_or_duplicate_partition", p["id"])
+                    elif expected_partitions[owners].symmetric_difference(
+                            _rectangle(p["bounds"])).area > AREA_EPS:
+                        issue("partition_geometry_mismatch", p["id"])
+                    if abs(float(p["thickness_ft"])-gap) > LINEAR_EPS or not isfinite(float(p["thickness_ft"])):
+                        issue("partition_thickness_mismatch", p["id"])
+                    actual_pairs.add(owners)
+                for owners in expected_partitions.keys() - actual_pairs:
+                    issue("missing_shared_partition", *sorted(owners))
+                for w in original_walls["walls"]:
+                    kind = w.get("kind")
+                    thickness = float(w["thickness_ft"])
+                    if kind not in ("interior", "exterior") or not isfinite(thickness) or abs(
+                            thickness - (gap if kind == "interior" else ext)) > LINEAR_EPS:
+                        issue("wall_thickness_metadata_mismatch", w["id"])
+            except (ValueError, TypeError, KeyError, OverflowError, GEOSException) as exc:
+                issue("wall_expectation_error", str(exc))
+            checks["wall_material_and_partitions"] = (
+                "fail" if len(issues) > wall_start else
+                "pass" if checks["room_wall_geometry"] == "pass" and source else "unknown")
             before = unary_union(list(source.values()))
             after = unary_union(list(ws.values()))
             cuts = unary_union(list(openings.values()))
