@@ -6,7 +6,7 @@ from .solver_constraints import compile_constraints
 
 def solve_program(rooms, requirements, *, plot_width, plot_length, allowed_bounds,
                   entry_room_id, entrance_boundary, required_adjacencies=(),
-                  forbidden_adjacencies=(), max_time_seconds=10):
+                  forbidden_adjacencies=(), max_time_seconds=10, conceptual_design_mode=False):
     """Only supported fixed-schedule constraints are translated.
     Direct access is not equivalent to adjacency; unsupported hard access
     constraints block solving until the opening adapter is available.
@@ -63,7 +63,8 @@ def solve_program(rooms, requirements, *, plot_width, plot_length, allowed_bound
     result=solver.solve_with_adjacencies(plot_width,plot_length,rooms,
         required_adjacencies=required,forbidden_adjacencies=forbidden,
         entrance_room_id=entry_room_id,entrance_boundary=entrance_boundary,
-        allowed_bounds=tuple(allowed_bounds),auto_corridor=False)
+        allowed_bounds=tuple(allowed_bounds),auto_corridor=False,
+        conceptual_design_mode=conceptual_design_mode)
     report["solver_result"]=result
     if result.get("status")!="solved" or result.get("validation",{}).get("passed") is not True or result.get("adjacency_validation",{}).get("passed") is not True:
         report["status"]="solver_unsuccessful"
