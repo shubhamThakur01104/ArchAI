@@ -31,3 +31,4 @@
 ## Known limitations
 - Structural planning is not yet integrated as a first-class floorplan-generator phase (workflow Phase 10-style)
 - No code-level structural engineering verification (load calculations, code compliance)
+- Structural grid proposals (f19c67f), feature/structural-planning: `archai/layout/structural_grid.py:propose_structural_grids` reuses build_structure for bounded dense/sparse full-axis grids, envelope-inset columns and conservative clear-room projection gaps. Explicit member dimensions and advisory span threshold; rank by drafting conflicts/span flags. No room relocation, engineering sizing, new dependencies or runtime checks. Full-axis strategy may miss feasible staggered grids; door/window and survey coordination pending. Next improve local column candidates and beam/opening coordination. External structural library evaluation pending; dev/master unchanged.
