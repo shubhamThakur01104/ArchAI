@@ -287,3 +287,5 @@ Stabilization: 166fdb4/c34cdd2 forward explicitly requested conceptual_design_mo
 
 ## Parallel validation feature
 - Feature branch feature/shapely-validation from dev 9a3fe79; b83b666 adds standalone advisory audit for room/wall polygons, duplicate geometry, overlaps, envelope/setbacks, opening clearance and optional original wall material conservation. No production call sites changed. Runtime tests and integration pending; dev and master untouched. Area tolerance 1e-7 sq ft, envelope tolerance 1e-7 ft. Survey and original wall evidence optional; missing evidence remains unknown. Not construction approval.
+
+- Drawing pipeline now invokes audit_geometry on actual cut walls with original wall evidence and optional survey polygon. report.json includes geometry_audit; failures or execution errors request review without replacing existing hard gates. Missing optional survey evidence alone does not request review. No geometry or DXF rendering changes. Runtime verification pending; feature branch only.
