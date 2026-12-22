@@ -271,3 +271,10 @@ User confirmed Draft Mode off restores readable text in benchmark 68. Remaining 
 Stabilization (dev): b0f6282 records RuntimeError topology attempts and labels corridor retry attempts; c43d0ee reports actual CP-SAT status on returned results and in final spatial failure messages; exception attempts remain UNKNOWN unless status is available in the error text. 1c4fed4 removes shadowed duplicate validator helpers and restores missing north/south shared-door checks using existing tolerances. No packing constraints or search budgets changed. Previous 170/170 applies to 7fa6486 only; new runtime verification pending. T2 and seven-room MCP packing root causes remain unresolved.
 
 Stabilization: 166fdb4/c34cdd2 forward explicitly requested conceptual_design_mode through geometry review and production adapter (default false unchanged). b9e8394/4fb05ec recognize circulation as a topology hub and living alias; no room sizes changed. 94a53d1 preserves bounded solver diagnostics in candidate attempt reports. Runtime verification pending; no claim T2 or saved MCP schedule solved. Existing physical validation and explicit constraints retained.
+
+
+## Shapely integration — 2026-12-22
+- Approved initial integration on dev: requirements commit 05729e6, plot geometry commit d80a236.
+- `requirements.txt`: shapely>=2.1,<3; exact Windows/Python 3.15 and NumPy compatibility pending.
+- `archai/homeai/plot_geometry.py`: GEOS distance, polygon validity, area and containment; retained per-edge finite-distance setbacks, strict footprint boundary contact rejection and grid budget. Full footprint covers predicate is stricter than previous vertex tolerance.
+- No wall/opening/solver changes. Runtime, regression and LibreCAD verification pending; do not promote master. PlanScript direct replacement deferred (zero-gap adjacency and exact sizing concerns); FloorPlanner MIT code/CC0 furnishing licenses inspected. Floorplan license unverified.
