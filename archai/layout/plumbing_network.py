@@ -75,3 +75,88 @@ def plan_supply_routes(network, *, corridors, obstacles=(), clearance_ft=0,
                 elevation_verified=False,shared_trunks_verified=False,
                 limitations=['Plan-view centerlines only; coincident segments are not verified shared pipes',
                              'Fixture ports, risers, pressure, sizing, valves and backflow require engineering design'])
+
+
+def plan_drainage_routes(network, *, corridors, obstacles=(), clearance_ft=0,
+                         max_nodes=10000, invert_elevations_ft=None,
+                         minimum_slopes=None):
+    """Plan separate soil/waste centerlines and screen available gravity fall.
+
+    Optional invert elevations use a common designer-supplied datum, keyed by
+    fixture ID and system:drain. Minimum slopes are designer-supplied rise/run
+    ratios keyed by soil/waste; no regulatory defaults are assumed.
+    Endpoint fall screening is not verification of a continuous invert profile.
+    """
+    from archai.layout.service_routing import route_service
+    from shapely.geometry import LineString
+    from shapely.ops import unary_union
+
+    nodes = {n['id']: n for n in network['nodes']}
+    if len(nodes)!=len(network['nodes']) or 'system:drain' not in nodes:
+        raise ValueError('Invalid drainage network')
+    kinds = {'toilet':'soil','sink':'waste','shower':'waste','kitchen_sink':'waste'}
+    expected = {n['id'] for n in nodes.values() if n['kind'] in kinds}
+    elevations = {k:float(v) for k,v in (invert_elevations_ft or {}).items()}
+    slopes = {k:float(v) for k,v in (minimum_slopes or {}).items()}
+    if set(elevations)- (expected | {'system:drain'}) or not all(
+            isfinite(v) for v in elevations.values()):
+        raise ValueError('Invalid invert elevations')
+    if set(slopes)-{'soil','waste'} or not all(isfinite(v) and v>0 for v in slopes.values()):
+        raise ValueError('Invalid minimum slopes')
+    corridors, obstacles = list(corridors), list(obstacles)
+    edges = [a for a in network['associations'] if a['kind'] in ('soil_intent','waste_intent')]
+    if len(edges)>40:
+        raise ValueError('Drainage routing supports at most 40 fixture connections')
+    seen=set()
+    routes=[]
+    for edge in edges:
+        source,target=edge['source'],edge['target']
+        if source not in expected or source in seen or target!='system:drain':
+            raise ValueError('Invalid or duplicate drainage association')
+        kind=kinds[nodes[source]['kind']]
+        if edge['kind']!=kind+'_intent':
+            raise ValueError('Drainage association kind mismatch')
+        seen.add(source)
+        route=route_service(nodes[source]['origin'],nodes[target]['origin'],
+                            corridors=corridors,obstacles=obstacles,
+                            clearance_ft=clearance_ft,max_nodes=max_nodes)
+        fall=None
+        required=None
+        screening='unknown'
+        length=route['length_ft']
+        if route['status']=='routed' and length>0:
+            if kind in slopes:
+                required=length*slopes[kind]
+            if source in elevations and target in elevations:
+                fall=elevations[source]-elevations[target]
+                if fall<=0 or (required is not None and fall<required):
+                    screening='fail'
+                elif required is not None:
+                    screening='pass'
+        routes.append(dict(source=source,target=target,kind=kind,**route,
+                           available_fall_ft=fall,minimum_required_fall_ft=required,
+                           endpoint_fall_screening=screening,
+                           continuous_slope_verified=False))
+    if seen!=expected:
+        raise ValueError('Missing drainage associations')
+    unresolved=[r['source'] for r in routes if r['status']!='routed']
+    lengths={}
+    for kind in ('soil','waste'):
+        lines=[LineString(r['points']) for r in routes if r['kind']==kind
+               and r['status']=='routed' and len(r['points'])>=2]
+        lengths[kind]=unary_union(lines).length if lines else 0.0
+    return dict(routes=routes,unresolved_fixture_ids=unresolved,
+                status='partial' if unresolved and len(unresolved)<len(routes)
+                else 'unresolved' if unresolved else 'routed' if routes else 'empty',
+                total_path_length_ft=sum(r['length_ft'] for r in routes),
+                unique_centerline_length_ft_by_kind=lengths,
+                insufficient_fall_fixture_ids=[r['source'] for r in routes
+                                               if r['endpoint_fall_screening']=='fail'],
+                unknown_fall_fixture_ids=[r['source'] for r in routes
+                                          if r['endpoint_fall_screening']=='unknown'],
+                conceptual=True,requires_engineering_review=True,
+                construction_approval=False,hydraulics_verified=False,
+                elevation_verified=False,shared_trunks_verified=False,
+                limitations=['Endpoint fall screening only; no continuous invert profile or verified junctions',
+                             'No pipe sizing, vents, traps, cleanouts or sewer approval',
+                             'Coincident soil/waste centerlines do not establish shared pipes'])
