@@ -23,7 +23,12 @@ def review_geometry(request, *, knowledge_conflicts, seconds, attempts=1, blocke
         return dict(status="blocked", blockers=["Invalid building envelope"])
     # No fabricated budget or wall allowance: geometry diagnostics are distinct
     # from financial feasibility. Physical wall validation occurs downstream.
-    result = plan_candidates(rooms, [], solver_options=dict(
+    requirements = [dict(id=f"schedule-{i}-{key}", subject=room["id"],
+                         metric=key+"_ft", operator="exact", value=room[key],
+                         category="client_required", required=True,
+                         description="Exact reviewed schedule dimension")
+                    for i, room in enumerate(rooms) for key in ("width", "length")]
+    result = plan_candidates(rooms, requirements, solver_options=dict(
         plot_width=pw, plot_length=pl, allowed_bounds=bounds,
         entry_room_id=request["entrance_room_id"], entrance_boundary=request["entrance_boundary"],
         required_adjacencies=request.get("required_adjacencies") or [],
@@ -35,6 +40,9 @@ def review_geometry(request, *, knowledge_conflicts, seconds, attempts=1, blocke
         generation_options=dict(max_attempts=attempts,max_candidates=attempts,total_seconds=seconds))
     generation = result.get("generation")
     return dict(status="geometry_diagnostics" if generation else "review_required",
+                preflight=result.get("preflight"),
+                compiled=result["compiled"], feasibility=result["feasibility"],
+                stop_reason=generation.get("stop_reason") if generation else "preflight_blocked",
                 attempts=generation["attempts"] if generation else [],
                 candidates=result["validation"], selected=None,
                 construction_approval=False, limitations=[caveat,
