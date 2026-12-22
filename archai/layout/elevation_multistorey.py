@@ -1,5 +1,6 @@
 """Common-datum orthographic elevation of explicit storey geometry."""
 from math import isfinite
+from archai.layout.elevation_roof import build_roof, project_roof
 from archai.layout.elevation import plan_elevation
 from archai.layout.elevation_levels import build_vertical_levels, resolve_opening_levels
 
@@ -11,7 +12,7 @@ def _bounds(b):
     return x,z,X,Z
 
 
-def plan_multistorey_elevation(storeys, side, *, plinth_ft, parapet_ft=0):
+def plan_multistorey_elevation(storeys, side, *, plinth_ft, parapet_ft=0, roof_options=None):
     """Storeys share global plan coordinates, with uncut walls and realized openings.
 
     Each storey provides id, wall_height_ft, slab_thickness_ft, walls, openings,
@@ -35,7 +36,18 @@ def plan_multistorey_elevation(storeys, side, *, plinth_ft, parapet_ft=0):
         origins.append((min(a for a,b in spans),max(b for a,b in spans)))
         for o in s['openings']:
             _bounds(o['bounds'])
-    left=min(a for a,b in origins); right=max(b for a,b in origins)
+    roof=None
+    if roof_options is not None:
+        if parapet_ft and roof_options.get('kind')!='flat':
+            raise ValueError('Pitched roof with parapet requires explicit detailing')
+        top=[_bounds(w['bounds']) for w in storeys[-1]['walls']]
+        bounds=(min(b[0] for b in top),min(b[1] for b in top),
+                max(b[2] for b in top),max(b[3] for b in top))
+        roof=build_roof(bounds,eave_height_ft=schedule['roof_slab_top_ft'],**roof_options)
+        origins_all=origins+[project(roof['bounds'])]
+    else:
+        origins_all=origins
+    left=min(a for a,b in origins_all); right=max(b for a,b in origins_all)
     if not isfinite(right-left):
         raise ValueError('Invalid projected building width')
     panels=[]; openings=[]; features=[]; bands=[]; floor_reports=[]
@@ -70,13 +82,16 @@ def plan_multistorey_elevation(storeys, side, *, plinth_ft, parapet_ft=0):
             bands.append(dict(kind='parapet',bounds=(u,schedule['roof_slab_top_ft'],
                 v,schedule['total_height_ft'])))
     return dict(side=side,units='ft',projection_origin_ft=left,width_ft=right-left,
-        total_height_ft=schedule['total_height_ft'],schedule=schedule,panels=panels,
+        total_height_ft=max(schedule['total_height_ft'],roof['highest_ft'] if roof else 0),
+        roof=roof,roof_projection=project_roof(roof,side,projection_origin_ft=left) if roof else None,
+        schedule=schedule,panels=panels,
         openings=openings,features=features,bands=bands,storeys=floor_reports,
         conceptual=True,requires_review=True,limitations=[
             'Storeys must share caller-verified global plan coordinates',
             'Slab, plinth and parapet spans are wall projection proxies',
             'Partially occluded openings omitted; no cross-storey 3D occlusion',
-            'No roof slope, structural or regulatory verification'])
+            'Roof uses top-storey bounding rectangle; irregular footprints may be bridged',
+            'No structural or regulatory verification'])
 
 
 def plan_all_elevations(storeys, **options):
