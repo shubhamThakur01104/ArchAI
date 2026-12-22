@@ -16,7 +16,8 @@ OUTPUT_DIR=Path("output")
 
 def generate_elevation_package(storeys, *, plinth_ft, location,
                                parapet_ft=0, roof_options=None,
-                               climate_evidence=None, facade_options=None):
+                               climate_evidence=None, facade_options=None,
+                               alignment_confirmed=False):
     """Ordered saved floorplans with explicit vertical dimensions and opening levels.
 
     All storeys must already share a common plan coordinate system.
@@ -25,6 +26,8 @@ def generate_elevation_package(storeys, *, plinth_ft, location,
     """
     if not 1<=len(storeys)<=10:
         raise ValueError("Expected 1–10 storeys")
+    if len(storeys)>1 and alignment_confirmed is not True:
+        raise ValueError('Confirm common storey coordinate alignment before export')
     prepared=[]; sources=[]
     for spec in storeys:
         name=spec["floorplan_folder"]
@@ -79,3 +82,28 @@ def generate_elevation_package(storeys, *, plinth_ft, location,
     with (target/"elevation_report.json").open("x",encoding="utf-8") as stream:
         json.dump(report,stream,indent=2,allow_nan=False)
     return report
+
+TOOL_SPEC={
+    "name":"generate_elevation_package",
+    "description":"Generate four editable conceptual 2D elevations from saved solved floorplans. Obtain explicit vertical dimensions and opening levels; confirm common alignment for multiple floors. No 3D or construction approval.",
+    "function":generate_elevation_package,
+    "parameters":{"type":"object","required":["storeys","plinth_ft","location"],
+        "properties":{
+            "storeys":{"type":"array","minItems":1,"maxItems":10,"items":{
+                "type":"object","required":["id","floorplan_folder","wall_height_ft","slab_thickness_ft","opening_levels"],
+                "properties":{"id":{"type":"string"},"floorplan_folder":{"type":"string"},
+                    "wall_height_ft":{"type":"number","exclusiveMinimum":0},
+                    "slab_thickness_ft":{"type":"number","exclusiveMinimum":0},
+                    "opening_levels":{"type":"object","additionalProperties":{
+                        "type":"object","required":["sill_ft","head_ft"],
+                        "properties":{"sill_ft":{"type":"number"},"head_ft":{"type":"number"}}}}}}},
+            "plinth_ft":{"type":"number","minimum":0},"location":{"type":"string"},
+            "alignment_confirmed":{"type":"boolean"},
+            "parapet_ft":{"type":"number","minimum":0},
+            "roof_options":{"type":"object","required":["kind"],"properties":{
+                "kind":{"type":"string","enum":["flat","shed","gable","hip"]},
+                "pitch_deg":{"type":"number"},"overhang_ft":{"type":"number"},
+                "ridge_axis":{"type":"string","enum":["x","z"]}}},
+            "climate_evidence":{"type":"object"}
+        }}
+}
