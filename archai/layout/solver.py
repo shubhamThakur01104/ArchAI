@@ -3,7 +3,7 @@
 Provides a simple interface for room placement without the full HomeAi pipeline.
 """
 
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any, Optional, Set
 import time
 from math import ceil
 from dataclasses import replace
