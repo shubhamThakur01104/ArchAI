@@ -70,7 +70,7 @@ def propose_facade_components(requests, *, facade_spans, opening_keepouts,
         reasons=set()
         for _,i,u,plane in sorted(candidates):
             anchor={'south':(u,bottom,plane),'north':(-u,bottom,plane),
-                    'east':(plane,bottom,-u),'west':(plane,bottom,u)}[side]
+                    'east':(plane,bottom,u),'west':(plane,bottom,-u)}[side]
             candidate=place_component(component,component_id=r['id'],side=side,anchor_ft=anchor)
             solids=candidate['solids']
             if any(not envelope.covers(box(b[0],b[2],b[3],b[5])) for b in solids):
