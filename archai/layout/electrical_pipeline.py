@@ -8,7 +8,7 @@ from archai.layout.electrical_network import plan_network
 def build_electrical_plan(drawing_report, *, board_room, board_origin,
                           fan_rooms=(), socket_requests=None, switch_rooms=None,
                           light_area_ft2=100, clearance_ft=.5, grid_ft=.25,
-                          base_dxf=None, output_dxf=None, show_associations=False):
+                          base_dxf=None, output_dxf=None, show_associations=False, routing=None):
     """Use an architectural pipeline report without modifying its geometry.
 
     By default return only planning data. Supply both DXF paths to request
@@ -52,12 +52,18 @@ def build_electrical_plan(drawing_report, *, board_room, board_origin,
         issues.append('Ceiling fixtures lack an unambiguous control assignment')
     counts = {kind: sum(f['kind'] == kind for f in fixtures)
               for kind in ('light', 'fan', 'switch', 'socket')}
+    route_report = None
+    if routing is not None:
+        from archai.layout.electrical_network import plan_electrical_routes
+        route_report=plan_electrical_routes(network,fixtures,**routing)
+        if route_report['unresolved_connections'] or route_report['unassigned_circuit_fixture_ids'] or route_report['missing_load_ids']:
+            issues.append('Electrical routing or circuit inputs incomplete')
     export = None
     if base_dxf is not None:
         from archai.layout.electrical_export import export_electrical_dxf
         export = export_electrical_dxf(base_dxf, output_dxf, fixtures, network,
                                        show_associations=show_associations)
-    return dict(fixtures=fixtures, fixture_counts=counts, network=network,
+    return dict(fixtures=fixtures, fixture_counts=counts, network=network, routing=route_report,
                 unplaced=wall['unplaced'], issues=issues,
                 requires_review=bool(issues), conceptual=True,
                 requires_engineering_review=True, export=export,
