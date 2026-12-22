@@ -2,7 +2,7 @@
 from collections import deque
 
 HUBS=("living","corridor","lobby","foyer","hallway","passage","family_lounge","hall")
-BATHS=("bath","toilet","washroom","wash_room","restroom")
+BATHS=("bath","toilet","washroom","wash_room","restroom","wc","powder")
 
 
 def zone(room):
@@ -10,6 +10,7 @@ def zone(room):
     if any(k in t for k in BATHS): return "sanitary"
     if "bed" in t: return "private"
     if "kitchen" in t: return "kitchen"
+    if any(k in t for k in ("temple","pooja","puja","prayer")): return "temple"
     if any(k in t for k in HUBS): return "hub"
     if any(k in t for k in ("store","utility","laundry")): return "service"
     return "other"
@@ -17,6 +18,9 @@ def zone(room):
 
 def can_connect(a,b,rooms,owners):
     if a==b or a not in rooms or b not in rooms: return False
+    za,zb=zone(rooms[a]),zone(rooms[b])
+    if "sanitary" in (za,zb) and any(z in ("kitchen","temple") for z in (za,zb)):
+        return False
     if a in owners or b in owners:
         return all(owners.get(r,other)==other for r,other in ((a,b),(b,a)))
     za,zb=zone(rooms[a]),zone(rooms[b])
