@@ -13,7 +13,7 @@ def plan_elevation(walls, openings, side, wall_height_ft, opening_levels, *, par
         raise ValueError("Unknown elevation side")
     # View from outside: horizontal coordinate increases toward viewer's right.
     axis = 0 if side in ("south","north") else 1
-    reverse = side in ("north","east")
+    reverse = side in ("north","west")
     near_min = side in ("south","west")
     def project(b):
         a,A=b[axis],b[axis+2]
