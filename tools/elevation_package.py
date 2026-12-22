@@ -1,0 +1,81 @@
+"""Opt-in 2D elevation package; does not rerun the architectural solver."""
+import json
+from pathlib import Path
+from uuid import uuid4
+from .validation import validate_output_path
+from archai.layout.dxf_export import verify_dxf_geometry
+from archai.layout.wall_generator import generate_walls
+from archai.layout.opening_geometry import cut_openings
+from archai.layout.elevation_multistorey import plan_all_elevations
+from archai.layout.elevation_export import export_elevation_set
+from archai.layout.elevation_climate import review_elevation_climate
+from archai.layout.facade_styles import propose_style_options
+
+OUTPUT_DIR=Path("output")
+
+
+def generate_elevation_package(storeys, *, plinth_ft, location,
+                               parapet_ft=0, roof_options=None,
+                               climate_evidence=None, facade_options=None):
+    """Ordered saved floorplans with explicit vertical dimensions and opening levels.
+
+    All storeys must already share a common plan coordinate system.
+    Optional facade_options supplies explicit spans, keepouts, bounds,
+    component specifications and anchors for one selected style.
+    """
+    if not 1<=len(storeys)<=10:
+        raise ValueError("Expected 1–10 storeys")
+    prepared=[]; sources=[]
+    for spec in storeys:
+        name=spec["floorplan_folder"]
+        if not isinstance(name,str) or not name or name in (".","..") or Path(name).name!=name or "/" in name or "\\" in name:
+            raise ValueError("Supply a result folder name only")
+        folder=OUTPUT_DIR/name
+        base=folder/(name+".dxf"); source=folder/(name+".json")
+        for path in (folder,base,source):
+            validate_output_path(OUTPUT_DIR,path)
+        data=json.loads(source.read_text(encoding="utf-8"))
+        if data.get("status")!="solved":
+            raise ValueError("A solved floorplan is required")
+        report=data["drawing"]; rooms=report["rooms"]
+        if not verify_dxf_geometry(base,rooms)["valid"]:
+            raise ValueError("Saved room geometry does not match DXF")
+        walls=generate_walls(rooms,data["plot"]["width"],data["plot"]["length"])
+        cut=cut_openings(walls,report["openings"])
+        expected={o["id"]:tuple(o["bounds"]) for o in report["openings"]}
+        actual={o["id"]:tuple(o["bounds"]) for o in cut["openings"]}
+        if len(expected)!=len(report["openings"]) or actual!=expected:
+            raise ValueError("Reconstructed openings differ from saved geometry")
+        prepared.append(dict(id=spec["id"],wall_height_ft=spec["wall_height_ft"],
+            slab_thickness_ft=spec["slab_thickness_ft"],walls=walls["walls"],
+            openings=cut["openings"],opening_levels=spec["opening_levels"]))
+        sources.append(dict(storey_id=spec["id"],dxf=str(base),json=str(source),
+                            entrance_side=report["entrance_side"]))
+    models=plan_all_elevations(prepared,plinth_ft=plinth_ft,
+                              parapet_ft=parapet_ft,roof_options=roof_options)
+    facade=None; components=[]
+    if facade_options is not None:
+        if len(facade_options.get("styles",()))!=1:
+            raise ValueError("Select exactly one facade style for export")
+        facade=propose_style_options(**facade_options)["options"][0]
+        if facade["status"]!="proposed":
+            raise ValueError("Facade inputs or placements unresolved; revise before export")
+        components=facade["placement"]["placed"]
+    climate=review_elevation_climate(location,evidence=climate_evidence,
+                                     roof=models["south"]["roof"],components=components)
+    target=OUTPUT_DIR/("elevation_"+uuid4().hex[:12])
+    validate_output_path(OUTPUT_DIR,target)
+    # Validate serializability before creating any files.
+    report=dict(sources=sources,models=models,facade=facade,climate=climate,
+                front_side=sources[0]["entrance_side"],conceptual=True,
+                requires_review=True,limitations=[
+                    "Walls reconstructed with current default generator, not measured from DXF",
+                    "Storey registration and facade spans/keepouts require caller verification",
+                    "Roof and slab projections are conceptual proxies",
+                    "No 3D model or rendering generated"])
+    json.dumps(report,allow_nan=False)
+    paths=export_elevation_set(models,target,components=components)
+    report.update(dxf_paths=paths,success=True,report_path=str(target/"elevation_report.json"))
+    with (target/"elevation_report.json").open("x",encoding="utf-8") as stream:
+        json.dump(report,stream,indent=2,allow_nan=False)
+    return report
