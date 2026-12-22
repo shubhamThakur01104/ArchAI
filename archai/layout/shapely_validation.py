@@ -121,7 +121,7 @@ def audit_geometry(rooms, walls_data, *, allowed_bounds, plot_geometry=None,
             # Independently reconstruct the intended uncut material from
             # clear room rectangles and square-corner exterior offsets.
             # Do not reuse the wall generator's compressed cell algorithm.
-            wall_start = len(issues)
+            wall_start = start
             try:
                 ext = float(exterior_thickness)
                 gap = float(interior_thickness)
@@ -234,6 +234,8 @@ def audit_geometry(rooms, walls_data, *, allowed_bounds, plot_geometry=None,
             checks["opening_target_alignment"] = (
                 "fail" if len(issues) > opening_start else
                 "pass" if checks["opening_clearance"] == "pass" else "unknown")
+            if plot_geometry is not None and any(i["code"] == "opening_outside_survey_setbacks" for i in issues):
+                checks["survey_containment"] = "fail"
             start = len(issues)
             before = unary_union(list(source.values()))
             after = unary_union(list(ws.values()))
@@ -243,7 +245,7 @@ def audit_geometry(rooms, walls_data, *, allowed_bounds, plot_geometry=None,
             if before.difference(cuts).symmetric_difference(after).area > AREA_EPS:
                 issue("wall_material_conservation_mismatch")
             checks["opening_material_conservation"] = ("fail" if len(issues) > start
-                else "pass" if checks["opening_clearance"] == "pass" else "unknown")
+                else "pass" if checks["opening_clearance"] == "pass" and checks["wall_material_and_partitions"] == "pass" else "unknown")
     except (ValueError, TypeError, KeyError, OverflowError, GEOSException) as exc:
         issue("audit_input_or_geometry_error", str(exc))
     return {"status": "fail" if issues else "unknown" if not checks or
