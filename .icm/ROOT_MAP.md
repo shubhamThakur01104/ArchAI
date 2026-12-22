@@ -159,3 +159,5 @@ Generated DXF/SVG/JSON / reports → `output/<NN>_<type>_<plot>_<facing>/` (mana
 - Cross-schedule advisory ranking: `archai/homeai/architect_ranking.py:compare_proposals`, MCP `review_room_dimensions` optional ranking_weights; context `agent-ai-tools.md`.
 
 - Exact conceptual candidate persistence and approval: `tools/candidate_snapshot.py`, `tools/mcp_server.py:approve_candidate_locally`, `generate_approved_floorplan(snapshot_id=...)`; exporter `tools/approved_candidate_export.py`. Context agent-ai-tools.md.
+
+- Advisory independent realized geometry audit: `archai/layout/shapely_validation.py:audit_geometry`; context `walls-setbacks-spacing.md`.
