@@ -108,5 +108,14 @@ def build_drawing(plot_width, plot_length, rooms, output_dir, *, entrance_room, 
     report['geometry_audit'] = geometry_audit
     report['requires_review'] = bool(report['requires_review'] or
         geometry_audit['status'] == 'fail' or geometry_audit['issues'])
+    try:
+        from archai.layout.furniture_geometry import audit_furniture
+        furniture_audit = audit_furniture(rooms, cut, furniture['placed'])
+    except Exception as exc:
+        furniture_audit = dict(status="unknown", issues=[
+            dict(code="furniture_audit_execution_error", ids=[], detail=str(exc))],
+            advisory=True, construction_approval=False)
+    report['furniture_geometry_audit'] = furniture_audit
+    report['requires_review'] = bool(report['requires_review'] or furniture_audit['issues'])
     (out/'report.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
     return report
