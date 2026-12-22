@@ -74,8 +74,21 @@ def generate_elevation_package(storeys, *, plinth_ft, location,
             raise ValueError("Select exactly one facade style for export")
         facade=propose_style_options(**facade_options)["options"][0]
         if facade["status"]!="proposed":
-            raise ValueError("Facade inputs or placements unresolved; revise before export")
+            raise ValueError("Facade inputs or placements unresolved: "+json.dumps({"missing":facade["missing_component_inputs"],"unresolved":facade["placement"]["unresolved"]}))
         components=facade["placement"]["placed"]
+        # Check proposed protrusions against every reconstructed wall, not
+        # only against opening reservations and other facade components.
+        levels={level["id"]:level for level in models["south"]["schedule"]["storeys"]}
+        for component in components:
+            for b in component["solids"]:
+                for s in prepared:
+                    level=levels[s["id"]]
+                    if min(b[4],level["ceiling_ft"])-max(b[1],level["floor_ft"])<=1e-7:
+                        continue
+                    for wall in s["walls"]:
+                        x,z,X,Z=wall["bounds"]
+                        if min(b[3],X)-max(b[0],x)>1e-7 and min(b[5],Z)-max(b[2],z)>1e-7:
+                            raise ValueError("Facade component overlaps reconstructed wall: "+component["id"])
     climate=review_elevation_climate(location,evidence=climate_evidence,
                                      roof=models["south"]["roof"],components=components)
     target=OUTPUT_DIR/("elevation_"+uuid4().hex[:12])
