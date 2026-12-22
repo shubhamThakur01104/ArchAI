@@ -89,8 +89,8 @@ def place_component(component, *, component_id, side, anchor_ft):
     def point(u,v,d):
         if side=='south': return x+u,y+v,z-d
         if side=='north': return x-u,y+v,z+d
-        if side=='east': return x+d,y+v,z-u
-        return x-d,y+v,z+u
+        if side=='east': return x+d,y+v,z+u
+        return x-d,y+v,z-u
     solids=[]
     for u,v,d,U,V,D in component['boxes']:
         a=point(u,v,d); b=point(U,V,D)
@@ -114,7 +114,7 @@ def project_component(placed, *, projection_origin_ft):
     if side not in ('south','north','east','west'):
         raise ValueError('Invalid facade side')
     axis=0 if side in ('south','north') else 2
-    reverse=side in ('north','east')
+    reverse=side in ('north','west')
     rectangles=[]
     for b in placed['solids']:
         a,A=b[axis],b[axis+3]
