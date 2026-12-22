@@ -30,3 +30,5 @@
 
 ## CAD asset rendering
 `archai/layout/service_assets.py:ServiceAssetRenderer.plumbing` called by plumbing exporter. Plan-view architectural fixtures only, native dimensions within 90–100% of reserved footprint and actual bounds validated. Schematic valves/gauges excluded. Existing procedural fallback, export.asset_rendering diagnostics. Tank, drain and logical associations unchanged. Runtime and visual checks pending.
+
+- Shared service routing foundation: `archai/layout/service_routing.py:route_service` (6330a61). Existing Shapely + heapq Dijkstra on bounded orthogonal visibility grid, explicit rectangular designer corridors/obstacles, clearance, 10,000 node cap, unresolved results and final line containment. Single plane only; obstacle boundary contact allowed at specified clearance; no automatic penetrations, elevations, hydraulic or electrical design. Standalone implementation; production integration and runtime verification pending. No new dependencies. External engineering library evaluation remains pending.
