@@ -88,6 +88,8 @@ def analyze_frame(nodes, members, materials, sections, supports, loads, combinat
                               for key in ('DX','DY','DZ','RX','RY','RZ',
                                           'RxnFX','RxnFY','RxnFZ','RxnMX','RxnMY','RxnMZ')}
                         for name,node in model.nodes.items()}
+    from archai.layout.structural_equilibrium import audit_equilibrium
+    equilibrium=audit_equilibrium(positions,members,loads,distributed_loads,combinations,results)
     # Sample local member responses at bounded, equally spaced stations.
     # Sampled extrema are not guaranteed continuous extrema.
     member_results={}
@@ -119,12 +121,12 @@ def analyze_frame(nodes, members, materials, sections, supports, loads, combinat
             member_results[combo][name]=dict(length_m=length,stations=stations,
                 sampled_extrema=extrema,coordinate_system='member_local',
                 extrema_exact=False)
-    return dict(status='analysis_completed',engine='PyNiteFEA',
+    return dict(status='analysis_completed' if equilibrium['passed'] else 'equilibrium_review_required',engine='PyNiteFEA',
                 engine_version=version('PyNiteFEA'),units='N-m-Pa',
-                nodal_results=results,member_results=member_results,requires_engineering_review=True,
+                nodal_results=results,member_results=member_results,equilibrium=equilibrium,requires_engineering_review=True,
                 structural_safety_verified=False,construction_approval=False,
                 limitations=['Linear elastic frame with explicit nodal and full-length distributed loads',
                              'No automatic self-weight, member capacity, reinforcement, soil or seismic design',
                              'Member extrema are sampled, not continuous design envelopes',
                              'Local displacements are not relative span deflections',
-                             'No independent equilibrium or benchmark verification'])
+                             'Global equilibrium screening is not independent numerical benchmark verification'])
