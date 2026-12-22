@@ -90,5 +90,23 @@ def build_drawing(plot_width, plot_length, rooms, output_dir, *, entrance_room, 
     from archai.layout.ventilation_analysis import assess_ventilation
     report['ventilation']=assess_ventilation(rooms,cut['openings'],blocked_sides=blocked_window_sides,opening_details=opening_details)
     report['requires_review']=bool(report['requires_review'] or report['ventilation']['requires_review'])
+    # Advisory audit of the actual pre/post-cut geometry. Existing hard
+    # validation remains authoritative; audit failures request review.
+    try:
+        from archai.layout.shapely_validation import audit_geometry
+        geometry_audit = audit_geometry(
+            rooms, cut,
+            allowed_bounds=allowed_bounds if allowed_bounds is not None else
+                (0, 0, plot_width, plot_length),
+            plot_geometry=site_polygon, original_walls=walls)
+    except Exception as exc:
+        # An unavailable diagnostic must not masquerade as a successful check
+        # or prevent an otherwise valid existing drawing from being exported.
+        geometry_audit = dict(status="unknown", checks={}, issues=[
+            dict(code="audit_execution_error", ids=[], detail=str(exc))],
+            advisory=True, construction_approval=False)
+    report['geometry_audit'] = geometry_audit
+    report['requires_review'] = bool(report['requires_review'] or
+        geometry_audit['status'] == 'fail' or geometry_audit['issues'])
     (out/'report.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
     return report
