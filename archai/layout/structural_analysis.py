@@ -14,17 +14,17 @@ def _finite(value, positive=False):
     return value
 
 
-def analyze_frame(nodes, members, materials, sections, supports, loads, combinations):
+def analyze_frame(nodes, members, materials, sections, supports, loads, combinations, *, distributed_loads=()):
     """Explicit 3D frame input; global Y is vertical, no inferred loads/supports.
 
     Nodes map IDs to XYZ metres; members map IDs to i/j/material/section.
     Supports map node IDs to six boolean restraints. Loads are nodal global
-    force/moment records (node, direction, value, case). No member releases,
-    distributed loads, slab elements or automatic gravity in this first adapter.
+    force/moment records (node, direction, value, case). Optional full-length global distributed loads in N/m.
+    No member releases, slab elements or implicit gravity.
     """
     if not 2<=len(nodes)<=400 or not 1<=len(members)<=1000:
         raise ValueError('Frame size outside adapter budget')
-    if not supports or not loads or not combinations or len(combinations)>20 or len(loads)>4000:
+    if not supports or not (loads or distributed_loads) or not combinations or len(combinations)>20 or len(loads)+len(distributed_loads)>4000:
         raise ValueError('Explicit supports, loads and bounded combinations required')
     from Pynite import FEModel3D
     model=FEModel3D()
@@ -67,6 +67,12 @@ def analyze_frame(nodes, members, materials, sections, supports, loads, combinat
             raise ValueError('Invalid nodal load')
         cases.add(load['case'])
         model.add_node_load(load['node'],load['direction'],_finite(load['value']),case=load['case'])
+    for load in distributed_loads:
+        if load['member'] not in members or load['direction'] not in ('FX','FY','FZ'):
+            raise ValueError('Invalid distributed load')
+        cases.add(load['case'])
+        model.add_member_dist_load(load['member'],load['direction'],
+                                   _finite(load['w1']),_finite(load['w2']),case=load['case'])
     used=set()
     for name,factors in combinations.items():
         if not factors or set(factors)-cases:
@@ -117,7 +123,7 @@ def analyze_frame(nodes, members, materials, sections, supports, loads, combinat
                 engine_version=version('PyNiteFEA'),units='N-m-Pa',
                 nodal_results=results,member_results=member_results,requires_engineering_review=True,
                 structural_safety_verified=False,construction_approval=False,
-                limitations=['Linear elastic frame with explicit nodal loads only',
+                limitations=['Linear elastic frame with explicit nodal and full-length distributed loads',
                              'No automatic self-weight, member capacity, reinforcement, soil or seismic design',
                              'Member extrema are sampled, not continuous design envelopes',
                              'Local displacements are not relative span deflections',
