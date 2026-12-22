@@ -1,3 +1,5 @@
+from typing import Any, Dict
+
 from .constraint_schema import ConstraintOrigin
 
 ROOM_MINIMUMS: Dict[str, Dict[str, Any]] = {
