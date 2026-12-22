@@ -223,6 +223,17 @@ class LayoutSolver:
                 result = self.engine.solve_phase_2_csp(floor_data)
             except RuntimeError as exc:
                 all_errors.append(str(exc))
+                candidate_results.append({
+                    'candidate_name': topo_candidate.name,
+                    'candidate_id': topo_candidate.candidate_id,
+                    'topology_family': topo_candidate.topology_family,
+                    'cp_sat_status': 'UNKNOWN',
+                    'geometry_validation_passed': False,
+                    'geometry_errors': [str(exc)],
+                    'adjacency_validation_passed': False,
+                    'adjacency_errors': [],
+                    'overall_passed': False,
+                })
                 continue
 
             placed_rooms = result.get('resolved_rooms', [])
@@ -288,7 +299,7 @@ class LayoutSolver:
                 'candidate_name': topo_candidate.name,
                 'candidate_id': topo_candidate.candidate_id,
                 'topology_family': topo_candidate.topology_family,
-                'cp_sat_status': 'OPTIMAL' if placed_rooms else 'INFEASIBLE',
+                'cp_sat_status': result.get('cp_sat_status', 'UNKNOWN'),
                 'geometry_validation_passed': validation.get('passed', False),
                 'geometry_errors': validation.get('errors', []),
                 'adjacency_validation_passed': adjacency_validation['passed'],
@@ -326,7 +337,9 @@ class LayoutSolver:
                     required_adjacencies, forbidden_adjacencies, entrance_room_id,
                     entrance_boundary, opening_width_ft, conceptual_design_mode,
                     allowed_bounds=allowed_bounds, auto_corridor=False)
-                candidate_results.extend(retry.get('topology_attempts', []))
+                candidate_results.extend(
+                    dict(attempt, auto_added_rooms=[dict(corridor)])
+                    for attempt in retry.get('topology_attempts', []))
                 if retry.get('status') != 'solved':
                     all_errors.extend(retry.get('validation', {}).get('errors', []))
                 if retry.get('status') == 'solved':
