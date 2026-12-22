@@ -10,7 +10,7 @@ from archai.layout.plumbing_pipeline import build_plumbing_plan
 OUTPUT_DIR = Path("output")
 
 
-def generate_building_services(floorplan_folder, electrical=None, plumbing=None):
+def generate_building_services(floorplan_folder, electrical=None, plumbing=None, *, minimum_separation_ft=None):
     """Use a completed floorplan; explicit service options are designer inputs."""
     if electrical is None and plumbing is None:
         raise ValueError("Request electrical, plumbing, or both")
@@ -34,9 +34,9 @@ def generate_building_services(floorplan_folder, electrical=None, plumbing=None)
     options = {}
     allowed = {
         "electrical": {"board_room", "board_origin", "fan_rooms", "socket_requests",
-                       "switch_rooms", "light_area_ft2", "clearance_ft", "grid_ft", "show_associations"},
+                       "switch_rooms", "light_area_ft2", "clearance_ft", "grid_ft", "show_associations", "routing"},
         "plumbing": {"requests", "tank_location", "drain_location", "tank_level",
-                     "placement_options", "show_associations"},
+                     "placement_options", "show_associations", "fixture_ports", "supply_routing", "drainage_routing"},
     }
     for kind, supplied, required in (
         ("electrical", electrical, {"board_room", "board_origin"}),
@@ -67,6 +67,25 @@ def generate_building_services(floorplan_folder, electrical=None, plumbing=None)
     summary = dict(success=all(r["status"]=="generated" for r in results.values()),
                    conceptual=True, requires_engineering_review=True,
                    requires_review=True, source_dxf=str(base), services=results)
+    pl=results.get("plumbing",{})
+    el=results.get("electrical",{})
+    supply=pl.get("supply_routing")
+    drainage=pl.get("drainage_routing")
+    wiring=el.get("routing")
+    route_reports=[r for r in (supply,drainage,wiring) if r is not None]
+    if route_reports:
+        try:
+            from archai.layout.service_clashes import audit_service_clashes
+            from archai.layout.service_route_export import export_service_routes
+            clashes=audit_service_clashes(supply,drainage,wiring,
+                                         minimum_separation_ft=minimum_separation_ft)
+            summary["clashes"]=clashes
+            # Use the original architecture for a combined route-only overlay.
+            summary["route_export"]=export_service_routes(base,target/"service_routes.dxf",
+                                                          route_reports,clashes=clashes)
+        except Exception as exc:
+            summary["success"]=False
+            summary["route_export"]=dict(status="error",error=str(exc))
     report_path = target / "services_report.json"
     summary["report_path"] = str(report_path)
     with report_path.open("x", encoding="utf-8") as stream:
