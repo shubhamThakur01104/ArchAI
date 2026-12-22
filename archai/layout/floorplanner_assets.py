@@ -4,6 +4,7 @@ from pathlib import Path
 from functools import lru_cache
 from math import isfinite, sin, cos, pi
 from xml.etree import ElementTree as ET
+from ezdxf.lldxf.const import DXFError
 
 CATALOG = Path(__file__).resolve().parents[2] / "assets/floorplanner/furnishings.json"
 
@@ -61,8 +62,10 @@ def render_native_symbol(model, symbol, bounds):
         candidates = [e for e in _entries() if e["kind"] == symbol["kind"]
             and .90*symbol["width"] <= e["width_in"]/12 <= symbol["width"]+1e-6
             and .90*symbol["length"] <= e["depth_in"]/12 <= symbol["length"]+1e-6]
-    except (OSError, ValueError, KeyError):
+    except (OSError, ValueError, KeyError, TypeError):
         return None
+    candidates.sort(key=lambda e: (abs(symbol["width"]-e["width_in"]/12)
+                                   + abs(symbol["length"]-e["depth_in"]/12), e["id"]))
     for e in candidates:
         entities = []
         try:
@@ -82,7 +85,7 @@ def render_native_symbol(model, symbol, bounds):
                 entities.append(model.add_lwpolyline(pts,close=closed,
                     dxfattribs={"layer":"FURNITURE","color":7}))
             return e["id"]
-        except (ValueError, KeyError, TypeError, RuntimeError, ET.ParseError):
+        except (ValueError, KeyError, TypeError, RuntimeError, ET.ParseError, DXFError):
             for entity in entities:
                 model.delete_entity(entity)
     return None
