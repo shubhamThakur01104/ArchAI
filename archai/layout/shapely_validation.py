@@ -110,6 +110,7 @@ def audit_geometry(rooms, walls_data, *, allowed_bounds, plot_geometry=None,
             "pass" if "openings" in walls_data and checks["room_wall_geometry"] == "pass"
             else "unknown")
         checks["wall_material_and_partitions"] = "unknown"
+        checks["opening_target_alignment"] = "unknown"
         checks["opening_material_conservation"] = "unknown"
         if original_walls is not None and "openings" in walls_data:
             start = len(issues)
@@ -178,6 +179,62 @@ def audit_geometry(rooms, walls_data, *, allowed_bounds, plot_geometry=None,
             checks["wall_material_and_partitions"] = (
                 "fail" if len(issues) > wall_start else
                 "pass" if checks["room_wall_geometry"] == "pass" and source else "unknown")
+            # Validate realized opening metadata against original targets,
+            # independently of the cut_openings implementation.
+            opening_start = len(issues)
+            targets = {w["id"]: w for w in original_walls["walls"]}
+            targets.update({p["id"]: p for p in original_walls.get("partitions", [])})
+            for record in walls_data["openings"]:
+                oid = record["id"]
+                if oid not in openings:
+                    continue
+                try:
+                    target = targets[record["wall_id"]]
+                    x, z, X, Z = map(float, target["bounds"])
+                    t = float(target["thickness_ft"])
+                    width = float(record["width_ft"])
+                    offset = float(record["offset_ft"])
+                    realized_t = float(record["wall_thickness"])
+                    rotation = float(record["rotation"])
+                    origin = tuple(map(float, record["origin"]))
+                    if (record["kind"] not in ("door", "window") or len(origin) != 2
+                            or not all(isfinite(v) for v in
+                                (t, width, offset, realized_t, rotation, *origin))
+                            or min(t, width) <= 0):
+                        raise ValueError("Invalid opening metadata")
+                    vertical = abs(X-x-t) < LINEAR_EPS
+                    horizontal = abs(Z-z-t) < LINEAR_EPS
+                    if vertical == horizontal:
+                        raise ValueError("Ambiguous opening target")
+                    length = Z-z if vertical else X-x
+                    if offset <= LINEAR_EPS or offset+width >= length-LINEAR_EPS:
+                        issue("opening_end_material_missing", oid)
+                    expected = (box(x, z+offset, X, z+offset+width) if vertical
+                                else box(x+offset, z, x+offset+width, Z))
+                    expected_origin = (X, z+offset) if vertical else (x+offset, z)
+                    if expected.symmetric_difference(openings[oid]).area > AREA_EPS:
+                        issue("opening_target_geometry_mismatch", oid)
+                    if abs(realized_t-t) > LINEAR_EPS:
+                        issue("opening_thickness_mismatch", oid)
+                    if abs(rotation-(90 if vertical else 0)) > LINEAR_EPS or any(
+                            abs(a-b) > LINEAR_EPS for a,b in zip(origin, expected_origin)):
+                        issue("opening_symbol_alignment_mismatch", oid)
+                    owners = set(target["room_ids"])
+                    compatible = unary_union([source[w["id"]]
+                        for w in original_walls["walls"] if w["id"] in source
+                        and w["kind"] == target.get("kind", "interior")
+                        and owners.issubset(w["room_ids"])])
+                    if openings[oid].difference(compatible).area > AREA_EPS:
+                        issue("opening_crosses_unrelated_material", oid)
+                    if plot_geometry is not None and not plot_geometry.contains_footprint(
+                            list(openings[oid].exterior.coords)):
+                        issue("opening_outside_survey_setbacks", oid)
+                except (ValueError, TypeError, KeyError, OverflowError, GEOSException):
+                    issue("invalid_opening_target_or_metadata", oid)
+            checks["opening_target_alignment"] = (
+                "fail" if len(issues) > opening_start else
+                "pass" if checks["opening_clearance"] == "pass" else "unknown")
+            start = len(issues)
             before = unary_union(list(source.values()))
             after = unary_union(list(ws.values()))
             cuts = unary_union(list(openings.values()))
