@@ -38,3 +38,5 @@
 - `archai/layout/rule_verification.py:verify_architectural_rules()` adds scoped pass/fail/unverified diagnostics to drawing report; known violations require review and block unified downstream generation. Checks are model-level, not a DXF visual audit or local code certification.
 
 Verification: standalone DXF export passed in reported pre-fix run; full generation pending after stabilization. Legacy main.py restored in 4ac275c.
+
+- Elevation development (feature/elevation-design from dev): existing single-storey orthographic engine and saved-floorplan tool retained. `archai/layout/elevation_levels.py` (7d19522) builds explicit ground/plinth/clear-wall/slab/roof/parapet datum schedule for 1–10 storeys and resolves local opening heights to absolute elevations. No inferred dimensions, terrain, sloped roof or code approval; door sill at floor datum only. Next common-origin multistorey projection and DXF integration. No tests, DXF, dependencies or dev/master changes. Construction quantity/cost estimation on HOLD pending architect discussion.
