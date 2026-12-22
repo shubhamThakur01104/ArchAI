@@ -993,6 +993,7 @@ class CPSolver:
         # (the model was already constructed with new_int_var above)
 
         status = solver.Solve(model)
+        floor_data['cp_sat_status'] = solver.StatusName(status)
 
         if status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
             quality = "optimal" if status == cp_model.OPTIMAL else "feasible"
@@ -1157,7 +1158,7 @@ class CPSolver:
                     raise RuntimeError(
                         f"The requested layout ({len(rooms_spec)} rooms, {int(total_min)} sq ft min) "
                         f"could not satisfy all spatial or door adjacency rules within the buildable footprint ({int(slab_area)} sq ft available) "
-                        f"[Failing stage: {failing_stage}]. Please simplify room count or relax layout rules."
+                        f"[CP-SAT: {floor_data['cp_sat_status']}; Failing stage: {failing_stage}]. Review room program and topology constraints."
                     )
 
         return floor_data
