@@ -1,0 +1,91 @@
+"""Optional PyNite adapter for engineer-supplied elastic frame models.
+
+Use consistent SI units: metres, newtons, pascals, kg/m3. Density is
+metadata only; self-weight is NOT automatically applied. No design approval.
+"""
+from math import isfinite
+from importlib.metadata import version
+
+
+def _finite(value, positive=False):
+    value=float(value)
+    if not isfinite(value) or (positive and value<=0):
+        raise ValueError('Invalid numerical input')
+    return value
+
+
+def analyze_frame(nodes, members, materials, sections, supports, loads, combinations):
+    """Explicit 3D frame input; global Y is vertical, no inferred loads/supports.
+
+    Nodes map IDs to XYZ metres; members map IDs to i/j/material/section.
+    Supports map node IDs to six boolean restraints. Loads are nodal global
+    force/moment records (node, direction, value, case). No member releases,
+    distributed loads, slab elements or automatic gravity in this first adapter.
+    """
+    if not 2<=len(nodes)<=400 or not 1<=len(members)<=1000:
+        raise ValueError('Frame size outside adapter budget')
+    if not supports or not loads or not combinations or len(combinations)>20 or len(loads)>4000:
+        raise ValueError('Explicit supports, loads and bounded combinations required')
+    from Pynite import FEModel3D
+    model=FEModel3D()
+    positions={}
+    for name,xyz in nodes.items():
+        p=tuple(_finite(v) for v in xyz)
+        if len(p)!=3 or p in positions.values():
+            raise ValueError('Invalid or coincident node')
+        positions[name]=p
+        model.add_node(name,*p)
+    for name,m in materials.items():
+        E,G,nu,rho=(_finite(m[k]) for k in ('E','G','nu','rho'))
+        if min(E,G)<=0 or not -1<nu<.5 or rho<0:
+            raise ValueError('Invalid material properties')
+        model.add_material(name,E,G,nu,rho)
+    for name,s in sections.items():
+        model.add_section(name,*(_finite(s[k],True) for k in ('A','Iy','Iz','J')))
+    edges=set()
+    connected=set()
+    for name,m in members.items():
+        i,j=m['i'],m['j']
+        edge=frozenset((i,j))
+        if i==j or i not in nodes or j not in nodes or edge in edges:
+            raise ValueError('Invalid or duplicate member')
+        edges.add(edge)
+        connected.update((i,j))
+        if m['material'] not in materials or m['section'] not in sections:
+            raise ValueError('Unknown material or section')
+        model.add_member(name,i,j,m['material'],m['section'],
+                         rotation=_finite(m.get('rotation',0)))
+    if connected!=set(nodes):
+        raise ValueError('Isolated frame nodes')
+    for name,restraints in supports.items():
+        if name not in nodes or len(restraints)!=6 or any(type(v) is not bool for v in restraints):
+            raise ValueError('Invalid support')
+        model.def_support(name,*restraints)
+    cases=set()
+    for load in loads:
+        if load['node'] not in nodes or load['direction'] not in ('FX','FY','FZ','MX','MY','MZ'):
+            raise ValueError('Invalid nodal load')
+        cases.add(load['case'])
+        model.add_node_load(load['node'],load['direction'],_finite(load['value']),case=load['case'])
+    used=set()
+    for name,factors in combinations.items():
+        if not factors or set(factors)-cases:
+            raise ValueError('Invalid load combination')
+        used.update(factors)
+        model.add_load_combo(name,{k:_finite(v) for k,v in factors.items()})
+    if used!=cases:
+        raise ValueError('Uncombined load cases')
+    model.analyze_linear(log=False,check_stability=True,sparse=True)
+    results={}
+    for combo in combinations:
+        results[combo]={name:{key:_finite(getattr(node,key)[combo])
+                              for key in ('DX','DY','DZ','RX','RY','RZ',
+                                          'RxnFX','RxnFY','RxnFZ','RxnMX','RxnMY','RxnMZ')}
+                        for name,node in model.nodes.items()}
+    return dict(status='analysis_completed',engine='PyNiteFEA',
+                engine_version=version('PyNiteFEA'),units='N-m-Pa',
+                nodal_results=results,requires_engineering_review=True,
+                structural_safety_verified=False,construction_approval=False,
+                limitations=['Linear elastic frame with explicit nodal loads only',
+                             'No automatic self-weight, member capacity, reinforcement, soil or seismic design',
+                             'No independent equilibrium or benchmark verification'])
