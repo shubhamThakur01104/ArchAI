@@ -159,3 +159,5 @@ Generated DXF/SVG/JSON / reports → `output/<NN>_<type>_<plot>_<facing>/` (mana
 - Cross-schedule advisory ranking: `archai/homeai/architect_ranking.py:compare_proposals`, MCP `review_room_dimensions` optional ranking_weights; context `agent-ai-tools.md`.
 
 - Exact conceptual candidate persistence and approval: `tools/candidate_snapshot.py`, `tools/mcp_server.py:approve_candidate_locally`, `generate_approved_floorplan(snapshot_id=...)`; exporter `tools/approved_candidate_export.py`. Context agent-ai-tools.md.
+
+- Shared service routing foundation: `archai/layout/service_routing.py:route_service` (6330a61). Existing Shapely + heapq Dijkstra on bounded orthogonal visibility grid, explicit rectangular designer corridors/obstacles, clearance, 10,000 node cap, unresolved results and final line containment. Single plane only; obstacle boundary contact allowed at specified clearance; no automatic penetrations, elevations, hydraulic or electrical design. Standalone implementation; production integration and runtime verification pending. No new dependencies. External engineering library evaluation remains pending.
