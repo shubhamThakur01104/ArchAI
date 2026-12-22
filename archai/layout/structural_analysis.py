@@ -3,7 +3,7 @@
 Use consistent SI units: metres, newtons, pascals, kg/m3. Density is
 metadata only; self-weight is NOT automatically applied. No design approval.
 """
-from math import isfinite
+from math import isfinite, dist
 from importlib.metadata import version
 
 
@@ -82,10 +82,43 @@ def analyze_frame(nodes, members, materials, sections, supports, loads, combinat
                               for key in ('DX','DY','DZ','RX','RY','RZ',
                                           'RxnFX','RxnFY','RxnFZ','RxnMX','RxnMY','RxnMZ')}
                         for name,node in model.nodes.items()}
+    # Sample local member responses at bounded, equally spaced stations.
+    # Sampled extrema are not guaranteed continuous extrema.
+    member_results={}
+    for combo in combinations:
+        member_results[combo]={}
+        for name,member in model.members.items():
+            spec=members[name]
+            length=_finite(dist(positions[spec['i']],positions[spec['j']]),True)
+            stations=[]
+            for index in range(11):
+                x=length*index/10 if index<10 else length
+                values=dict(
+                    axial_N=_finite(member.axial(x,combo)),
+                    shear_y_N=_finite(member.shear('Fy',x,combo)),
+                    shear_z_N=_finite(member.shear('Fz',x,combo)),
+                    moment_y_Nm=_finite(member.moment('My',x,combo)),
+                    moment_z_Nm=_finite(member.moment('Mz',x,combo)),
+                    torsion_Nm=_finite(member.torque(x,combo)),
+                    displacement_x_m=_finite(member.deflection('dx',x,combo)),
+                    displacement_y_m=_finite(member.deflection('dy',x,combo)),
+                    displacement_z_m=_finite(member.deflection('dz',x,combo)))
+                stations.append(dict(distance_m=x,**values))
+            extrema={}
+            for key in values:
+                lo=min(stations,key=lambda s:s[key])
+                hi=max(stations,key=lambda s:s[key])
+                extrema[key]=dict(minimum=lo[key],minimum_at_m=lo['distance_m'],
+                                  maximum=hi[key],maximum_at_m=hi['distance_m'])
+            member_results[combo][name]=dict(length_m=length,stations=stations,
+                sampled_extrema=extrema,coordinate_system='member_local',
+                extrema_exact=False)
     return dict(status='analysis_completed',engine='PyNiteFEA',
                 engine_version=version('PyNiteFEA'),units='N-m-Pa',
-                nodal_results=results,requires_engineering_review=True,
+                nodal_results=results,member_results=member_results,requires_engineering_review=True,
                 structural_safety_verified=False,construction_approval=False,
                 limitations=['Linear elastic frame with explicit nodal loads only',
                              'No automatic self-weight, member capacity, reinforcement, soil or seismic design',
+                             'Member extrema are sampled, not continuous design envelopes',
+                             'Local displacements are not relative span deflections',
                              'No independent equilibrium or benchmark verification'])
