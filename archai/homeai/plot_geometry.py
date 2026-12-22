@@ -7,17 +7,13 @@ treated as buildable land.
 from dataclasses import dataclass
 from math import atan2, cos, degrees, hypot, isfinite, radians, sin
 
+from shapely.geometry import LineString, Point, Polygon
+
 EPS = 1e-8
 
 
-def _cross(a, b, c):
-    return (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
-
-
 def _distance(p, a, b):
-    dx, dz = b[0]-a[0], b[1]-a[1]
-    t = max(0., min(1., ((p[0]-a[0])*dx+(p[1]-a[1])*dz)/(dx*dx+dz*dz)))
-    return hypot(p[0]-a[0]-t*dx, p[1]-a[1]-t*dz)
+    return Point(p).distance(LineString((a, b)))
 
 
 def _edges(points):
@@ -25,22 +21,15 @@ def _edges(points):
 
 
 def _intersects(a, b, c, d):
-    if min(_distance(a,c,d), _distance(b,c,d),
-           _distance(c,a,b), _distance(d,a,b)) <= EPS:
-        return True
-    return (_cross(a,b,c)*_cross(a,b,d)<0 and
-            _cross(c,d,a)*_cross(c,d,b)<0)
+    return _segment_distance(a, b, c, d) <= EPS
 
 
-def _segment_distance(a,b,c,d):
-    if _intersects(a,b,c,d):
-        return 0.
-    return min(_distance(a,c,d), _distance(b,c,d),
-               _distance(c,a,b), _distance(d,a,b))
+def _segment_distance(a, b, c, d):
+    return LineString((a, b)).distance(LineString((c, d)))
 
 
 def _area(points):
-    return sum(a[0]*b[1]-b[0]*a[1] for a,b in _edges(points))/2
+    return Polygon(points).area
 
 
 def _polygon(vertices):
@@ -64,20 +53,17 @@ def _polygon(vertices):
                 continue
             if _intersects(a,b,*edges[j]):
                 raise ValueError("Self-intersecting boundary")
+    if not Polygon(pts).is_valid:
+        raise ValueError("Invalid survey polygon")
     if abs(_area(pts))<=EPS:
         raise ValueError("Degenerate boundary")
     return pts
 
 
 def _inside(p, points):
-    inside=False
-    for a,b in _edges(points):
-        if _distance(p,a,b)<=EPS:
-            return True
-        if (a[1]>p[1]) != (b[1]>p[1]):
-            if p[0] < a[0]+(p[1]-a[1])*(b[0]-a[0])/(b[1]-a[1]):
-                inside=not inside
-    return inside
+    polygon = Polygon(points)
+    point = Point(p)
+    return polygon.covers(point) or polygon.boundary.distance(point) <= EPS
 
 
 @dataclass(frozen=True)
@@ -142,7 +128,7 @@ class PlotGeometry:
         not jurisdiction-specific offset conventions.
         """
         pts=_polygon(vertices)
-        if not all(_inside(p,self.vertices) for p in pts):
+        if not Polygon(self.vertices).covers(Polygon(pts)):
             return False
         for a,b in _edges(pts):
             for (c,d),s in zip(_edges(self.vertices),self.setbacks_ft):
