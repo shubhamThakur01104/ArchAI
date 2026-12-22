@@ -142,7 +142,7 @@ def plan_drainage_routes(network, *, corridors, obstacles=(), clearance_ft=0,
         if edge['kind']!=kind+'_intent':
             raise ValueError('Drainage association kind mismatch')
         seen.add(source)
-        route=route_service(nodes[source]['origin'],nodes[target]['origin'],
+        route=route_service(nodes[source].get('drain_origin',nodes[source]['origin']),nodes[target]['origin'],
                             corridors=corridors,obstacles=obstacles,
                             clearance_ft=clearance_ft,max_nodes=max_nodes)
         fall=None
