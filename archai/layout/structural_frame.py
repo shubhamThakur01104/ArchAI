@@ -70,10 +70,10 @@ def build_frame(structure, *, height_ft, materials, sections, column_properties,
                              'No slab, footing stiffness, gravity or load transfer inferred'])
 
 
-def analyze_structure_frame(structure, *, loads, combinations, **frame_options):
+def analyze_structure_frame(structure, *, loads, combinations, distributed_loads=(), **frame_options):
     """Analyze an explicitly configured frame; loads reference returned node IDs."""
     frame=build_frame(structure,**frame_options)
     result=analyze_frame(**{k:frame[k] for k in ('nodes','members','materials','sections','supports')},
-                         loads=loads,combinations=combinations)
+                         loads=loads,combinations=combinations,distributed_loads=distributed_loads)
     return dict(frame=frame,analysis=result,requires_engineering_review=True,
                 structural_safety_verified=False,construction_approval=False)
