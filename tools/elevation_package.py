@@ -10,6 +10,7 @@ from archai.layout.elevation_multistorey import plan_all_elevations
 from archai.layout.elevation_export import export_elevation_set
 from archai.layout.elevation_climate import review_elevation_climate
 from archai.layout.facade_styles import propose_style_options
+from archai.layout.facade_targets import derive_facade_inputs
 
 OUTPUT_DIR=Path("output")
 
@@ -17,7 +18,7 @@ OUTPUT_DIR=Path("output")
 def generate_elevation_package(storeys, *, plinth_ft, location,
                                parapet_ft=0, roof_options=None,
                                climate_evidence=None, facade_options=None,
-                               alignment_confirmed=False):
+                               alignment_confirmed=False, automatic_facade=None):
     """Ordered saved floorplans with explicit vertical dimensions and opening levels.
 
     All storeys must already share a common plan coordinate system.
@@ -56,6 +57,16 @@ def generate_elevation_package(storeys, *, plinth_ft, location,
                             entrance_side=report["entrance_side"]))
     models=plan_all_elevations(prepared,plinth_ft=plinth_ft,
                               parapet_ft=parapet_ft,roof_options=roof_options)
+    if automatic_facade is not None:
+        if facade_options is not None:
+            raise ValueError('Choose explicit or automatic facade inputs, not both')
+        options=dict(automatic_facade)
+        style=options.pop('style')
+        derived=derive_facade_inputs(prepared,models,side=options.pop('side'),
+            storey_id=options.pop('storey_id'),
+            opening_clearance_ft=options.pop('opening_clearance_ft'),
+            component_specs=options['component_specs'],style=style)
+        facade_options=dict(options,styles=[style],**derived)
     facade=None; components=[]
     if facade_options is not None:
         if len(facade_options.get("styles",()))!=1:
