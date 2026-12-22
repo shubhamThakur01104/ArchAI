@@ -23,7 +23,7 @@ def plan_multistorey_elevation(storeys, side, *, plinth_ft, parapet_ft=0, roof_o
         raise ValueError('Unknown elevation side')
     schedule=build_vertical_levels(storeys,plinth_ft=plinth_ft,parapet_ft=parapet_ft)
     axis=0 if side in ('south','north') else 1
-    reverse=side in ('north','east')
+    reverse=side in ('north','west')
     def project(b):
         b=_bounds(b)
         return (-b[axis+2],-b[axis]) if reverse else (b[axis],b[axis+2])
