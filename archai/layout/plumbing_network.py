@@ -2,14 +2,21 @@
 from math import isfinite
 
 
-def build_plumbing_network(placed, plot_width, plot_length, *, tank_location, drain_location, tank_level='unspecified'):
+def build_plumbing_network(placed, plot_width, plot_length, *, tank_location, drain_location, tank_level='unspecified', plot_geometry=None, fixture_ports=None):
     """Require designer-selected endpoints; validate plan coordinates only."""
     if not all(isfinite(v) and v > 0 for v in (plot_width, plot_length)):
         raise ValueError('Invalid plot')
+    from shapely.geometry import Point, Polygon, box
+    survey = Polygon(plot_geometry.vertices) if plot_geometry is not None else box(0,0,plot_width,plot_length)
+    if not survey.is_valid or survey.is_empty:
+        raise ValueError('Invalid survey')
+    ports = dict(fixture_ports or {})
     def point(p):
         x,z=map(float,p)
         if not all(map(isfinite,(x,z))) or not (0<=x<=plot_width and 0<=z<=plot_length):
             raise ValueError('Endpoint outside plot')
+        if not survey.covers(Point(x,z)):
+            raise ValueError('Endpoint outside actual survey')
         return (x,z)
     if tank_level not in ('roof','ground','underground','unspecified'):
         raise ValueError('Unknown tank level')
@@ -21,10 +28,26 @@ def build_plumbing_network(placed, plot_width, plot_length, *, tank_location, dr
             raise ValueError('Duplicate ID or unknown fixture')
         ids.add(fid); x,z,X,Z=f['bounds']
         if not all(map(isfinite,(x,z,X,Z))) or X<=x or Z<=z: raise ValueError('Invalid fixture bounds')
-        nodes.append(dict(id=fid,kind=kind,room_id=f['room_id'],origin=point(((x+X)/2,(z+Z)/2))))
+        footprint=box(x,z,X,Z)
+        if not survey.covers(footprint) or not box(0,0,plot_width,plot_length).covers(footprint):
+            raise ValueError('Fixture footprint outside plot')
+        center=point(((x+X)/2,(z+Z)/2))
+        supplied=ports.pop(fid,{})
+        if not isinstance(supplied,dict) or set(supplied)-{'supply','drain'}:
+            raise ValueError('Invalid fixture ports')
+        inlet=point(supplied.get('supply',center))
+        outlet=point(supplied.get('drain',center))
+        if not all(footprint.covers(Point(p)) for p in (inlet,outlet)):
+            raise ValueError('Fixture port outside reserved footprint')
+        nodes.append(dict(id=fid,kind=kind,room_id=f['room_id'],origin=center,
+                          supply_origin=inlet,drain_origin=outlet,
+                          port_sources={k:'designer' if k in supplied else 'center_proxy'
+                                        for k in ('supply','drain')}))
         edges.append(dict(source='system:tank',target=fid,kind='cold_supply_intent'))
         edges.append(dict(source=fid,target='system:drain',kind='soil_intent' if kind=='toilet' else 'waste_intent'))
-    return dict(nodes=nodes,associations=edges,conceptual=True,requires_engineering_review=True,limitations=['Endpoints are designer-selected, not approved tank or sewer locations','Associations are not pipe routes; no slopes, vents, traps, sizing, pressure or backflow design','Tank support, capacity and access require professional assessment'])
+    if ports:
+        raise ValueError('Ports reference unknown or unplaced fixtures')
+    return dict(nodes=nodes,associations=edges,survey_vertices_ft=list(survey.exterior.coords),survey_source='survey' if plot_geometry is not None else 'rectangular_plot',ports_engineering_verified=False,conceptual=True,requires_engineering_review=True,limitations=['Endpoints are designer-selected, not approved tank or sewer locations','Associations are not pipe routes; no slopes, vents, traps, sizing, pressure or backflow design','Tank support, capacity and access require professional assessment'])
 
 
 def plan_supply_routes(network, *, corridors, obstacles=(), clearance_ft=0,
@@ -43,6 +66,7 @@ def plan_supply_routes(network, *, corridors, obstacles=(), clearance_ft=0,
     if len(nodes) != len(network['nodes']) or 'system:tank' not in nodes:
         raise ValueError('Invalid plumbing network')
     corridors, obstacles = list(corridors), list(obstacles)
+    _validate_survey_corridors(network,corridors)
     edges = [a for a in network['associations'] if a['kind']=='cold_supply_intent']
     if len(edges)>40:
         raise ValueError('Supply routing supports at most 40 fixture connections')
@@ -54,7 +78,7 @@ def plan_supply_routes(network, *, corridors, obstacles=(), clearance_ft=0,
                 or nodes[target]['kind'] not in ('toilet','sink','shower','kitchen_sink')):
             raise ValueError('Invalid or duplicate supply association')
         seen.add(target)
-        route=route_service(nodes[source]['origin'],nodes[target]['origin'],
+        route=route_service(nodes[source]['origin'],nodes[target].get('supply_origin',nodes[target]['origin']),
                             corridors=corridors,obstacles=obstacles,
                             clearance_ft=clearance_ft,max_nodes=max_nodes)
         routes.append(dict(source=source,target=target,kind='cold_supply',**route))
@@ -104,6 +128,7 @@ def plan_drainage_routes(network, *, corridors, obstacles=(), clearance_ft=0,
     if set(slopes)-{'soil','waste'} or not all(isfinite(v) and v>0 for v in slopes.values()):
         raise ValueError('Invalid minimum slopes')
     corridors, obstacles = list(corridors), list(obstacles)
+    _validate_survey_corridors(network,corridors)
     edges = [a for a in network['associations'] if a['kind'] in ('soil_intent','waste_intent')]
     if len(edges)>40:
         raise ValueError('Drainage routing supports at most 40 fixture connections')
@@ -160,3 +185,20 @@ def plan_drainage_routes(network, *, corridors, obstacles=(), clearance_ft=0,
                 limitations=['Endpoint fall screening only; no continuous invert profile or verified junctions',
                              'No pipe sizing, vents, traps, cleanouts or sewer approval',
                              'Coincident soil/waste centerlines do not establish shared pipes'])
+
+
+def _validate_survey_corridors(network,corridors):
+    """Reject corridors crossing survey edges; do not infer service setbacks."""
+    from shapely.geometry import Polygon, box
+    vertices=network.get('survey_vertices_ft')
+    if vertices is None:
+        return  # Legacy logical networks have no survey evidence.
+    survey=Polygon(vertices)
+    if not survey.is_valid or survey.is_empty:
+        raise ValueError('Invalid network survey')
+    for bounds in corridors:
+        x,z,X,Z=map(float,bounds)
+        if not all(map(isfinite,(x,z,X,Z))) or X<=x or Z<=z:
+            raise ValueError('Invalid corridor')
+        if not survey.covers(box(x,z,X,Z)):
+            raise ValueError('Routing corridor outside survey')
