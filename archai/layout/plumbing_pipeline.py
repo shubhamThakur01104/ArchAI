@@ -3,7 +3,7 @@ from archai.layout.plumbing_placement import place_plumbing
 from archai.layout.plumbing_network import build_plumbing_network
 
 
-def build_plumbing_plan(report, plot_width, plot_length, requests, *, tank_location, drain_location, tank_level='unspecified', placement_options=None, base_path=None, output_path=None, show_associations=False):
+def build_plumbing_plan(report, plot_width, plot_length, requests, *, tank_location, drain_location, tank_level='unspecified', placement_options=None, base_path=None, output_path=None, show_associations=False, plot_geometry=None, fixture_ports=None, supply_routing=None, drainage_routing=None):
     if (base_path is None)!=(output_path is None): raise ValueError('Provide both export paths or neither')
     furniture=list(report['furniture']['placed'])
     requests=list(requests)
@@ -36,8 +36,14 @@ def build_plumbing_plan(report, plot_width, plot_length, requests, *, tank_locat
     placement['placed']=reused+placement['placed']
     placement['limitations'].append('Reused architectural fixtures retain existing geometry; approach and requested size require review')
     placement['reused_count']=len(reused)
-    network=build_plumbing_network(placement['placed'],plot_width,plot_length,tank_location=tank_location,drain_location=drain_location,tank_level=tank_level)
+    network=build_plumbing_network(placement['placed'],plot_width,plot_length,tank_location=tank_location,drain_location=drain_location,tank_level=tank_level,plot_geometry=plot_geometry,fixture_ports=fixture_ports)
     result=dict(placement=placement,network=network,conceptual=True,requires_engineering_review=True,requires_review=True,issues=[f'Unplaced fixture: {fid}' for fid in placement['unplaced']],export=None)
+    if supply_routing is not None:
+        from archai.layout.plumbing_network import plan_supply_routes
+        result['supply_routing']=plan_supply_routes(network,**supply_routing)
+    if drainage_routing is not None:
+        from archai.layout.plumbing_network import plan_drainage_routes
+        result['drainage_routing']=plan_drainage_routes(network,**drainage_routing)
     if output_path is not None:
         from archai.layout.plumbing_export import export_plumbing_dxf
         result['export']=export_plumbing_dxf(base_path,output_path,placement['placed'],network,show_associations=show_associations)
