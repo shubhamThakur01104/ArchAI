@@ -159,3 +159,9 @@ Generated DXF/SVG/JSON / reports → `output/<NN>_<type>_<plot>_<facing>/` (mana
 - Cross-schedule advisory ranking: `archai/homeai/architect_ranking.py:compare_proposals`, MCP `review_room_dimensions` optional ranking_weights; context `agent-ai-tools.md`.
 
 - Exact conceptual candidate persistence and approval: `tools/candidate_snapshot.py`, `tools/mcp_server.py:approve_candidate_locally`, `generate_approved_floorplan(snapshot_id=...)`; exporter `tools/approved_candidate_export.py`. Context agent-ai-tools.md.
+
+- Advisory independent realized geometry audit: `archai/layout/shapely_validation.py:audit_geometry`; context `walls-setbacks-spacing.md`.
+
+- FloorPlanner CC0 reuse: `assets/floorplanner/furnishings.json` contains 11 upstream SVGs with blob provenance; `archai/layout/floorplanner_assets.py:render_native_symbol` converts restricted rect/line/circle/ellipse outlines (curves approximated as polylines), inches to feet, 0/90 rotation, native footprint matching and bounds checks. `furniture_assets.py` uses this after existing CAD candidates and before procedural fallback. No GUI dependency, optimizer changes or full library import. Runtime and LibreCAD verification pending; feature branch only.
+
+- Furniture geometry diagnostics: `archai/layout/furniture_geometry.py:audit_furniture` (7b39543), integrated in drawing_pipeline (523c973) as furniture_geometry_audit. Checks room containment, symbol footprint alignment, wall and furniture overlaps, existing 0.5 ft packing clearance, doorway approach and conservative swing envelopes. No optimizer or placement changes; not actual imported outline or continuous circulation verification. Runtime pending; feature branch only.
