@@ -29,3 +29,25 @@
 
 ### Survey integration update
 `PlotGeometry.buildable_grid(step_ft=0.5,max_cells=20000)` returns a conservative area lower bound and largest grid-aligned contained rectangle. `tools/floorplan_generator.py:generate_floorplan(..., site_polygon=PlotGeometry(...), site_grid_ft=0.5)` requires normalized origin, matching bounding dimensions, explicit cardinal entrance direction and no separate setbacks. Existing solver uses the contained rectangle via cardinal setbacks; drawing pipeline checks physical walls against actual polygon and DXF draws native closed survey polyline. SVG/HTML remain bounding-box previews. Road access, true polygon offset, nonrectangular building footprints, agent schema and runtime verification remain unsupported. Zero-setback contact is still conservatively excluded.
+
+
+## Shapely integration — 2026-12-22
+- Approved initial integration on dev: requirements commit 05729e6, plot geometry commit d80a236.
+- `requirements.txt`: shapely>=2.1,<3; exact Windows/Python 3.15 and NumPy compatibility pending.
+- `archai/homeai/plot_geometry.py`: GEOS distance, polygon validity, area and containment; retained per-edge finite-distance setbacks, strict footprint boundary contact rejection and grid budget. Full footprint covers predicate is stricter than previous vertex tolerance.
+- No wall/opening/solver changes. Runtime, regression and LibreCAD verification pending; do not promote master. PlanScript direct replacement deferred (zero-gap adjacency and exact sizing concerns); FloorPlanner MIT code/CC0 furnishing licenses inspected. Floorplan license unverified.
+
+
+## Shapely performance stabilization
+- User-supplied local report for e927f7f: Python 3.15.3, Shapely 2.2.0, GEOS 3.14.1, pip check clean; 170 regression and 20 geometry checks passed, two DXFs structurally verified, user positive LibreCAD feedback. Grid timings old/new 601/2334 ms rectangle, 978/3701 ms L-shape.
+- dbf3f8b caches prepared survey polygon, boundary and finite survey edges; uses one footprint boundary distance per survey edge; ordinary rectangles bypass redundant polygon validation, exceptional dimensions retain generic validation. Existing setback/contact tolerances and grid search retained. eb545c2 pins Shapely 2.2.0.
+- New commits not runtime tested. Compare against e927f7f for geometry parity and timings before further integration. No solver, room layout, lobby, door rules or wall changes. Master untouched.
+
+## Advisory realized geometry audit
+`archai/layout/shapely_validation.py:audit_geometry(rooms, walls_data, *, allowed_bounds, plot_geometry=None, original_walls=None)` consumes actual generated cells, not regenerated walls. Returns status/checks/issues, advisory true, construction_approval false. Supply pre-cut wall payload for material conservation and surveyed PlotGeometry for setbacks. Does not verify opening target identity, swing, width rules or connectivity; existing validators remain authoritative. Standalone until runtime verification and production integration.
+
+- Drawing pipeline now invokes audit_geometry on actual cut walls with original wall evidence and optional survey polygon. report.json includes geometry_audit; failures or execution errors request review without replacing existing hard gates. Missing optional survey evidence alone does not request review. No geometry or DXF rendering changes. Runtime verification pending; feature branch only.
+
+- ad7e345 extends advisory audit with independent Shapely union/difference reconstruction of expected uncut square-corner wall material and shared partitions, checking missing/excess material, interior classification, partition bounds/ownership and thickness metadata. Defaults 0.75/0.375 ft; optional explicit thickness arguments for custom callers. Existing generator, room placement, cell IDs, DXF and hard gates unchanged. Requires original walls and realized opening payload; runtime parity and corner/T-junction benchmarks pending. This is a wall geometry verification improvement, not a replacement wall generator.
+
+- acd8696 adds advisory opening_target_alignment: independent expected cut bounds from original target, width/offset/thickness, end material, symbol origin/rotation, compatible wall ownership/classification and optional survey setbacks. Separates conservation issue accounting from preceding wall/opening diagnostics. Existing opening placement, cut algorithm, door swing, connectivity and rendering unchanged. Does not inspect actual DXF symbol entities or certify swing clearance. Runtime verification pending; feature branch only.

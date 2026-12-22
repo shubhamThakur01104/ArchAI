@@ -384,8 +384,8 @@ def generate_topology_candidates(
     rooms = _ensure_ids(rooms)
     assert_relation_endpoints(contract, rooms, candidate_id=contract.program_id or "topology-generation")
     zones = classify_rooms(rooms)
-    living = choose_by_type(rooms, "living_room", "family_lounge", "foyer")
-    corridors = choose_all_by_type(rooms, "corridor", "hallway", "passage", "lobby", "entrance_lobby")
+    living = choose_by_type(rooms, "living_room", "living", "family_lounge", "foyer")
+    corridors = choose_all_by_type(rooms, "circulation", "corridor", "hallway", "passage", "lobby", "entrance_lobby")
     corridor = corridors[0] if corridors else ""
     # Every corridor the program was given, not just the first. ensure_circulation
     # provisions extra hubs for a busy floor and they used to receive one stub

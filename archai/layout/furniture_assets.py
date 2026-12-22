@@ -97,6 +97,12 @@ def render_furniture(doc, placed, *, catalog=None):
                     model.delete_entity(ref)
                 failures.append(dict(asset_id=entry["asset_id"], reason=str(exc)))
         if record["mode"] == "procedural":
+            from archai.layout.floorplanner_assets import render_native_symbol
+            native_id = render_native_symbol(model, symbol, item["bounds"])
+            if native_id is not None:
+                record.update(mode="floorplanner_asset", asset_id=native_id,
+                              license_status="CC0-1.0", redistribution_approved=True)
+        if record["mode"] == "procedural":
             draw_furniture(model, **symbol)
             record["reason"] = (catalog_error or
                                 ("No compatible native-size asset" if candidates
@@ -106,6 +112,7 @@ def render_furniture(doc, placed, *, catalog=None):
         records.append(record)
     return dict(items=records,
                 imported_count=sum(r["mode"] == "cad_asset" for r in records),
+                floorplanner_count=sum(r["mode"] == "floorplanner_asset" for r in records),
                 fallback_count=sum(r["mode"] == "procedural" for r in records),
                 preview_mode="schematic",
                 redistribution_approved=False if any(r["mode"] == "cad_asset" for r in records) else None)

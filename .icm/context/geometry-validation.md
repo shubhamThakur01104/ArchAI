@@ -32,3 +32,5 @@
 ## Known limitations
 - Conceptual design mode treats architectural defaults as recommendations only; not verified for building-code compliance
 - Geometry validation does not replace building-code or zoning checks
+
+Stabilization (dev): b0f6282 records RuntimeError topology attempts and labels corridor retry attempts; c43d0ee reports actual CP-SAT status on returned results and in final spatial failure messages; exception attempts remain UNKNOWN unless status is available in the error text. 1c4fed4 removes shadowed duplicate validator helpers and restores missing north/south shared-door checks using existing tolerances. No packing constraints or search budgets changed. Previous 170/170 applies to 7fa6486 only; new runtime verification pending. T2 and seven-room MCP packing root causes remain unresolved.

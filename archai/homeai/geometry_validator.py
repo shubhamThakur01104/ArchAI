@@ -792,177 +792,23 @@ def _door_on_shared_boundary(
             if abs(dx - box_owner.x_min) <= tol or abs(dx - box_other.x_max) <= tol:
                 z_lo = max(box_owner.z_min, box_other.z_min)
                 z_hi = min(box_owner.z_max, box_other.z_max)
-                            
-        # 3. Parent
-        dining_idx = next((i for i, r in enumerate(blueprint) if "dining" in r.get("room_type", "").lower()), None)
-        if kitchen_idx is not None and dining_idx is not None and living_idx is not None:
-            path_kd = bfs_path(kitchen_idx, "dining")
-            path_dl = bfs_path(dining_idx, "living")
-            
-            if path_kd:
-                for node in path_kd[1:-1]:
-                    if not is_passage_allowed(node):
-                        msg = f"PERSONA ERROR (Parent): Path from Kitchen to Dining goes through non-passage {boxes[node].label}."
-                        result.warnings.append(msg)
-            if path_dl:
-                for node in path_dl[1:-1]:
-                    if not is_passage_allowed(node):
-                        msg = f"PERSONA ERROR (Parent): Path from Dining to Living goes through non-passage {boxes[node].label}."
-                        result.warnings.append(msg)
-
-        # 4. Laundry Route
-        for b_idx in bed_indices:
-            path_bath = bfs_path(b_idx, "bath")
-            if path_bath:
-                for node in path_bath[1:-1]:
-                    if not is_passage_allowed(node) and "bath" not in blueprint[node].get("room_type", "").lower():
-                        msg = f"PERSONA ERROR (Laundry): Path from {boxes[b_idx].label} to Bath goes through non-passage room {boxes[node].label}."
-                        logger.info(msg)
-                        result.warnings.append(msg)
-
-
-# ---------------------------------------------------------------------------
-# Module-private helpers
-# ---------------------------------------------------------------------------
-
-def _point_on_room_wall(
-    px: float, pz: float, box: Box3D, tol: float
-) -> bool:
-    """Return True if point (px, pz) lies on one of *box*'s four walls."""
-    in_x = box.x_min - tol <= px <= box.x_max + tol
-    in_z = box.z_min - tol <= pz <= box.z_max + tol
-
-    on_left   = abs(px - box.x_min) <= tol and in_z
-    on_right  = abs(px - box.x_max) <= tol and in_z
-    on_top    = abs(pz - box.z_min) <= tol and in_x
-    on_bottom = abs(pz - box.z_max) <= tol and in_x
-
-    return on_left or on_right or on_top or on_bottom
-
-
-def _nearest_wall(
-    px: float, pz: float, box: Box3D
-) -> Tuple[str, float]:
-    """Return (wall_name, wall_coordinate) of the nearest wall to (px, pz)."""
-    walls = [
-        ("left (x_min)",   abs(px - box.x_min)),
-        ("right (x_max)",  abs(px - box.x_max)),
-        ("top (z_min)",    abs(pz - box.z_min)),
-        ("bottom (z_max)", abs(pz - box.z_max)),
-    ]
-    walls.sort(key=lambda w: w[1])
-    name = walls[0][0]
-    coord_map = {
-        "left (x_min)":   box.x_min,
-        "right (x_max)":  box.x_max,
-        "top (z_min)":    box.z_min,
-        "bottom (z_max)": box.z_max,
-    }
-    return name, coord_map[name]
-
-
-def _wall_is_external(
-    px: float,
-    pz: float,
-    box: Box3D,
-    plot_width: float,
-    plot_length: float,
-    tol: float,
-) -> bool:
-    """Return True if the wall containing (px, pz) touches the plot boundary."""
-    if abs(px - box.x_min) <= tol and abs(box.x_min) <= tol:
-        return True
-    if abs(px - box.x_max) <= tol and abs(box.x_max - plot_width) <= tol:
-        return True
-    if abs(pz - box.z_min) <= tol and abs(box.z_min) <= tol:
-        return True
-    if abs(pz - box.z_max) <= tol and abs(box.z_max - plot_length) <= tol:
-        return True
-    return False
-
-
-def _opening_extent(
-    px: float, pz: float, width: float, box: Box3D, tol: float
-) -> Tuple[str, float, float]:
-    """Determine the 1-D extent of an opening (door/window) along its wall."""
-    if abs(px - box.x_min) <= tol:
-        return ("x_min", pz, pz + width)
-    if abs(px - box.x_max) <= tol:
-        return ("x_max", pz, pz + width)
-    if abs(pz - box.z_min) <= tol:
-        return ("z_min", px, px + width)
-    if abs(pz - box.z_max) <= tol:
-        return ("z_max", px, px + width)
-    return ("", 0.0, 0.0)
-
-
-def _rooms_adjacent(a: Box3D, b: Box3D) -> bool:
-    """Two rooms are adjacent if their AABBs share a wall segment.
-
-    They must *touch* (gap ≤ gap_tol) on one axis while genuinely
-    overlapping (shared length > EPSILON) on the perpendicular axis.
-    """
-    gap_tol = EPSILON + 0.5
-    
-    # Shared segment along Z axis (rooms side-by-side along X)
-    touch_x = (
-        abs(a.x_max - b.x_min) <= gap_tol or abs(b.x_max - a.x_min) <= gap_tol
-    )
-    overlap_z = min(a.z_max, b.z_max) - max(a.z_min, b.z_min)
-
-    if touch_x and overlap_z > EPSILON:
-        return True
-
-    # Shared segment along X axis (rooms stacked along Z)
-    touch_z = (
-        abs(a.z_max - b.z_min) <= gap_tol or abs(b.z_max - a.z_min) <= gap_tol
-    )
-    overlap_x = min(a.x_max, b.x_max) - max(a.x_min, b.x_min)
-
-    if touch_z and overlap_x > EPSILON:
-        return True
-
-    return False
-
-
-def _door_on_shared_boundary(
-    door: dict, box_owner: Box3D, box_other: Box3D
-) -> bool:
-    """Return True if *door* (belonging to *box_owner*) sits on the shared
-    wall between *box_owner* and *box_other*."""
-    dx = float(door.get("position_x", 0))
-    dz = float(door.get("position_z", 0))
-    face = door.get("wall_orientation", "").lower()
-    
-    # --- INCREASED TOLERANCE ---
-    # Safely catch emergency rescue doors that have offset coordinates or 
-    # sit across slightly disjointed AABBs due to fallback placements.
-    tol = 2.5 
-    span_tol = 2.0
-    gap_tol = EPSILON + 0.5
-    # ---------------------------
-
-    # Check each possible shared boundary:
-    # owner's right == other's left
-    if abs(box_owner.x_max - box_other.x_min) <= gap_tol:
-        if face in ("east", "west"):
-            if abs(dx - box_owner.x_max) <= tol or abs(dx - box_other.x_min) <= tol:
-                z_lo = max(box_owner.z_min, box_other.z_min)
-                z_hi = min(box_owner.z_max, box_other.z_max)
                 if z_lo - span_tol <= dz <= z_hi + span_tol:
                     return True
 
-    # owner's left == other's right
-    if abs(box_owner.x_min - box_other.x_max) <= gap_tol:
-        if face in ("east", "west"):
-            if abs(dx - box_owner.x_min) <= tol or abs(dx - box_other.x_max) <= tol:
-                z_lo = max(box_owner.z_min, box_other.z_min)
-                z_hi = min(box_owner.z_max, box_other.z_max)
-                if z_lo - span_tol <= dz <= z_hi + span_tol:
+    # Check both shared boundaries along Z as well.
+    for owner_edge, other_edge in (
+        (box_owner.z_max, box_other.z_min),
+        (box_owner.z_min, box_other.z_max),
+    ):
+        if abs(owner_edge - other_edge) <= gap_tol and face in ("north", "south"):
+            if abs(dz - owner_edge) <= tol or abs(dz - other_edge) <= tol:
+                x_lo = max(box_owner.x_min, box_other.x_min)
+                x_hi = min(box_owner.x_max, box_other.x_max)
+                if x_lo - span_tol <= dx <= x_hi + span_tol:
                     return True
+    return False
 
-    # owner's bottom == other's top
-    # Top wall of a == bottom wall of b
+
 def _rooms_share_door(
     room_a: dict, room_b: dict, box_a: Box3D, box_b: Box3D
 ) -> bool:

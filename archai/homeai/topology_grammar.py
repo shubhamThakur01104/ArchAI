@@ -29,7 +29,7 @@ class TopologyEdge:
 
 PUBLIC = {"living_room", "living", "dining_room", "dining_area", "family_lounge", "foyer"}
 SERVICE = {"kitchen", "open_kitchen", "utility", "laundry", "store_room", "pantry"}
-CIRCULATION = {"corridor", "hallway", "passage", "lobby", "entrance_lobby", "staircase", "stairwell"}
+CIRCULATION = {"circulation", "corridor", "hallway", "passage", "lobby", "entrance_lobby", "staircase", "stairwell"}
 OUTDOOR = {"balcony", "courtyard", "terrace", "veranda", "porch", "garden", "parking", "portico"}
 
 

@@ -3,7 +3,7 @@
 Provides a simple interface for room placement without the full HomeAi pipeline.
 """
 
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any, Optional, Set
 import time
 from math import ceil
 from dataclasses import replace
@@ -134,16 +134,17 @@ class LayoutSolver:
         """
         if required_adjacencies is None:
             required_adjacencies = []
-        # Mandatory kitchen/washroom separation, including owned bathrooms.
+        # Mandatory kitchen/temple separation from washrooms, including owned bathrooms.
         # Copy caller constraints so recursive solves cannot mutate their inputs.
         forbidden_adjacencies = list(forbidden_adjacencies or [])
         forbidden_pairs = {frozenset((a['source'], a['target']))
                            for a in forbidden_adjacencies}
-        kitchens = [r for r in rooms if 'kitchen' in r['type'].lower()]
+        protected_rooms = [r for r in rooms if any(
+            token in r['type'].lower() for token in ('kitchen', 'temple', 'pooja', 'puja', 'prayer'))]
         washrooms = [r for r in rooms if any(
             token in r['type'].lower()
             for token in ('bath', 'toilet', 'washroom', 'wash_room', 'wash room', 'restroom', 'wc', 'powder'))]
-        for kitchen in kitchens:
+        for kitchen in protected_rooms:
             for washroom in washrooms:
                 if kitchen['id'] == washroom['id']:
                     continue
@@ -223,6 +224,17 @@ class LayoutSolver:
                 result = self.engine.solve_phase_2_csp(floor_data)
             except RuntimeError as exc:
                 all_errors.append(str(exc))
+                candidate_results.append({
+                    'candidate_name': topo_candidate.name,
+                    'candidate_id': topo_candidate.candidate_id,
+                    'topology_family': topo_candidate.topology_family,
+                    'cp_sat_status': 'UNKNOWN',
+                    'geometry_validation_passed': False,
+                    'geometry_errors': [str(exc)],
+                    'adjacency_validation_passed': False,
+                    'adjacency_errors': [],
+                    'overall_passed': False,
+                })
                 continue
 
             placed_rooms = result.get('resolved_rooms', [])
@@ -288,7 +300,7 @@ class LayoutSolver:
                 'candidate_name': topo_candidate.name,
                 'candidate_id': topo_candidate.candidate_id,
                 'topology_family': topo_candidate.topology_family,
-                'cp_sat_status': 'OPTIMAL' if placed_rooms else 'INFEASIBLE',
+                'cp_sat_status': result.get('cp_sat_status', 'UNKNOWN'),
                 'geometry_validation_passed': validation.get('passed', False),
                 'geometry_errors': validation.get('errors', []),
                 'adjacency_validation_passed': adjacency_validation['passed'],
@@ -326,7 +338,9 @@ class LayoutSolver:
                     required_adjacencies, forbidden_adjacencies, entrance_room_id,
                     entrance_boundary, opening_width_ft, conceptual_design_mode,
                     allowed_bounds=allowed_bounds, auto_corridor=False)
-                candidate_results.extend(retry.get('topology_attempts', []))
+                candidate_results.extend(
+                    dict(attempt, auto_added_rooms=[dict(corridor)])
+                    for attempt in retry.get('topology_attempts', []))
                 if retry.get('status') != 'solved':
                     all_errors.extend(retry.get('validation', {}).get('errors', []))
                 if retry.get('status') == 'solved':

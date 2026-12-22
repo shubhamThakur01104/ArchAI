@@ -17,6 +17,8 @@ Residential design defaults for ArchAI, approved as development requirements on 
 | ARC-011 | Room dimensions represent clear internal measurements. | Labels and dimensions agree with clear geometry and are readable in LibreCAD. |
 | ARC-012 | Habitable rooms require appropriate ventilation. | Verify openings and applicable project/local requirements; flag unknown compliance. |
 
+| ARC-013 | Mandatory kitchen and temple/pooja/puja separation from all toilets, bathrooms and washrooms, including attached facilities; independent of Vastu or conceptual mode. No shared wall or direct doorway. Avoid nearby placement, corner contact and vertical stacking; numeric minimum clearance awaits user approval. | Solver rejects forbidden adjacency; access graph rejects direct connections. Verify realized geometry and proximity separately; never silently relax. Runtime regression and visual verification pending. |
+
 For circulation, distinguish geometric adjacency, permitted connections and actual generated openings. If no valid network exists, try another topology or a suitable corridor; otherwise report infeasibility. Never silently relax a rule.
 
 See LESSONS_LEARNED.md for evidence and unresolved defects.

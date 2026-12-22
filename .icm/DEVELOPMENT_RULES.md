@@ -33,3 +33,11 @@ Session-level rules for every ArchAI development task. Global security and workf
 ChatGPT implements source fixes and pushes approved changes to GitHub. Claude Code is for pulling, runtime testing, structural checks and requested output generation only; do not edit production code or tests unless the user explicitly changes this assignment. The user performs manual LibreCAD acceptance.
 
 12. **White-background CAD visibility** — All architectural and service DXFs must be readable in LibreCAD on white. Use adaptive ACI 7 for black text/walls, dark ACI fallback colors and dark true-color RGB for service layers; avoid bright yellow, cyan, white RGB and pale gray. Check entity overrides and imported block colors during acceptance. Do not claim visual acceptance from DXF audit alone.
+
+## Branch and release policy
+- All approved development fixes and features go to `dev`; never push development directly to `master`.
+- Before local testing, check for uncommitted changes, fetch origin, switch to dev, and pull with `--ff-only`. Review changes against master, especially tests; never weaken tests to force a pass.
+- Use bounded targeted checks during development. Before promotion, run `python -m pytest tests/ -q` on the exact dev commit and report results. For drawing-affecting changes, require actual editable DXF and user-confirmed LibreCAD acceptance.
+- Only after successful verification and explicit user approval, merge the tested dev commit into master and push. If dev changes after testing, reverify before promotion. No force pushes.
+- Tag verified milestones on master with a unique `good-YYYY-MM-DD` tag (add a suffix if needed), and push the tag after approval. Recover via a separate branch from a verified tag; never reset shared history without approval.
+- GitHub Actions deferred; these are manual gates, not enforced branch protection. Existing master is not yet a verified stable baseline.

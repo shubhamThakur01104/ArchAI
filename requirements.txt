@@ -2,6 +2,7 @@
 ezdxf==1.4.5
 fonttools==4.69.1
 numpy==2.5.5
+shapely==2.2.0
 openai==3.72.0
 python-dotenv==1.2.4
 ortools==10.0.0rc1

@@ -5,19 +5,17 @@ constraints, including concave boundaries. No bounding-box approximation is
 treated as buildable land.
 """
 from dataclasses import dataclass
+from functools import cached_property
 from math import atan2, cos, degrees, hypot, isfinite, radians, sin
+
+from shapely.geometry import LineString, Point, Polygon, box
+from shapely import prepare
 
 EPS = 1e-8
 
 
-def _cross(a, b, c):
-    return (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
-
-
 def _distance(p, a, b):
-    dx, dz = b[0]-a[0], b[1]-a[1]
-    t = max(0., min(1., ((p[0]-a[0])*dx+(p[1]-a[1])*dz)/(dx*dx+dz*dz)))
-    return hypot(p[0]-a[0]-t*dx, p[1]-a[1]-t*dz)
+    return Point(p).distance(LineString((a, b)))
 
 
 def _edges(points):
@@ -25,22 +23,15 @@ def _edges(points):
 
 
 def _intersects(a, b, c, d):
-    if min(_distance(a,c,d), _distance(b,c,d),
-           _distance(c,a,b), _distance(d,a,b)) <= EPS:
-        return True
-    return (_cross(a,b,c)*_cross(a,b,d)<0 and
-            _cross(c,d,a)*_cross(c,d,b)<0)
+    return _segment_distance(a, b, c, d) <= EPS
 
 
-def _segment_distance(a,b,c,d):
-    if _intersects(a,b,c,d):
-        return 0.
-    return min(_distance(a,c,d), _distance(b,c,d),
-               _distance(c,a,b), _distance(d,a,b))
+def _segment_distance(a, b, c, d):
+    return LineString((a, b)).distance(LineString((c, d)))
 
 
 def _area(points):
-    return sum(a[0]*b[1]-b[0]*a[1] for a,b in _edges(points))/2
+    return Polygon(points).area
 
 
 def _polygon(vertices):
@@ -64,20 +55,17 @@ def _polygon(vertices):
                 continue
             if _intersects(a,b,*edges[j]):
                 raise ValueError("Self-intersecting boundary")
+    if not Polygon(pts).is_valid:
+        raise ValueError("Invalid survey polygon")
     if abs(_area(pts))<=EPS:
         raise ValueError("Degenerate boundary")
     return pts
 
 
 def _inside(p, points):
-    inside=False
-    for a,b in _edges(points):
-        if _distance(p,a,b)<=EPS:
-            return True
-        if (a[1]>p[1]) != (b[1]>p[1]):
-            if p[0] < a[0]+(p[1]-a[1])*(b[0]-a[0])/(b[1]-a[1]):
-                inside=not inside
-    return inside
+    polygon = Polygon(points)
+    point = Point(p)
+    return polygon.covers(point) or polygon.boundary.distance(point) <= EPS
 
 
 @dataclass(frozen=True)
@@ -112,9 +100,24 @@ class PlotGeometry:
             raise ValueError("Positive finite dimensions required")
         return cls(((0,0),(w,0),(w,l),(0,l)),**kwargs)
 
+    @cached_property
+    def _shape(self):
+        polygon = Polygon(self.vertices)
+        prepare(polygon)
+        return polygon
+
+    @cached_property
+    def _boundary(self):
+        return self._shape.boundary
+
+    @cached_property
+    def _survey_edges(self):
+        return tuple((LineString((a, b)), setback)
+                     for (a, b), setback in zip(_edges(self.vertices), self.setbacks_ft))
+
     @property
     def area_sqft(self):
-        return abs(_area(self.vertices))
+        return self._shape.area
 
     @property
     def bounds(self):
@@ -131,8 +134,10 @@ class PlotGeometry:
         p=tuple(map(float,point))
         if len(p)!=2 or not all(isfinite(v) for v in p):
             raise ValueError("Invalid point")
-        return _inside(p,self.vertices) and (not apply_setbacks or all(
-            _distance(p,a,b)+EPS>=s for (a,b),s in zip(_edges(self.vertices),self.setbacks_ft)))
+        point = Point(p)
+        return (self._shape.covers(point) or self._boundary.distance(point) <= EPS) and (
+            not apply_setbacks or all(point.distance(edge) + EPS >= setback
+                                      for edge, setback in self._survey_edges))
 
     def contains_footprint(self,vertices,*,apply_setbacks=True):
         """Conservative full polygon check; boundary contact rejected.
@@ -141,21 +146,28 @@ class PlotGeometry:
         footprint edges. Setbacks use finite survey-edge Euclidean distance,
         not jurisdiction-specific offset conventions.
         """
-        pts=_polygon(vertices)
-        if not all(_inside(p,self.vertices) for p in pts):
+        return self._contains_shape(Polygon(_polygon(vertices)), apply_setbacks)
+
+    def _contains_shape(self, footprint, apply_setbacks):
+        if not self._shape.covers(footprint):
             return False
-        for a,b in _edges(pts):
-            for (c,d),s in zip(_edges(self.vertices),self.setbacks_ft):
-                distance=_segment_distance(a,b,c,d)
-                if distance<=EPS or (apply_setbacks and distance+EPS<s):
-                    return False
+        boundary = footprint.boundary
+        for edge, setback in self._survey_edges:
+            distance = boundary.distance(edge)
+            if distance <= EPS or (apply_setbacks and distance + EPS < setback):
+                return False
         return True
 
     def contains_rectangle(self,bounds,*,apply_setbacks=True):
         x,z,X,Z=map(float,bounds)
         if not x<X or not z<Z:
             raise ValueError("Invalid rectangle bounds")
-        return self.contains_footprint(((x,z),(X,z),(X,Z),(x,Z)),apply_setbacks=apply_setbacks)
+        # Ordinary rectangles are valid by construction; preserve the generic
+        # validator for nonfinite or near-degenerate inputs.
+        if (not all(isfinite(v) for v in (x,z,X,Z))
+                or min(X-x,Z-z) <= EPS or (X-x)*(Z-z) <= EPS):
+            return self.contains_footprint(((x,z),(X,z),(X,Z),(x,Z)),apply_setbacks=apply_setbacks)
+        return self._contains_shape(box(x,z,X,Z), apply_setbacks)
 
     def describe(self):
         return {"vertices_ft":self.vertices,"area_sqft":self.area_sqft,
