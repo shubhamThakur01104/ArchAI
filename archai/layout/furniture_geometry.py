@@ -38,7 +38,8 @@ def audit_furniture(rooms, walls_data, placed, *, clearance_ft=.5):
                     if o["rotation"] == 90 else
                     (x-clearance_ft,z-d,X+clearance_ft,Z+d))
         doors.append((o["id"], _box(approach),
-                      [_box(b) for b in swing_bounds(o)]))
+                      [_box((a-clearance_ft,b-clearance_ft,A+clearance_ft,B+clearance_ft))
+                       for a,b,A,B in swing_bounds(o)]))
     seen = set()
     previous = []
     for f in placed:
