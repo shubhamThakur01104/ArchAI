@@ -132,8 +132,10 @@ class LayoutSolver:
                                 entrance_room_id: str = None,
                                 entrance_boundary: str = None,
                                 opening_width_ft: float = 3.0,
-                                conceptual_design_mode: bool = False, *, allowed_bounds=None, auto_corridor=True, require_window_hosts=False, blocked_window_sides=()) -> Dict[str, Any]:
+                                conceptual_design_mode: bool = False, *, allowed_bounds=None, auto_corridor=True, require_window_hosts=False, blocked_window_sides=(), portfolio_limit=1) -> Dict[str, Any>:
         """Apply one shared deadline across topology and corridor attempts."""
+        if type(portfolio_limit) is not int or not 1 <= portfolio_limit <= 4:
+            raise ValueError('Invalid portfolio limit')
         current = SOLVE_DEADLINE.get()
         deadline = time.monotonic() + max(0.001, self.max_time_seconds)
         token = SOLVE_DEADLINE.set(min(current, deadline) if current is not None else deadline)
@@ -141,7 +143,7 @@ class LayoutSolver:
             return self._solve_with_adjacencies(
                 plot_width, plot_length, rooms, required_adjacencies, forbidden_adjacencies,
                 entrance_room_id, entrance_boundary, opening_width_ft, conceptual_design_mode,
-                allowed_bounds=allowed_bounds, auto_corridor=auto_corridor, require_window_hosts=require_window_hosts, blocked_window_sides=blocked_window_sides)
+                allowed_bounds=allowed_bounds, auto_corridor=auto_corridor, require_window_hosts=require_window_hosts, blocked_window_sides=blocked_window_sides, portfolio_limit=portfolio_limit)
         finally:
             SOLVE_DEADLINE.reset(token)
 
@@ -152,7 +154,7 @@ class LayoutSolver:
                                 entrance_room_id: str = None,
                                 entrance_boundary: str = None,
                                 opening_width_ft: float = 3.0,
-                                conceptual_design_mode: bool = False, *, allowed_bounds=None, auto_corridor=True, require_window_hosts=False, blocked_window_sides=()) -> Dict[str, Any]:
+                                conceptual_design_mode: bool = False, *, allowed_bounds=None, auto_corridor=True, require_window_hosts=False, blocked_window_sides=(), portfolio_limit=1) -> Dict[str, Any>:
         """
         Solve room placement with required and forbidden adjacency constraints.
 
@@ -272,6 +274,9 @@ class LayoutSolver:
                 })
 
         best_valid = None
+        portfolio = []
+        signatures = set()
+        families = set()
         valid_count = 0
         # Try each selected topology candidate in ranked order
         search_queue = [(t, False) for t in selected]
@@ -406,13 +411,19 @@ class LayoutSolver:
                 if best_valid is None or rank < best_valid[0]:
                     best_valid = (rank, placed_rooms, validation, adjacency_validation,
                                   final_candidate, envelope, conceptual_warnings)
+                signature = tuple(sorted((r['id'], r['x'], r['z'], r['width'], r['length']) for r in placed_rooms))
+                if signature not in signatures and topo_candidate.topology_family not in families and len(portfolio) < portfolio_limit:
+                    from copy import deepcopy
+                    portfolio.append(dict(rooms=deepcopy(placed_rooms), topology_family=topo_candidate.topology_family))
+                    signatures.add(signature)
+                    families.add(topo_candidate.topology_family)
                 valid_count += 1
                 if valid_count == 1 and require_window_hosts and not compact_refinement:
                     # Re-solve the same access graph with a different geometry
                     # objective; a different graph alone may repeat the layout.
                     search_queue.insert(idx+1, (topo_candidate, True))
                 # Bound refinement to two valid topologies and the existing deadline.
-                if valid_count >= 2 or not require_window_hosts:
+                if (portfolio_limit > 1 and len(portfolio) >= portfolio_limit) or (portfolio_limit == 1 and (valid_count >= 2 or not require_window_hosts)):
                     break
 
         if best_valid is not None:
@@ -484,6 +495,7 @@ class LayoutSolver:
             'adjacency_validation': adjacency_validation,
             'candidate': final_candidate,
             'allowed_bounds': envelope,
+            'portfolio': portfolio,
             'conceptual_warnings': conceptual_warnings,
             'topology_attempts': candidate_results,
         }
