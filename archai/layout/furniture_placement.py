@@ -78,8 +78,19 @@ def place_furniture(rooms, requests, *, openings=(), clearance_ft=0.5, grid_ft=0
                         if depth is not None:
                             access={0:(x,z-depth,x+u,z),90:(x+u,z,x+u+depth,z+v),180:(x,z+v,x+u,z+v+depth),270:(x-depth,z,x,z+v)}[rot]
                             if access[0]<a-1e-8 or access[1]<b-1e-8 or access[2]>A+1e-8 or access[3]>B+1e-8: continue
+                        # Match the independent circulation check's standing
+                        # footprint before solving, rather than rejecting many
+                        # otherwise identical candidates after optimization.
+                        standing=None
+                        if access is not None:
+                            half=passage_ft/2
+                            tx,tz={0:(x+u/2,z-half),90:(x+u+half,z+v/2),
+                                   180:(x+u/2,z+v+half),270:(x-half,z+v/2)}[rot]
+                            standing=(tx-half,tz-half,tx+half,tz+half)
+                            if standing[0]<a-1e-8 or standing[1]<b-1e-8 or standing[2]>A+1e-8 or standing[3]>B+1e-8:
+                                continue
                         p=model.new_bool_var('candidate')
-                        access_zones.append((f['id'],p,bounds,access))
+                        access_zones.append((f['id'],p,bounds,access,standing))
                         x0=floor((x-a)*scale+1e-7); x1=ceil((x+u+clearance_ft-a)*scale-1e-7)
                         z0=floor((z-b)*scale+1e-7); z1=ceil((z+v+clearance_ft-b)*scale-1e-7)
                         coordinates.append((p,x0,z0,x1,z1))
@@ -117,12 +128,14 @@ def place_furniture(rooms, requests, *, openings=(), clearance_ft=0.5, grid_ft=0
                     intervals.append(model.new_optional_interval_var(start,size,end,present,'item_axis'))
         model.add_no_overlap_2d(xs_intervals,zs_intervals)
         # Use zones may share free floor but cannot contain another fixture.
-        if any(zone is not None for _,_,_,zone in access_zones):
-            for i,(fid,p,bounds,zone) in enumerate(access_zones):
-                for other,q,other_bounds,other_zone in access_zones[:i]:
+        if any(zone is not None for _,_,_,zone,_ in access_zones):
+            for i,(fid,p,bounds,zone,standing) in enumerate(access_zones):
+                for other,q,other_bounds,other_zone,other_standing in access_zones[:i]:
                     if fid==other: continue
                     if ((zone is not None and intersection(zone,other_bounds))
-                        or (other_zone is not None and intersection(other_zone,bounds))):
+                        or (other_zone is not None and intersection(other_zone,bounds))
+                        or (standing is not None and intersection(standing,other_bounds))
+                        or (other_standing is not None and intersection(other_standing,bounds))):
                         model.add_bool_or([p.Not(),q.Not()])
         # Completeness dominates the sum of all wall-alignment preferences.
         weight=1+sum(max(0,round(max(A-a,B-b)*100)) for _ in items)
