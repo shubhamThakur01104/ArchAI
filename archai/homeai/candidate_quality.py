@@ -4,8 +4,18 @@ from ..layout.furniture_geometry import audit_furniture
 from ..layout.ventilation_analysis import assess_ventilation
 from .planning_rules import validate_access_graph
 
-def evaluate_candidate_quality(rooms, cut, intent, connections, *, blocked_sides=()):
-    furniture = optimize_furniture(rooms, cut, intent["furniture_requests"])
+def evaluate_candidate_quality(rooms, cut, intent, connections, *, blocked_sides=(), optimized=None):
+    # Reuse only the optimizer result for these exact rooms and door specs.
+    # Adding windows leaves the sampled door circulation unchanged, but
+    # collision checks and the independent audit must use the final cut.
+    if optimized is None:
+        furniture = optimize_furniture(rooms, cut, intent["furniture_requests"])
+    else:
+        from ..layout.door_collision import detect_collisions
+        furniture = dict(optimized)
+        furniture["collisions"] = detect_collisions(cut, furniture["furniture"]["placed"])
+        furniture["score"] = (optimized["score"][0], len(furniture["collisions"]),
+                              len(furniture["furniture"]["unplaced"]))
     audit = audit_furniture(rooms, cut, furniture["furniture"]["placed"])
     privacy_errors = validate_access_graph(rooms, connections, intent["entrance_room"], intent["ensuite_owners"])
     ventilation = assess_ventilation(rooms, cut["openings"], blocked_sides=blocked_sides)
@@ -133,7 +143,7 @@ def rank_production_candidate(placed_rooms, inputs, walls, doors, entrance, obje
         from ..layout.opening_geometry import cut_openings
         from ..layout.furniture_optimizer import optimize_furniture
         from ..layout.furniture_geometry import audit_furniture
-        cut = cut_openings(walls, doors + [entrance] + window_specs)
+        cut = cut_openings(walls, doors + [entrance] + list(window_specs))
         fit = optimize_furniture(placed_rooms, cut, inputs['furniture_requests'],
                                  max_attempts=1)
         audit = audit_furniture(placed_rooms, cut, fit['furniture']['placed'])
