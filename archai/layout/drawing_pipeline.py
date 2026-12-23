@@ -7,7 +7,7 @@ from archai.layout.door_placement import place_doors
 from archai.layout.entrance_placement import place_entrance
 from archai.layout.window_placement import place_windows
 from archai.layout.opening_geometry import cut_openings
-from archai.layout.door_collision import swing_bounds, detect_collisions
+from archai.layout.door_collision import swing_bounds, swing_polygons, overlaps, detect_collisions
 from archai.layout.drawing_quality import evaluate_drawing
 from archai.layout.rule_verification import verify_architectural_rules
 from archai.layout.dxf_export import export_layout_dxf, verify_dxf_geometry
@@ -79,7 +79,7 @@ def _optimize_joint(rooms, walls, specs, requests, *, max_attempts, passage_ft, 
                     if detect_collisions(cut): continue
                     opening=cut['openings'][0]
                     p=model.NewBoolVar('door_candidate')
-                    options.append((p,candidate,opening['bounds'],swing_bounds(opening)))
+                    options.append((p,candidate,opening['bounds'],swing_polygons(opening)))
                     if spec['id'] in incident and candidate!=spec:
                         changed_affected.append(p)
                     costs.append((round(abs(offset-spec['offset_ft'])*100)+
@@ -90,7 +90,7 @@ def _optimize_joint(rooms, walls, specs, requests, *, max_attempts, passage_ft, 
             for other in groups[:i]:
                 for p,_,bounds,boxes in group:
                     for q,_,other_bounds,other_boxes in other:
-                        if intersection(bounds,other_bounds) or any(intersection(a,b) for a in boxes for b in other_boxes):
+                        if intersection(bounds,other_bounds) or any(overlaps(a,b) for a in boxes for b in other_boxes):
                             model.AddBoolOr([p.Not(),q.Not()])
         # First explore a change relevant to the observed failure, rather than
         # spending the entire candidate budget on unrelated cheap changes.
@@ -154,7 +154,7 @@ def build_drawing(plot_width, plot_length, rooms, output_dir, *, entrance_room, 
     cut=cut_openings(walls,specs)
     # Windows do not change the selected door or furniture geometry.
     optimized['collisions'] = detect_collisions(cut, optimized['furniture']['placed'])
-    optimized['score'] = (len(optimized['circulation']['unreachable_rooms']),
+    optimized['score'] = (len(set(optimized['circulation']['unreachable_rooms']) | {rid for rid,status in optimized['furniture'].get('room_statuses',{}).items() if status=='circulation_unresolved'}),
                           len(optimized['collisions']), len(optimized['furniture']['unplaced']))
     optimized['requires_review'] = any(optimized['score'])
     furniture=optimized['furniture']
