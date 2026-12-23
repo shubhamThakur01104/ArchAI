@@ -466,7 +466,28 @@ class LayoutSolver:
                     'DIM-001_insufficient_footprint_rooms': crowded_rooms,
                     'DIM-001_preflight_cost': furniture_cost,
                 })
-                rank = (furniture_cost, round(enclosed_void, 6), privacy_exposure, -dining_preference,
+                # Evaluate actual door/furniture reservations using the existing
+                # bounded optimizer, without joint door refinement or export.
+                # Only the production drawing path requests this extra check.
+                functional_score = (0, 0, 0, 0)
+                if require_window_hosts:
+                    from .drawing_pipeline import cut_openings
+                    from .furniture_optimizer import optimize_furniture
+                    from .furniture_geometry import audit_furniture
+                    cut = cut_openings(walls, doors + [entrance])
+                    fit = optimize_furniture(placed_rooms, cut, inputs['furniture_requests'],
+                                             max_attempts=1)
+                    audit = audit_furniture(placed_rooms, cut, fit['furniture']['placed'])
+                    functional_score = (*fit['score'], len(audit['issues']))
+                    candidate_results[-1]['functional_clearance'] = {
+                        'score': list(functional_score),
+                        'audit_status': audit['status'],
+                        'issues': audit['issues'],
+                        'unplaced': fit['furniture']['unplaced'],
+                        'passage_ft': 2.5,
+                        'stage': 'initial_door_geometry',
+                    }
+                rank = (functional_score, furniture_cost, round(enclosed_void, 6), privacy_exposure, -dining_preference,
                         circulation_cost, round(circulation_fraction, 6), round(bounding_unused, 6),
                         round(exterior_perimeter, 6), (x1-x0)+(z1-z0))
                 candidate_results[-1]['enclosed_void_proxy_ft2'] = enclosed_void
