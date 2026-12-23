@@ -123,20 +123,13 @@ def consult_constraints(request, context=None, failure=None):
             "May living/dining or kitchen/storage share space?")
         add("additional_floor", "Consider an additional floor", "Potentially retain more room area and privacy",
             "Higher cost, stairs, structural design and local height/FAR approval required.",
-            "Would the client consider another floor and a revised budget?")
+            "Would the client consider another floor?")
         add("phased", "Phase flexible or future requirements", "Potentially reduce initial construction scope",
             "Deferred facilities and future construction disruption; structural provision requires review.",
             "Which explicitly flexible or future requirements can be deferred?")
-    budget = context.get("budget")
-    rate = budget.get("rate_per_sqft_inr") if isinstance(budget, dict) else None
-    for option in options:
-        if option["id"] == "additional_floor":
-            option["cost_basis"] = dict(rate_per_sqft_inr=rate,
-                additional_area_ft2=None, estimated_cost_inr=None,
-                note="Additional gross floor area, stair and structural costs must be established before estimating.")
     return dict(status="awaiting_client_decision", feasibility=feasibility,
                 area_deficit_ft2=deficit, generation_failure=failure.get("error") or failure.get("status"),
-                alternatives=options, question="Which trade-off is acceptable: room size, shared functions, budget or phased construction?",
+                alternatives=options, question="Which trade-off is acceptable: room size, shared functions, additional floor or phased construction?",
                 requirements_changed=False, requires_approval=True,
                 limitations=["Area screening is not proof of geometric feasibility.",
                              "A failed search does not establish global infeasibility.",
