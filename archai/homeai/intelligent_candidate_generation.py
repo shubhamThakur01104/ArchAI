@@ -47,7 +47,7 @@ def generate_candidates(rooms, requirements, *, solver_options,
         attempts.append(attempt)
         if result["status"]=="blocked": stop="program_blocked"; break
         if result["status"]!="candidate_pending_opening_validation": continue
-        variants=solver_result.get("portfolio",[])+[dict(rooms=solver_result["rooms"],topology_family=None)]
+        variants=[dict(rooms=solver_result["rooms"],topology_family=None)]+solver_result.get("portfolio",[])
         attempt["candidate_ids"]=[]
         for variant in variants:
             if len(candidates)>=max_candidates: break
