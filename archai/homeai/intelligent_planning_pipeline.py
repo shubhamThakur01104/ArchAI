@@ -22,8 +22,8 @@ def plan_candidates(rooms, requirements, *, solver_options, feasibility_inputs,
     blocked_sides=tuple(blocked_sides)
     if set(blocked_sides)-{"north","south","east","west"}: raise ValueError("Invalid blocked facade")
     weights={"compactness":1,"ventilation":1} if weights is None else dict(weights)
-    if not weights or set(weights)-{"compactness","ventilation"}:
-        raise ValueError("Only derived compactness and window coverage supported")
+    if not weights or set(weights)-{"compactness","ventilation","privacy","furniture"}:
+        raise ValueError("Only measured compactness, window coverage, privacy and furniture fit supported")
     x,z,X,Z=opts["allowed_bounds"]
     feasibility_inputs=dict(feasibility_inputs)
     capacity=(X-x)*(Z-z)
@@ -51,6 +51,7 @@ def plan_candidates(rooms, requirements, *, solver_options, feasibility_inputs,
     required=["requirements","dimensions","overlap","physical_geometry","internal_openings",
               "circulation","configured_rules","entrance_realization","window_realization"]
     if plot_geometry is not None: required.append("polygon_containment")
+    required.extend(["privacy","furniture_fit","usable_circulation"])
     evaluated=[]
     for proposal in generated["candidates"]:
         placed=deepcopy(proposal["rooms"])
@@ -89,11 +90,16 @@ def plan_candidates(rooms, requirements, *, solver_options, feasibility_inputs,
             metrics={"compactness":min(1,area/span),"ventilation":len(covered&requested)/len(requested) if requested else None}
             quality=evaluate_candidate_quality(placed,cut,intent,audit["connections"] or [],blocked_sides=blocked_sides)
             metrics.update(quality["metrics"])
+            checks.update(quality["checks"])
+            issues["privacy"]=quality["privacy_errors"]
+            issues["furniture_fit"]=quality["furniture_audit"]["issues"]+list(quality["collisions"])+list(quality["furniture"]["unplaced"])
+            issues["usable_circulation"]=[quality["circulation"]] if checks["usable_circulation"]!="pass" else []
         except (ValueError,KeyError,TypeError,RuntimeError) as exc:
             checks["internal_openings"]="fail"; issues["pipeline"]=[str(exc)]
         evaluated.append(dict(id=proposal["id"],rooms=placed,checks=checks,metrics=metrics,openings=openings,issues=issues,quality=quality))
     report["validation"]=evaluated
     report["optimization"]=optimize_candidates(evaluated,required_checks=required,weights=weights)
+    report["optimization"]["shortlist"]=[c["id"] for c in report["optimization"]["ranking"]["eligible"] if c["score"] is not None][:3]
     report["status"]="conceptual_proposals_ready" if report["optimization"]["recommended_id"] and not geometry_only else "review_required"
     report["geometry_only"]=geometry_only
     return report
