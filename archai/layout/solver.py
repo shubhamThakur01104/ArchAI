@@ -404,8 +404,36 @@ class LayoutSolver:
                 x1 = max(r['x'] + r['width'] for r in placed_rooms)
                 z1 = max(r['z'] + r['length'] for r in placed_rooms)
                 area = sum(r['width'] * r['length'] for r in placed_rooms)
-                rank = ((x1-x0)*(z1-z0)-area, (x1-x0)+(z1-z0))
-                candidate_results[-1]['bounding_unused_area_ft2'] = rank[0]
+                # Approximate the occupied footprint by extending each clear
+                # rectangle to the centreline of its partition walls. This
+                # closes ordinary partition gaps without filling real voids.
+                # This is a ranking proxy, not a wall or courtyard validator.
+                from shapely.geometry import box
+                from shapely.ops import unary_union
+                from ..homeai.candidate_contract import INTERIOR_PARTITION_FT
+                half_gap = INTERIOR_PARTITION_FT / 2
+                footprint = unary_union([
+                    box(r['x'] - half_gap, r['z'] - half_gap,
+                        r['x'] + r['width'] + half_gap,
+                        r['z'] + r['length'] + half_gap)
+                    for r in placed_rooms
+                ])
+                from shapely.geometry import Polygon
+                polygons = ([footprint] if footprint.geom_type == 'Polygon'
+                            else list(footprint.geoms))
+                enclosed_void = sum(Polygon(ring).area for p in polygons
+                                    if p.geom_type == 'Polygon' for ring in p.interiors)
+                exterior_perimeter = sum(p.exterior.length for p in polygons
+                                         if p.geom_type == 'Polygon')
+                bounding_unused = (x1-x0)*(z1-z0)-area
+                # Prefer layouts without trapped residual space, then compact
+                # footprints and simpler external boundaries. All hard checks
+                # have already passed; no geometry is changed by this ranking.
+                rank = (round(enclosed_void, 6), round(bounding_unused, 6),
+                        round(exterior_perimeter, 6), (x1-x0)+(z1-z0))
+                candidate_results[-1]['enclosed_void_proxy_ft2'] = enclosed_void
+                candidate_results[-1]['exterior_perimeter_proxy_ft'] = exterior_perimeter
+                candidate_results[-1]['bounding_unused_area_ft2'] = bounding_unused
                 candidate_results[-1]['bounding_area_ft2'] = (x1-x0)*(z1-z0)
                 candidate_results[-1]['compact_refinement'] = compact_refinement
                 if best_valid is None or rank < best_valid[0]:
@@ -460,7 +488,7 @@ class LayoutSolver:
                     plot_width, plot_length, list(rooms) + [corridor],
                     required_adjacencies, forbidden_adjacencies, entrance_room_id,
                     entrance_boundary, opening_width_ft, conceptual_design_mode,
-                    allowed_bounds=allowed_bounds, auto_corridor=False, require_window_hosts=require_window_hosts, blocked_window_sides=blocked_window_sides)
+                    allowed_bounds=allowed_bounds, auto_corridor=False, require_window_hosts=require_window_hosts, blocked_window_sides=blocked_window_sides, portfolio_limit=portfolio_limit)
                 candidate_results.extend(
                     dict(attempt, auto_added_rooms=[dict(corridor)])
                     for attempt in retry.get('topology_attempts', []))
