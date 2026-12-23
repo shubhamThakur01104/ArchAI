@@ -430,6 +430,7 @@ def generate_floorplan(
         "physical": physical_validation,
         "allowed_bounds": envelope,
         "requested_allowed_bounds": allowed_bounds,
+        "topology_attempts": result.get("topology_attempts", []),
         "overall_valid": all_valid,
     }
 
