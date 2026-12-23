@@ -1,0 +1,50 @@
+[
+  {
+    "source_id": "NEUFERT",
+    "title": "Architects Data",
+    "pdf_pages": 447,
+    "status": "pending detailed audit"
+  },
+  {
+    "source_id": "NBC3",
+    "title": "National Building Code Part 3",
+    "pdf_pages": 150,
+    "status": "applicability pending"
+  },
+  {
+    "source_id": "NBC_OTHER",
+    "title": "Unidentified additional PDF",
+    "pdf_pages": 426,
+    "status": "pending identification"
+  },
+  {
+    "source_id": "ALEXANDER",
+    "title": "A Pattern Language",
+    "pdf_pages": 313,
+    "status": "completeness unverified"
+  },
+  {
+    "source_id": "BPD",
+    "title": "Building Planning and Drawing",
+    "pdf_pages": 4,
+    "status": "contents brochure only"
+  },
+  {
+    "source_id": "CHING",
+    "title": "Architecture: Form, Space, and Order",
+    "pdf_pages": 450,
+    "status": "pending detailed audit"
+  },
+  {
+    "source_id": "VASTU",
+    "title": "MahaVastu Handbook",
+    "pdf_pages": 43,
+    "status": "excerpt only"
+  },
+  {
+    "source_id": "KARLEN",
+    "title": "Space Planning Basics, 3rd ed., 2009",
+    "pdf_pages": 242,
+    "status": "selected passages reviewed"
+  }
+]
