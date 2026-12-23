@@ -144,6 +144,47 @@ def _optimize_joint(rooms, walls, specs, requests, *, max_attempts, passage_ft, 
             relevant=[o[0] for o in chosen if o[1]['id'] in incident]
             if relevant:
                 model.add_bool_or([p.Not() for p in relevant])
+    # A zero failure score is not a reason to skip swing preferences.
+    # Try same-position inward swings, retaining the validated incumbent
+    # unless the complete furniture/circulation score remains zero.
+    preference_deadline = monotonic() + 10
+    preferred_types = {'bedroom','master_bedroom','kitchen','bathroom','toilet',
+                       'washroom','attached_bathroom','common_bathroom'}
+    if not any(best['score']):
+        for opening in cut_openings(walls, best['specs'])['openings']:
+            if len(history) >= max_attempts or monotonic() >= preference_deadline:
+                break
+            if opening['id'] == 'main_entrance' or opening.get('style','single') != 'single':
+                continue
+            x,z,X,Z = opening['bounds']
+            preferred = set()
+            for room in rooms:
+                if room.get('type','').lower() not in preferred_types and not any(
+                    f['room_id']==room['id'] and f['kind'] in ('toilet','basin','shower') for f in requests):
+                    continue
+                a,b=room['x'],room['z']; A,B=a+room['width'],b+room['length']
+                if opening['rotation']==90 and min(Z,B)>max(z,b):
+                    if abs(X-a)<1e-8: preferred.add(-1)
+                    elif abs(x-A)<1e-8: preferred.add(1)
+                elif opening['rotation']==0 and min(X,A)>max(x,a):
+                    if abs(Z-b)<1e-8: preferred.add(1)
+                    elif abs(z-B)<1e-8: preferred.add(-1)
+            if len(preferred)!=1 or opening.get('swing',1) in preferred:
+                continue
+            swing=next(iter(preferred))
+            for hinge in (opening.get('hinge','left'), 'right' if opening.get('hinge','left')=='left' else 'left'):
+                if len(history)>=max_attempts or monotonic()>=preference_deadline:
+                    break
+                trial=[dict(s,swing=swing,hinge=hinge) if s['id']==opening['id'] else dict(s)
+                       for s in best['specs']]
+                cut=cut_openings(walls,trial)
+                if detect_collisions(cut):
+                    continue
+                result=optimize_furniture(rooms,cut,requests,passage_ft=passage_ft,grid_ft=grid_ft)
+                history.append(dict(score=result['score'],doors=trial,solver='inward_preference'))
+                if not any(result['score']):
+                    best=dict(result,specs=trial)
+                    break
     selected=best.pop('specs')
     best.update(attempts=history,improved=best['score']<initial,requires_review=any(best['score']))
     return selected,best
@@ -185,7 +226,10 @@ def build_drawing(plot_width, plot_length, rooms, output_dir, *, entrance_room, 
     cut=cut_openings(walls,specs)
     # Windows do not change the selected door or furniture geometry.
     optimized['collisions'] = detect_collisions(cut, optimized['furniture']['placed'])
-    optimized['score'] = (len(set(optimized['circulation']['unreachable_rooms']) | {rid for rid,status in optimized['furniture'].get('room_statuses',{}).items() if status=='circulation_unresolved'}),
+    unresolved = {rid for rid,status in optimized['furniture'].get('room_statuses',{}).items() if status=='circulation_unresolved'}
+    unresolved.update(rid for rid, detail in optimized['circulation'].get('rooms', {}).items()
+                      if detail.get('inaccessible_fixtures') or not detail.get('all_doorways_connected', True))
+    optimized['score'] = (len(set(optimized['circulation']['unreachable_rooms']) | unresolved),
                           len(optimized['collisions']), len(optimized['furniture']['unplaced']))
     optimized['requires_review'] = any(optimized['score'])
     furniture=optimized['furniture']
