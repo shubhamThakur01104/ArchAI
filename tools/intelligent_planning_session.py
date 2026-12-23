@@ -64,7 +64,7 @@ class IntelligentPlanningSession:
             return {"status":self.report["status"],"feasibility":self.report["feasibility"],
                     "compiled":self.report["compiled"],"eligible":eligible,
                     "rejected":ranking.get("rejected",[]),
-                    "validation":[{"id":c["id"],"issues":c["issues"]} for c in self.report["validation"]],
+                    "validation":[{"id":c["id"],"issues":c["issues"],"quality":c.get("quality")} for c in self.report["validation"]],
                     "attempts":(self.report.get("generation") or {}).get("attempts",[]),
                     "recommended_id":optimization.get("recommended_id"),
                     "selection_command":"/planning select CANDIDATE_ID "+self.token if self.token else None,
