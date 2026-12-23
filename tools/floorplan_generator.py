@@ -532,6 +532,25 @@ def generate_floorplan(
                                drawing.get("furniture", {}).get("unplaced") or
                                any(v == "circulation_unresolved" for v in drawing.get("furniture", {}).get("room_statuses", {}).values()))
     design_status = "solved" if architectural_valid else "architectural_review_required"
+    review_reasons = []
+    if failed_rules:
+        review_reasons.append(f"Failed architectural rules: {failed_rules}")
+    if drawing.get("collisions"):
+        review_reasons.append(f"Collisions: {drawing['collisions']}")
+    if circulation.get("unreachable_rooms"):
+        review_reasons.append(f"Unreachable rooms: {circulation['unreachable_rooms']}")
+    for rid, detail in circulation.get("rooms", {}).items():
+        if detail.get("inaccessible_fixtures"):
+            review_reasons.append(f"{rid}: inaccessible fixtures {detail['inaccessible_fixtures']}")
+        if not detail.get("all_doorways_connected", True):
+            review_reasons.append(f"{rid}: disconnected doorways")
+    if drawing.get("furniture", {}).get("unplaced"):
+        review_reasons.append(f"Unplaced furniture: {drawing['furniture']['unplaced']}")
+    for rid, status in drawing.get("furniture", {}).get("room_statuses", {}).items():
+        if status == "circulation_unresolved":
+            review_reasons.append(f"{rid}: circulation unresolved")
+    review_error = "; ".join(review_reasons) if not architectural_valid else None
+
 
     # Save JSON
     json_data = {
@@ -543,6 +562,7 @@ def generate_floorplan(
         "adjacency_validation": adjacency_validation,
         "solve_time_seconds": round(time.time() - start_time, 3),
         "status": design_status,
+        "error": review_error,
         "architectural_valid": architectural_valid,
         "failed_architectural_rules": failed_rules,
         "conceptual_warnings": conceptual_warnings,
@@ -561,6 +581,7 @@ def generate_floorplan(
 
     return {
         "success": architectural_valid,
+        "error": review_error,
         "dxf_generated": dxf_success,
         "survey_plot": site_polygon.describe() if site_polygon is not None else None,
         "site_grid": site_grid,
