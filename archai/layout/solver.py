@@ -274,6 +274,7 @@ class LayoutSolver:
                 })
 
         best_valid = None
+        best_reuse = {}
         portfolio = []
         signatures = set()
         families = set()
@@ -398,14 +399,16 @@ class LayoutSolver:
             if overall_passed:
                 final_candidate = candidate
                 from ..homeai.candidate_quality import rank_production_candidate
+                reuse = {}
                 rank, quality_diagnostics = rank_production_candidate(
                     placed_rooms, inputs, walls, doors, entrance, topo_candidate.objectives,
                     require_window_hosts=require_window_hosts,
                     window_specs=window_specs if require_window_hosts else (),
-                    blocked_window_sides=blocked_window_sides)
+                    blocked_window_sides=blocked_window_sides, reuse=reuse)
                 candidate_results[-1].update(quality_diagnostics)
                 candidate_results[-1]['compact_refinement'] = compact_refinement
                 if best_valid is None or rank < best_valid[0]:
+                    best_reuse = reuse
                     best_valid = (rank, placed_rooms, validation, adjacency_validation,
                                   final_candidate, envelope, conceptual_warnings)
                 signature = tuple(sorted((r['id'], r['x'], r['z'], r['width'], r['length']) for r in placed_rooms))
@@ -493,6 +496,7 @@ class LayoutSolver:
             'candidate': final_candidate,
             'allowed_bounds': envelope,
             'portfolio': portfolio,
+            '_drawing_reuse': best_reuse,
             'conceptual_warnings': conceptual_warnings,
             'topology_attempts': candidate_results,
         }
