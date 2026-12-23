@@ -6,7 +6,7 @@ from .solver_constraints import compile_constraints
 
 def solve_program(rooms, requirements, *, plot_width, plot_length, allowed_bounds,
                   entry_room_id, entrance_boundary, required_adjacencies=(),
-                  forbidden_adjacencies=(), max_time_seconds=10, conceptual_design_mode=False, portfolio_limit=1, require_window_hosts=False, blocked_window_sides=()):
+                  forbidden_adjacencies=(), max_time_seconds=10, conceptual_design_mode=False, portfolio_limit=1, require_window_hosts=False, blocked_window_sides=(), auto_corridor=False):
     """Only supported fixed-schedule constraints are translated.
     Direct access is not equivalent to adjacency; unsupported hard access
     constraints block solving until the opening adapter is available.
@@ -63,7 +63,7 @@ def solve_program(rooms, requirements, *, plot_width, plot_length, allowed_bound
     result=solver.solve_with_adjacencies(plot_width,plot_length,rooms,
         required_adjacencies=required,forbidden_adjacencies=forbidden,
         entrance_room_id=entry_room_id,entrance_boundary=entrance_boundary,
-        allowed_bounds=tuple(allowed_bounds),auto_corridor=False,
+        allowed_bounds=tuple(allowed_bounds),auto_corridor=auto_corridor,
         conceptual_design_mode=conceptual_design_mode,portfolio_limit=portfolio_limit,require_window_hosts=require_window_hosts,blocked_window_sides=blocked_window_sides)
     report["solver_result"]=result
     if result.get("status")!="solved" or result.get("validation",{}).get("passed") is not True or result.get("adjacency_validation",{}).get("passed") is not True:
@@ -71,8 +71,10 @@ def solve_program(rooms, requirements, *, plot_width, plot_length, allowed_bound
         return report
     from ..layout.validator import validate_room_dimensions, validate_physical_geometry
     placed=result["rooms"]
-    errors=validate_room_dimensions(placed,rooms)["errors"]+validate_physical_geometry(plot_width,plot_length,placed,allowed_bounds=allowed_bounds)["errors"]
-    if len(placed)!=len(rooms) or {r["id"]:r["type"] for r in placed}!={r["id"]:r["type"] for r in rooms}:
+    added=result.get("auto_added_rooms", [])
+    expected=rooms+added
+    errors=validate_room_dimensions(placed,expected)["errors"]+validate_physical_geometry(plot_width,plot_length,placed,allowed_bounds=allowed_bounds)["errors"]
+    if len(placed)!=len(expected) or {r["id"]:r["type"] for r in placed}!={r["id"]:r["type"] for r in expected}:
         errors.append("Placed schedule identity mismatch")
     report["blockers"].extend(errors)
     report["status"]="candidate_rejected" if errors else "candidate_pending_opening_validation"
