@@ -15,7 +15,7 @@ def optimize_furniture(rooms, walls_data, requests, *, max_attempts=12, passage_
     orders.extend(islice(permutations(requests), max_attempts))
     seen = set(); best = None; history = []
     # Try different spatial preferences before spending the budget on permutations.
-    variants = [(requests, bias) for bias in range(4)] + [(order, 0) for order in orders]
+    variants = [(requests, bias) for bias in range(8)] + [(order, 0) for order in orders]
     for order, bias in variants:
         key = (tuple(f['id'] for f in order), bias)
         if key in seen: continue
