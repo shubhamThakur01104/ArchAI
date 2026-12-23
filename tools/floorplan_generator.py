@@ -328,7 +328,8 @@ def generate_floorplan(
             entrance_boundary,
             opening_width_ft,
             conceptual_design_mode,
-            allowed_bounds=allowed_bounds,
+            allowed_bounds=allowed_bounds, require_window_hosts=True,
+            blocked_window_sides=blocked_window_sides,
         )
     except Exception as e:
         return _error_result("error", f"Solver exception: {e}", start_time)
@@ -409,6 +410,8 @@ def generate_floorplan(
     overlap_validation = validate_no_overlaps(placed_rooms)
 
     envelope = result.get('allowed_bounds', allowed_bounds)
+    if allowed_bounds is not None and (envelope is None or any(abs(a-b)>1e-7 for a,b in zip(allowed_bounds,envelope))):
+        return _error_result('error', 'Solver changed requested setback envelope', start_time)
     physical_validation = validate_physical_geometry(validated_plot_width, validated_plot_length, placed_rooms, allowed_bounds=envelope)
 
     all_valid = (
@@ -426,6 +429,7 @@ def generate_floorplan(
         "overlaps": overlap_validation,
         "physical": physical_validation,
         "allowed_bounds": envelope,
+        "requested_allowed_bounds": allowed_bounds,
         "overall_valid": all_valid,
     }
 
