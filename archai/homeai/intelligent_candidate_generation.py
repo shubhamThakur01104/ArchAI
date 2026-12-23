@@ -52,13 +52,15 @@ def generate_candidates(rooms, requirements, *, solver_options,
         for variant in variants:
             if len(candidates)>=max_candidates: break
             placed=variant["rooms"]
+            added=solver_result.get("auto_added_rooms", [])
+            expected=rooms+added
             from ..layout.validator import validate_room_dimensions, validate_physical_geometry
             from .candidate_contract import SolvedRect, shared_wall_overlap
             from .planning_rules import zone
-            errors=validate_room_dimensions(placed,rooms)["errors"]+validate_physical_geometry(
+            errors=validate_room_dimensions(placed,expected)["errors"]+validate_physical_geometry(
                 options["plot_width"],options["plot_length"],placed,allowed_bounds=options["allowed_bounds"])["errors"]
             by_id={r["id"]:r for r in placed}
-            if len(placed)!=len(rooms) or {r["id"]:r["type"] for r in placed}!={r["id"]:r["type"] for r in rooms}:
+            if len(placed)!=len(expected) or {r["id"]:r["type"] for r in placed}!={r["id"]:r["type"] for r in expected}:
                 errors.append("Portfolio schedule identity mismatch")
             if not errors:
                 def rect(r):
@@ -86,10 +88,10 @@ def generate_candidates(rooms, requirements, *, solver_options,
             seen_geometry.add(geometry)
             cid="proposal_"+sha256(repr(geometry).encode()).hexdigest()[:20]
             candidates.append(dict(id=cid,rooms=deepcopy(placed),solver_result=solver_result,
-                topology_family=variant.get("topology_family"),status="pending_opening_validation",checks={},metrics={}))
+                auto_added_rooms=deepcopy(added),topology_family=variant.get("topology_family"),status="pending_opening_validation",checks={},metrics={}))
             attempt["candidate_ids"].append(cid)
         if attempt["candidate_ids"]: attempt["candidate_id"]=attempt["candidate_ids"][0]
         else: attempt["status"]="duplicate_geometry"
     return dict(candidates=candidates,attempts=attempts,stop_reason=stop,
                 time_budget_exceeded=monotonic()>deadline,search_exhaustive=False,
-                schedule_changed=False,selected=None,construction_approval=False)
+                schedule_changed=any(c.get("auto_added_rooms") for c in candidates),selected=None,construction_approval=False)
