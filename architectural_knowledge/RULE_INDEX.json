@@ -33,5 +33,50 @@
     "rule_id": "QA-002",
     "path": "rules/planning_rules.json",
     "enabled": false
+  },
+  {
+    "rule_id": "NEU-001",
+    "path": "rules/neufert_reference_rules.json",
+    "enabled": false
+  },
+  {
+    "rule_id": "NEU-002",
+    "path": "rules/neufert_reference_rules.json",
+    "enabled": false
+  },
+  {
+    "rule_id": "NEU-003",
+    "path": "rules/neufert_reference_rules.json",
+    "enabled": false
+  },
+  {
+    "rule_id": "NEU-004",
+    "path": "rules/neufert_reference_rules.json",
+    "enabled": false
+  },
+  {
+    "rule_id": "NEU-005",
+    "path": "rules/neufert_reference_rules.json",
+    "enabled": false
+  },
+  {
+    "rule_id": "NEU-006",
+    "path": "rules/neufert_reference_rules.json",
+    "enabled": false
+  },
+  {
+    "rule_id": "NEU-007",
+    "path": "rules/neufert_reference_rules.json",
+    "enabled": false
+  },
+  {
+    "rule_id": "NEU-008",
+    "path": "rules/neufert_reference_rules.json",
+    "enabled": false
+  },
+  {
+    "rule_id": "NEU-009",
+    "path": "rules/neufert_reference_rules.json",
+    "enabled": false
   }
 ]
