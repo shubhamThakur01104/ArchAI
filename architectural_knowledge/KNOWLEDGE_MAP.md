@@ -1,0 +1,13 @@
+# Architectural Knowledge Base V1
+
+Read SOURCE_REGISTRY.json for provenance and RULE_INDEX.json for canonical rule IDs.
+
+- circulation: `circulation/principles.md`
+- dimensional_standards: `dimensional_standards/principles.md`
+- planning_methodology: `planning_methodology/principles.md`
+- quality_evaluation: `quality_evaluation/principles.md`
+- spatial_organization: `spatial_organization/principles.md`
+
+Machine-readable proposals: `rules/planning_rules.json`. All rules disabled until reviewed and integrated.
+
+Pending: lighting/ventilation, walls/openings, regulations, Vastu, reference layouts.
