@@ -21,6 +21,7 @@ def swing_polygons(opening):
     j=min(.08,w/10); double=opening.get('style','single')=='double'
     r=(w-2*j)/(2 if double else 1); y=t if swing==1 else 0
     leaves=[(j,0 if swing==1 else -pi/2)]
+    if not double and opening.get('hinge','left')=='right': leaves=[(w-j,pi/2 if swing==1 else pi)]
     if double: leaves.append((w-j,pi/2 if swing==1 else pi))
     result=[]
     n=32; step=pi/(2*n)
