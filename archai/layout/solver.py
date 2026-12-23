@@ -369,7 +369,7 @@ class LayoutSolver:
                         raise ValueError('; '.join(entrance_errors))
                     if require_window_hosts:
                         from .window_placement import place_windows
-                        place_windows(placed_rooms, walls, inputs['window_requests'],
+                        window_specs = place_windows(placed_rooms, walls, inputs['window_requests'],
                                       existing_openings=doors+[entrance], blocked_sides=blocked_window_sides)
                 except ValueError as exc:
                     adjacency_validation['passed'] = False
@@ -487,7 +487,31 @@ class LayoutSolver:
                         'passage_ft': 2.5,
                         'stage': 'initial_door_geometry',
                     }
-                rank = (functional_score, furniture_cost, round(enclosed_void, 6), privacy_exposure, -dining_preference,
+                # NEU-009: rank actual exterior opening exposure, not merely
+                # room adjacency. Unknown climate and opening heights remain
+                # unverified; do not activate conditional NBC area thresholds.
+                ventilation_cost = (0, 0)
+                if require_window_hosts:
+                    from .ventilation_analysis import assess_ventilation
+                    opening_geometry = cut_openings(walls, doors + [entrance] + window_specs)
+                    ventilation = assess_ventilation(
+                        placed_rooms, opening_geometry['openings'],
+                        blocked_sides=blocked_window_sides)
+                    required = set(inputs['window_requests'])
+                    screened = [v for v in ventilation['rooms'] if v['room_id'] in required]
+                    missing = sorted(required - {v['room_id'] for v in screened
+                                                  if v['available_window_sides']})
+                    habitable = {r['id'] for r in placed_rooms
+                                 if any(t in canonical(r['type']) for t in ('bed', 'living', 'dining'))}
+                    cross = sorted(v['room_id'] for v in screened
+                                   if v['room_id'] in habitable and v['cross_ventilation_potential'])
+                    ventilation_cost = (len(missing), -len(cross))
+                    candidate_results[-1]['ventilation_screening'] = {
+                        'NEU-009_missing_exposed_window_rooms': missing,
+                        'NEU-009_cross_ventilation_potential_rooms': cross,
+                        'assessment': ventilation,
+                    }
+                rank = (functional_score, furniture_cost, ventilation_cost, round(enclosed_void, 6), privacy_exposure, -dining_preference,
                         circulation_cost, round(circulation_fraction, 6), round(bounding_unused, 6),
                         round(exterior_perimeter, 6), (x1-x0)+(z1-z0))
                 candidate_results[-1]['enclosed_void_proxy_ft2'] = enclosed_void
