@@ -461,3 +461,6 @@ Latest user-reported CASE A execution succeeded and generated DXF, but appropria
 
 ## Architectural knowledge integration — static audit
 Current 33-rule reference catalog consolidated, inactive. See architectural_knowledge/CONSOLIDATION.md and CODE_AUDIT.md for production/opt-in trace, incompatible rule contracts, compactness ranking and implementation gates. Phase 3 scoped static audit closed; baseline runtime and LibreCAD verification pending. No Python changes. Next: bounded Phase 4 integration design and fixed 30x40 benchmark; other domains frozen.
+
+## Phase 4.1 — implementation started
+Added archai/homeai/reference_rule_adapter.py and wired optional reference_selections into tools/intelligent_planning_session.py prepare. Six explicit NBC-002/003 area cases only; jurisdiction and applicability confirmation required, one use case per matching room type, SI-to-ft² conversion, existing approval snapshot preserved. No automatic activation, no claim of full clause compliance. Mixed same-type use cases, width, ventilation, other reference rules, production integration and runtime tests remain pending. Next: focused adapter/session verification, baseline DXF and bounded topology diversity. No service-domain changes.
