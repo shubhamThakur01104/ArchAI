@@ -22,3 +22,6 @@ Pending: lighting/ventilation, walls/openings, regulations, Vastu, reference lay
 ## Ching spatial organization and circulation
 - `spatial_organization/ching_patterns.md`
 - `rules/ching_reference_rules.json` (inactive)
+
+## Alexander pattern backlog
+- `spatial_organization/alexander_pattern_backlog.md`: navigation leads only; full-text verification pending; no active or registered rules.
