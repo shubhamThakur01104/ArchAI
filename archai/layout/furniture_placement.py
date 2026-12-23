@@ -74,7 +74,16 @@ def place_furniture(rooms, requests, *, openings=(), clearance_ft=0.5, grid_ft=0
                         xs_intervals.append(model.NewOptionalIntervalVar(x0,x1-x0,x1,p,'x'))
                         zs_intervals.append(model.NewOptionalIntervalVar(z0,z1-z0,z1,p,'z'))
                         gap=min(x-a,z-b,A-x-u,B-z-v)
-                        cost=max(0,round(gap*100))
+                        # Adapt the wall-furniture relationship from Infinigen
+                        # home.py (BSD-3-Clause, Princeton University), without
+                        # importing its Blender constraint runtime. Prefer the
+                        # back edge of sanitary fixtures near a wall, rather
+                        # than rewarding any arbitrary edge equally.
+                        if f['kind'] in ('toilet','basin'):
+                            back_gap=(z-b) if rot==0 else (A-x-u)
+                            cost=max(0,round(back_gap*100))
+                        else:
+                            cost=max(0,round(gap*100))
                         penalties.append(cost*p)
                         options.append((p,dict(id=f['id'],room_id=rid,bounds=bounds,
                             symbol=dict(origin=(x,z) if rot==0 else (x+u,z),width=w,length=l,rotation=rot,kind=f['kind']))))
