@@ -50,6 +50,7 @@ def place_furniture(rooms, requests, *, openings=(), clearance_ft=0.5, grid_ft=0
         a,b,A,B=rects[rid]
         model=cp_model.CpModel()
         choices=[]; xs_intervals=[]; zs_intervals=[]; penalties=[]
+        access_zones=[]
         # Integer interval coordinates conservatively enclose the actual
         # candidate rectangles plus the required inter-object clearance.
         scale=10000
@@ -70,7 +71,15 @@ def place_furniture(rooms, requests, *, openings=(), clearance_ft=0.5, grid_ft=0
                         if any(overlaps(box(*bounds),p) for p in swept): continue
                         if len(options)>=20000:
                             raise ValueError('Furniture candidate limit exceeded')
+                        # Conceptual front-use zones, not statutory minima.
+                        # Local +z is the front for toilet/basin symbols.
+                        depth={'toilet':2.0,'basin':1.5}.get(f['kind'])
+                        access=None
+                        if depth is not None:
+                            access=(x,z+v,x+u,z+v+depth) if rot==0 else (x-depth,z,x,z+v)
+                            if access[0]<a-1e-8 or access[1]<b-1e-8 or access[2]>A+1e-8 or access[3]>B+1e-8: continue
                         p=model.NewBoolVar('candidate')
+                        access_zones.append((f['id'],p,bounds,access))
                         x0=floor((x-a)*scale+1e-7); x1=ceil((x+u+clearance_ft-a)*scale-1e-7)
                         z0=floor((z-b)*scale+1e-7); z1=ceil((z+v+clearance_ft-b)*scale-1e-7)
                         xs_intervals.append(model.NewOptionalIntervalVar(x0,x1-x0,x1,p,'x'))
@@ -93,6 +102,14 @@ def place_furniture(rooms, requests, *, openings=(), clearance_ft=0.5, grid_ft=0
             model.AddExactlyOne([p for p,_ in options]+[missing])
             choices.append((f['id'],options,missing))
         model.AddNoOverlap2D(xs_intervals,zs_intervals)
+        # Use zones may share free floor but cannot contain another fixture.
+        if any(zone is not None for _,_,_,zone in access_zones):
+            for i,(fid,p,bounds,zone) in enumerate(access_zones):
+                for other,q,other_bounds,other_zone in access_zones[:i]:
+                    if fid==other: continue
+                    if ((zone is not None and intersection(zone,other_bounds))
+                        or (other_zone is not None and intersection(other_zone,bounds))):
+                        model.AddBoolOr([p.Not(),q.Not()])
         # Completeness dominates the sum of all wall-alignment preferences.
         weight=1+sum(max(0,round(max(A-a,B-b)*100)) for _ in items)
         model.Minimize(weight*sum(m for _,_,m in choices)+sum(penalties))
