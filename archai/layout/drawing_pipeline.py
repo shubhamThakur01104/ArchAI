@@ -35,7 +35,7 @@ def _optimize_door_specs(walls, specs):
         length = max(X-x, Z-z)
         width = original['width_ft']
         offsets = sorted({original['offset_ft'], .5, length-width-.5,
-                          (length-width)/2})
+                          (length-width)/2} | { .5 + i * .25 for i in range(max(0, int((length-width-1)*4)+1)) })
         for offset in offsets:
             if offset < .5-1e-7 or offset+width > length-.5+1e-7:
                 continue
