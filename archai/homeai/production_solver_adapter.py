@@ -6,7 +6,7 @@ from .solver_constraints import compile_constraints
 
 def solve_program(rooms, requirements, *, plot_width, plot_length, allowed_bounds,
                   entry_room_id, entrance_boundary, required_adjacencies=(),
-                  forbidden_adjacencies=(), max_time_seconds=10, conceptual_design_mode=False, portfolio_limit=1, require_window_hosts=False, blocked_window_sides=(), auto_corridor=False):
+                  forbidden_adjacencies=(), max_time_seconds=10, conceptual_design_mode=False, portfolio_limit=1, require_window_hosts=False, blocked_window_sides=(), auto_corridor=True):
     """Only supported fixed-schedule constraints are translated.
     Direct access is not equivalent to adjacency; unsupported hard access
     constraints block solving until the opening adapter is available.
