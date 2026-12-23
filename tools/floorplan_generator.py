@@ -492,7 +492,8 @@ def generate_floorplan(
             stage = Path(staging)
             drawing = build_drawing(
                 validated_plot_width, validated_plot_length, placed_rooms, stage,
-                allowed_bounds=envelope, site_polygon=site_polygon, blocked_window_sides=blocked_window_sides, opening_details=opening_details, **inputs)
+                allowed_bounds=envelope, site_polygon=site_polygon, blocked_window_sides=blocked_window_sides, opening_details=opening_details,
+                optimization_reuse=result.get('_drawing_reuse'), **inputs)
             if not (stage / "floorplan.dxf").is_file():
                 raise ValueError("DXF export failed")
             sequence = _next_sequence(output_dir)
