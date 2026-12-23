@@ -1,0 +1,114 @@
+[
+  {
+    "rule_id": "PLN-001",
+    "category": "planning_methodology",
+    "title": "Normalize requirements before geometry",
+    "source": {
+      "id": "KARLEN",
+      "printed_pages": "3–8"
+    },
+    "principle": "Build a design brief and criteria matrix; identify unknowns and conflicting requirements.",
+    "proposed_stage": "requirements_analysis",
+    "proposed_check": "Check required inputs and unresolved conflicts before candidate generation.",
+    "status": "source_reviewed_implementation_pending",
+    "enabled": false,
+    "priority": "design_guidance",
+    "parameters": {}
+  },
+  {
+    "rule_id": "PLN-002",
+    "category": "spatial_organization",
+    "title": "Generate relationship and block alternatives",
+    "source": {
+      "id": "KARLEN",
+      "printed_pages": "36–37"
+    },
+    "principle": "Explore different spatial arrangements before choosing a few promising candidates.",
+    "proposed_stage": "topology_generation",
+    "proposed_check": "Record distinct candidate adjacency graphs and selection rationale.",
+    "status": "source_reviewed_implementation_pending",
+    "enabled": false,
+    "priority": "design_guidance",
+    "parameters": {}
+  },
+  {
+    "rule_id": "PLN-003",
+    "category": "spatial_organization",
+    "title": "Evaluate zoning and environmental needs",
+    "source": {
+      "id": "KARLEN",
+      "printed_pages": "6–7"
+    },
+    "principle": "Identify public/private groups, functional relationships, and needs for light and air.",
+    "proposed_stage": "topology_generation",
+    "proposed_check": "Record zone assignment and exterior exposure needs for each room.",
+    "status": "source_reviewed_implementation_pending",
+    "enabled": false,
+    "priority": "design_guidance",
+    "parameters": {}
+  },
+  {
+    "rule_id": "CIR-001",
+    "category": "circulation",
+    "title": "Evaluate usable circulation",
+    "source": {
+      "id": "KARLEN",
+      "printed_pages": "82"
+    },
+    "principle": "Reserve movement space early and avoid unnecessary corridor extensions.",
+    "proposed_stage": "layout_validation",
+    "proposed_check": "Measure circulation area and verify actual paths; no universal percentage threshold.",
+    "status": "source_reviewed_implementation_pending",
+    "enabled": false,
+    "priority": "design_guidance",
+    "parameters": {}
+  },
+  {
+    "rule_id": "DIM-001",
+    "category": "dimensional_standards",
+    "title": "Check furniture fit early",
+    "source": {
+      "id": "KARLEN",
+      "printed_pages": "82"
+    },
+    "principle": "Test basic furniture and equipment arrangements while room geometry is still adjustable.",
+    "proposed_stage": "layout_validation",
+    "proposed_check": "Check footprints, access clearances and door conflicts using separately verified dimensions.",
+    "status": "source_reviewed_implementation_pending",
+    "enabled": false,
+    "priority": "design_guidance",
+    "parameters": {}
+  },
+  {
+    "rule_id": "QA-001",
+    "category": "quality_evaluation",
+    "title": "Review candidates against the brief",
+    "source": {
+      "id": "KARLEN",
+      "printed_pages": "37"
+    },
+    "principle": "Compare functional relationships, movement, privacy, windows and furniture fit before refinement.",
+    "proposed_stage": "candidate_ranking",
+    "proposed_check": "Report per-criterion results; weights remain unset.",
+    "status": "source_reviewed_implementation_pending",
+    "enabled": false,
+    "priority": "design_guidance",
+    "parameters": {}
+  },
+  {
+    "rule_id": "QA-002",
+    "category": "quality_evaluation",
+    "title": "Refine before final drafting",
+    "source": {
+      "id": "KARLEN",
+      "printed_pages": "100"
+    },
+    "principle": "Revisit door positions and small partition adjustments to improve usability.",
+    "proposed_stage": "layout_refinement",
+    "proposed_check": "Revalidate geometry and access after each accepted change.",
+    "status": "source_reviewed_implementation_pending",
+    "enabled": false,
+    "priority": "design_guidance",
+    "parameters": {}
+  }
+]
