@@ -367,7 +367,23 @@ def generate_approved_floorplan(project_id: str, snapshot_id: str | None = None)
         # Consume before execution; no automatic retry after failure.
         projects._write(projects._folder(project_id), dict(kind="mcp_consumed", digest=state["review_digest"]))
         from tools.floorplan_generator import generate_floorplan
-        result = generate_floorplan(**state["request"])
+        request = dict(state["request"])
+        context = state["context"]
+        preference = context.get("vastu")
+        if isinstance(preference, str) and preference.lower() in ("off", "preferred", "strict"):
+            request["vastu_mode"] = preference.lower()
+        result = generate_floorplan(**request)
+        if result.get("success"):
+            from archai.homeai.client_planning import assess_client_program
+            planning = assess_client_program(result.get("rooms", []), context)
+            result["client_requirement_review"] = dict(
+                conflicts=planning["conflicts"], questions=planning["questions"],
+                parking_requested=context.get("parking"), parking_verified=False,
+                client_brief_verified=False,
+                requires_review=True)
+            if planning["conflicts"]:
+                result["status"] = "requirements_review_required"
+                result["success"] = False
         projects.record_generation("generate_floorplan", state["request"], result)
         return dict(result, construction_approval=False, visual_verified=False)
 
