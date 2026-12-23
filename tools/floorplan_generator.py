@@ -316,9 +316,9 @@ def generate_floorplan(
             return _error_result("error", str(exc), start_time)
 
     # ---- Solve layout ----
-    solver = LayoutSolver(max_workers=1, max_time_seconds=30.0)
+    from archai.homeai.production_solver_adapter import solve_architectural_layout
     try:
-        result = solver.solve_with_adjacencies(
+        result = solve_architectural_layout(
             validated_plot_width,
             validated_plot_length,
             validated_rooms,
