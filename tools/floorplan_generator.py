@@ -518,6 +518,13 @@ def generate_floorplan(
     dxf_path = result_dir / f"{folder_name}.dxf"
     dxf_success = dxf_path.is_file()
 
+    # Preserve editable diagnostic output, but distinguish export from design acceptance.
+    failed_rules = drawing.get("architectural_rules", {}).get("failed", [])
+    circulation = drawing.get("circulation", {})
+    architectural_valid = not (failed_rules or drawing.get("collisions") or
+                               circulation.get("unreachable_rooms"))
+    design_status = "solved" if architectural_valid else "architectural_review_required"
+
     # Save JSON
     json_data = {
         "plot": {"width": validated_plot_width, "length": validated_plot_length},
@@ -527,7 +534,9 @@ def generate_floorplan(
         "validation": validation_result,
         "adjacency_validation": adjacency_validation,
         "solve_time_seconds": round(time.time() - start_time, 3),
-        "status": "solved",
+        "status": design_status,
+        "architectural_valid": architectural_valid,
+        "failed_architectural_rules": failed_rules,
         "conceptual_warnings": conceptual_warnings,
         "conceptual_mode": conceptual_design_mode,
     }
@@ -543,7 +552,8 @@ def generate_floorplan(
     json_path.write_text(json.dumps(json_data, indent=2), encoding='utf-8')
 
     return {
-        "success": True,
+        "success": architectural_valid,
+        "dxf_generated": dxf_success,
         "survey_plot": site_polygon.describe() if site_polygon is not None else None,
         "site_grid": site_grid,
         "vastu": vastu,
