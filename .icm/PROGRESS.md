@@ -57,14 +57,14 @@ Comprehensive QA audit performed. Five bugs identified (BUG-001 P0 through BUG-0
 ## Verification (informational)
 
 - Historical: 64/64 tests across 4 suites (2026-12-17); 9/9 layout; 16/16 adjacency; 5 agent tests. These are historical results, not a current verification run. Re-run `python -m pytest tests/ -v` only when code changes are made.
-- **2026-12-23 master HEAD e22600e verification:**
+- **2026-12-23 master HEAD 9a8791b verification (joint door/furniture optimization):**
   - Regression tests: 12/12 passed
-  - Door optimization: 10 attempts, best score [1, 1, 2], 1 collision remaining (main_entrance vs door_001)
-  - Furniture optimization: 10 attempts, best score [1, 1, 2], 2 unplaced items (master_bath_f2, common_bath_f2)
-  - Unreachable rooms: master_bath (door_006 accessible but room not reachable from entrance)
-  - Floorplan API: success — valid DXF generated
-  - DXF path: `output/559_2BHK_30x40_West/559_2BHK_30x40_West.dxf`
-  - ARC-010 fails: door collision + unreachable master_bath
+  - Joint optimization: 12 attempts, best score [1, 0, 2], 0 door collisions remaining (improved from 1)
+  - Unreachable rooms: master_bath (door_006 accessible but room not reachable from entrance — private-room transit rejection)
+  - Floorplan API: architectural_valid=false, status=architectural_review_required, dxf_generated=true
+  - DXF path: `output/560_2BHK_30x40_West/560_2BHK_30x40_West.dxf`
+  - ARC-010 fails: unreachable master_bath (door collision resolved)
+  - Unplaced furniture: 2 items (master_bath_f2, common_bath_f2)
   - Furniture geometry audit: pass (11 items checked, 0.5ft clearance)
   - Geometry audit: room_wall_geometry pass, opening_clearance pass, wall_material_and_partitions pass
 
@@ -75,6 +75,7 @@ Comprehensive QA audit performed. Five bugs identified (BUG-001 P0 through BUG-0
 | Date | Task | Outcome |
 |------|------|---------|
 | 2026-12-23 | Master HEAD verification (e22600e) | Regression tests: 12/12 passed. 559_2BHK regenerated. Door optimization: 10 attempts, 1 collision (main_entrance vs door_001). Furniture: 10 attempts, 2 unplaced. Unreachable: master_bath. DXF: output/559_2BHK_30x40_West/559_2BHK_30x40_West.dxf. ARC-010 fails. |
+| 2026-12-23 | Joint optimization verification (9a8791b) | Regenerated 2BHK benchmark on master HEAD 9a8791b. Joint optimization: 12 attempts, initial score [1,1,3] → final [1,0,2]. Door collisions: 1→0 (improved). Unreachable: master_bath (persistent). Unplaced: 2 items. DXF: output/560_2BHK_30x40_West/560_2BHK_30x40_West.dxf. ARC-010 fails (unreachable master_bath only). |
 | 2026-12-23 | Consultation and end-to-end testing | Completed all 7 consultation test cases (A-G) and generated 2BHK layout. Report: `output/qa/CONSULTATION_TEST_REPORT.md`. Regression suite: 177 passed, 5 failed (pre-existing BUG-001 through BUG-005). DXF generated: `output/559_2BHK_30x40_West/559_2BHK_30x40_West.dxf` (conceptual mode). Core solver bugs confirmed as blockers for reliable full 2BHK generation. |
 | 2026-12-17 | ICM workspace setup | 8 ICM files, 38/38 tests pass |
 | 2026-12-17 | Phase 3.2 Adjacency Constraints | 64/64 tests pass, features verified |
