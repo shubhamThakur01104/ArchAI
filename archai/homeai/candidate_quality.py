@@ -10,12 +10,12 @@ def evaluate_candidate_quality(rooms, cut, intent, connections, *, blocked_sides
     privacy_errors = validate_access_graph(rooms, connections, intent["entrance_room"], intent["ensuite_owners"])
     ventilation = assess_ventilation(rooms, cut["openings"], blocked_sides=blocked_sides)
     unreachable, collisions, unplaced = furniture["score"]
+    requested = len(intent["furniture_requests"])
     checks = {
         "privacy": "fail" if privacy_errors else "pass",
-        "furniture_fit": "fail" if unplaced or collisions or audit["issues"] else "pass" if audit["status"] == "pass" else "unknown",
+        "furniture_fit": "fail" if unplaced or collisions or audit["issues"] else "pass" if audit["status"] == "pass" or not requested else "unknown",
         "usable_circulation": "fail" if unreachable else "pass",
     }
-    requested = len(intent["furniture_requests"])
     metrics = {
         "furniture": (requested-unplaced)/requested if requested else None,
         "privacy": 0.0 if privacy_errors else 1.0,
