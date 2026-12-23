@@ -68,6 +68,22 @@ Comprehensive QA audit performed. Five bugs identified (BUG-001 P0 through BUG-0
   - Furniture geometry audit: pass (11 items checked, 0.5ft clearance)
   - Geometry audit: room_wall_geometry pass, opening_clearance pass, wall_material_and_partitions pass
 
+- **2026-12-23 master HEAD bf9a88c verification (OR-Tools CP-SAT migration):**
+  - OR-Tools imports & CP-SAT API: PASS (ortools 10.0.0rc1, snake_case API confirmed)
+  - Old greedy/permutation/heuristic implementations: RETIRED (commits 91852e6, 4f4ab28, efcba7b)
+  - Benchmark regeneration: 562_2BHK_30x40_West generated successfully
+  - Furniture containment & overlap: PASS (11 placed, 0.5ft clearance, geometry_audit pass)
+  - Door swing collisions: PASS (0 collisions, CP-SAT reserves swing bounds)
+  - Continuous 2.5ft circulation: PASS (0 unreachable rooms, all doorways connected)
+  - Master bedroom → attached bath accessibility: PASS (door_006 connects, ARC-003 passes)
+  - Missing furniture: 2 items unplaced (master_bath_f0 toilet, common_bath_f2 shower) — rooms below minimums
+  - Architectural acceptance: architectural_valid=false (blocked by unplaced furniture), ARC-010 now PASS
+  - Solver execution: 73.02s total, 4.01 MB peak memory
+  - Invalid arrangements blocked: PASS (unplaced furniture → architectural_valid=false)
+  - DXF path: `output/562_2BHK_30x40_West/562_2BHK_30x40_West.dxf`
+  - JSON path: `output/562_2BHK_30x40_West/562_2BHK_30x40_West.json`
+  - QA report: `output/qa/ORTOOLS_MIGRATION_REPORT.md`
+
 ---
 
 ## Historical Completion Log
