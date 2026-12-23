@@ -60,7 +60,7 @@ def _optimize_joint(rooms, walls, specs, requests, *, max_attempts, passage_ft, 
                 if ((abs(X-a)<1e-8 or abs(x-A)<1e-8) and min(Z,B)>max(z,b)
                     or (abs(Z-b)<1e-8 or abs(z-B)<1e-8) and min(X,A)>max(x,a)):
                     incident.add(o['id'])
-        changed_affected=[]; moved_affected=[]
+        changed_affected=[]; moved_affected=[]; meaningful_offsets=[]
         for spec in specs:
             x,z,X,Z=targets[spec['wall_id']]['bounds']
             limit=max(X-x,Z-z)-spec['width_ft']-.5
@@ -87,6 +87,8 @@ def _optimize_joint(rooms, walls, specs, requests, *, max_attempts, passage_ft, 
                             changed_affected.append(p)
                         if abs(offset-spec['offset_ft'])>1e-8:
                             moved_affected.append(p)
+                            if abs(offset-spec["offset_ft"])>=1.0 or abs(offset-.5)<1e-8 or abs(offset-limit)<1e-8:
+                                meaningful_offsets.append(p)
                     inward_penalty=0
                     for room in rooms:
                         if room.get('type','').lower() not in ('bedroom','master_bedroom','kitchen','bathroom','toilet','washroom','attached_bathroom','common_bathroom') and not any(f['room_id']==room['id'] and f['kind'] in ('toilet','basin','shower') for f in requests): continue
@@ -118,7 +120,7 @@ def _optimize_joint(rooms, walls, specs, requests, *, max_attempts, passage_ft, 
         # Reserve the first search for a meaningful affected-door offset change.
         if moved_affected:
             move_first = model.new_bool_var('move_first')
-            model.add_bool_or(moved_affected).only_enforce_if(move_first)
+            model.add_bool_or(meaningful_offsets or moved_affected).only_enforce_if(move_first)
             model.add_assumption(move_first)
         deadline=monotonic()+30
         for _ in range(max_attempts-1):
