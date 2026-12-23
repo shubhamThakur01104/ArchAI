@@ -477,6 +477,23 @@ def generate_topology_candidates(
         ])
         candidates.append(("entry_foyer_to_lobby_to_living", dedupe_edges(changed_entry)))
 
+    # NEU-008 (Neufert, printed p.66): prefer direct dining access to
+    # kitchen or pantry. Rank existing alternatives before geometry search;
+    # never manufacture a mandatory adjacency or override user constraints.
+    dining_ids = set(choose_all_by_type(rooms, "dining_room", "dining_area", "dining"))
+    service_ids = set(choose_all_by_type(rooms, "kitchen", "open_kitchen", "pantry"))
+
+    def dining_access_score(edges):
+        return sum(any(
+            item.intent in {"direct_door", "open_flow"}
+            and ((item.source == dining and item.target in service_ids)
+                 or (item.target == dining and item.source in service_ids))
+            for item in edges) for dining in dining_ids)
+
+    if dining_ids and service_ids:
+        candidates.sort(key=lambda item: -dining_access_score(
+            _enforce_exclusive_ownership(required + preferred + item[1], rooms, contract)))
+
     materialized: List[TopologyCandidate] = []
     seen = set()
     for name, edges in candidates:
@@ -495,6 +512,8 @@ def generate_topology_candidates(
         materialized.append(_materialize(TopologyCandidate(
             name, copy.deepcopy(rooms), combined,
             topology_family=family, candidate_id=candidate_id,
+            objectives={"NEU-008_dining_access": float(dining_access_score(combined))}
+            if dining_ids and service_ids else {},
         ), contract))
         if len(materialized) >= max(1, count):
             break
