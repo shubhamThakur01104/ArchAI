@@ -1,0 +1,668 @@
+{
+  "schema_version": 1,
+  "activation": "disabled",
+  "rules": [
+    {
+      "rule_id": "PLN-001",
+      "title": "Normalize requirements before geometry",
+      "category": "planning_methodology",
+      "source": {
+        "id": "KARLEN",
+        "printed_pages": "3–8"
+      },
+      "priority": "design_guidance",
+      "parameters": {},
+      "guidance": "Build a design brief and criteria matrix; identify unknowns and conflicting requirements.",
+      "check": "Check required inputs and unresolved conflicts before candidate generation.",
+      "applicability": null,
+      "stage": "requirements_analysis",
+      "source_status": "source_reviewed_implementation_pending",
+      "enabled": false,
+      "original_path": "rules/planning_rules.json"
+    },
+    {
+      "rule_id": "PLN-002",
+      "title": "Generate relationship and block alternatives",
+      "category": "spatial_organization",
+      "source": {
+        "id": "KARLEN",
+        "printed_pages": "36–37"
+      },
+      "priority": "design_guidance",
+      "parameters": {},
+      "guidance": "Explore different spatial arrangements before choosing a few promising candidates.",
+      "check": "Record distinct candidate adjacency graphs and selection rationale.",
+      "applicability": null,
+      "stage": "topology_generation",
+      "source_status": "source_reviewed_implementation_pending",
+      "enabled": false,
+      "original_path": "rules/planning_rules.json"
+    },
+    {
+      "rule_id": "PLN-003",
+      "title": "Evaluate zoning and environmental needs",
+      "category": "spatial_organization",
+      "source": {
+        "id": "KARLEN",
+        "printed_pages": "6–7"
+      },
+      "priority": "design_guidance",
+      "parameters": {},
+      "guidance": "Identify public/private groups, functional relationships, and needs for light and air.",
+      "check": "Record zone assignment and exterior exposure needs for each room.",
+      "applicability": null,
+      "stage": "topology_generation",
+      "source_status": "source_reviewed_implementation_pending",
+      "enabled": false,
+      "original_path": "rules/planning_rules.json"
+    },
+    {
+      "rule_id": "CIR-001",
+      "title": "Evaluate usable circulation",
+      "category": "circulation",
+      "source": {
+        "id": "KARLEN",
+        "printed_pages": "82"
+      },
+      "priority": "design_guidance",
+      "parameters": {},
+      "guidance": "Reserve movement space early and avoid unnecessary corridor extensions.",
+      "check": "Measure circulation area and verify actual paths; no universal percentage threshold.",
+      "applicability": null,
+      "stage": "layout_validation",
+      "source_status": "source_reviewed_implementation_pending",
+      "enabled": false,
+      "original_path": "rules/planning_rules.json"
+    },
+    {
+      "rule_id": "DIM-001",
+      "title": "Check furniture fit early",
+      "category": "dimensional_standards",
+      "source": {
+        "id": "KARLEN",
+        "printed_pages": "82"
+      },
+      "priority": "design_guidance",
+      "parameters": {},
+      "guidance": "Test basic furniture and equipment arrangements while room geometry is still adjustable.",
+      "check": "Check footprints, access clearances and door conflicts using separately verified dimensions.",
+      "applicability": null,
+      "stage": "layout_validation",
+      "source_status": "source_reviewed_implementation_pending",
+      "enabled": false,
+      "original_path": "rules/planning_rules.json"
+    },
+    {
+      "rule_id": "QA-001",
+      "title": "Review candidates against the brief",
+      "category": "quality_evaluation",
+      "source": {
+        "id": "KARLEN",
+        "printed_pages": "37"
+      },
+      "priority": "design_guidance",
+      "parameters": {},
+      "guidance": "Compare functional relationships, movement, privacy, windows and furniture fit before refinement.",
+      "check": "Report per-criterion results; weights remain unset.",
+      "applicability": null,
+      "stage": "candidate_ranking",
+      "source_status": "source_reviewed_implementation_pending",
+      "enabled": false,
+      "original_path": "rules/planning_rules.json"
+    },
+    {
+      "rule_id": "QA-002",
+      "title": "Refine before final drafting",
+      "category": "quality_evaluation",
+      "source": {
+        "id": "KARLEN",
+        "printed_pages": "100"
+      },
+      "priority": "design_guidance",
+      "parameters": {},
+      "guidance": "Revisit door positions and small partition adjustments to improve usability.",
+      "check": "Revalidate geometry and access after each accepted change.",
+      "applicability": null,
+      "stage": "layout_refinement",
+      "source_status": "source_reviewed_implementation_pending",
+      "enabled": false,
+      "original_path": "rules/planning_rules.json"
+    },
+    {
+      "rule_id": "NEU-001",
+      "title": "Bedmaking clearance beside bed",
+      "category": "bedroom",
+      "source": {
+        "id": "NEUFERT",
+        "printed_page": 70
+      },
+      "priority": "design_guidance",
+      "parameters": {
+        "minimum_mm": 400,
+        "preferred_mm": 700
+      },
+      "guidance": null,
+      "check": "Check accessible bed side; not a universal passage width.",
+      "applicability": null,
+      "stage": null,
+      "source_status": "reference_guidance_pending_review",
+      "enabled": false,
+      "original_path": "rules/neufert_reference_rules.json"
+    },
+    {
+      "rule_id": "NEU-002",
+      "title": "Door and sleeping area conflict",
+      "category": "bedroom",
+      "source": {
+        "id": "NEUFERT",
+        "printed_page": 72
+      },
+      "priority": "design_guidance",
+      "parameters": {},
+      "guidance": null,
+      "check": "Check door swing and access to room.",
+      "applicability": null,
+      "stage": null,
+      "source_status": "reference_guidance_pending_review",
+      "enabled": false,
+      "original_path": "rules/neufert_reference_rules.json"
+    },
+    {
+      "rule_id": "NEU-003",
+      "title": "Work triangle perimeter",
+      "category": "kitchen",
+      "source": {
+        "id": "NEUFERT",
+        "printed_page": 55
+      },
+      "priority": "design_guidance",
+      "parameters": {
+        "reference_min_mm": 5500,
+        "reference_max_mm": 6000
+      },
+      "guidance": null,
+      "check": "Normal family kitchen reference; alternative layouts require review.",
+      "applicability": null,
+      "stage": null,
+      "source_status": "reference_guidance_pending_review",
+      "enabled": false,
+      "original_path": "rules/neufert_reference_rules.json"
+    },
+    {
+      "rule_id": "NEU-004",
+      "title": "Sink to cooker distance",
+      "category": "kitchen",
+      "source": {
+        "id": "NEUFERT",
+        "printed_page": 55
+      },
+      "priority": "design_guidance",
+      "parameters": {
+        "reference_max_mm": 1800
+      },
+      "guidance": null,
+      "check": "Check working arrangement; source does not prescribe software distance metric.",
+      "applicability": null,
+      "stage": null,
+      "source_status": "reference_guidance_pending_review",
+      "enabled": false,
+      "original_path": "rules/neufert_reference_rules.json"
+    },
+    {
+      "rule_id": "NEU-005",
+      "title": "Low-level cooker access",
+      "category": "kitchen",
+      "source": {
+        "id": "NEUFERT",
+        "printed_page": 55
+      },
+      "priority": "design_guidance",
+      "parameters": {
+        "reference_min_mm": 1200
+      },
+      "guidance": null,
+      "check": "Check clear space in front of appliance.",
+      "applicability": null,
+      "stage": null,
+      "source_status": "reference_guidance_pending_review",
+      "enabled": false,
+      "original_path": "rules/neufert_reference_rules.json"
+    },
+    {
+      "rule_id": "NEU-006",
+      "title": "USA worktop reference",
+      "category": "kitchen",
+      "source": {
+        "id": "NEUFERT",
+        "printed_page": 56
+      },
+      "priority": "design_guidance",
+      "parameters": {
+        "approx_depth_mm": 610,
+        "approx_height_mm": 914,
+        "opposing_base_cabinet_clearance_mm": 1020
+      },
+      "guidance": null,
+      "check": "USA reference only; not Indian code.",
+      "applicability": null,
+      "stage": null,
+      "source_status": "reference_guidance_pending_review",
+      "enabled": false,
+      "original_path": "rules/neufert_reference_rules.json"
+    },
+    {
+      "rule_id": "NEU-007",
+      "title": "Uninterrupted working sequence",
+      "category": "kitchen",
+      "source": {
+        "id": "NEUFERT",
+        "printed_page": 55
+      },
+      "priority": "design_guidance",
+      "parameters": {},
+      "guidance": null,
+      "check": "Check doors and through traffic against work zone.",
+      "applicability": null,
+      "stage": null,
+      "source_status": "reference_guidance_pending_review",
+      "enabled": false,
+      "original_path": "rules/neufert_reference_rules.json"
+    },
+    {
+      "rule_id": "NEU-008",
+      "title": "Direct kitchen or pantry access",
+      "category": "dining",
+      "source": {
+        "id": "NEUFERT",
+        "printed_page": 66
+      },
+      "priority": "design_guidance",
+      "parameters": {},
+      "guidance": null,
+      "check": "Evaluate functional connection, not mandatory shared wall.",
+      "applicability": null,
+      "stage": null,
+      "source_status": "reference_guidance_pending_review",
+      "enabled": false,
+      "original_path": "rules/neufert_reference_rules.json"
+    },
+    {
+      "rule_id": "NEU-009",
+      "title": "Climate-aware opening placement",
+      "category": "ventilation",
+      "source": {
+        "id": "NEUFERT",
+        "printed_page": 81
+      },
+      "priority": "design_guidance",
+      "parameters": {},
+      "guidance": null,
+      "check": "Require local wind/climate context; exterior window alone does not prove performance.",
+      "applicability": null,
+      "stage": null,
+      "source_status": "reference_guidance_pending_review",
+      "enabled": false,
+      "original_path": "rules/neufert_reference_rules.json"
+    },
+    {
+      "rule_id": "CHI-001",
+      "title": "Typed spatial relationships",
+      "category": "spatial_organization",
+      "source": {
+        "id": "CHING",
+        "printed_pages": "185, 190"
+      },
+      "priority": "design_guidance",
+      "parameters": {},
+      "guidance": "Distinguish adjacency, containment, overlapping functional zones and intermediary connections; do not permit overlapping enclosed room geometry.",
+      "check": "Represent shared boundary separately from access; containment/overlap only for explicitly modeled functional zones.",
+      "applicability": null,
+      "stage": null,
+      "source_status": "reference_guidance_pending_review",
+      "enabled": false,
+      "original_path": "rules/ching_reference_rules.json"
+    },
+    {
+      "rule_id": "CHI-002",
+      "title": "Centralized pattern",
+      "category": "spatial_organization",
+      "source": {
+        "id": "CHING",
+        "printed_pages": "195–196"
+      },
+      "priority": "design_guidance",
+      "parameters": {},
+      "guidance": "Explore a common hub with secondary spaces.",
+      "check": "Generate hub candidate if brief and envelope allow.",
+      "applicability": null,
+      "stage": null,
+      "source_status": "reference_guidance_pending_review",
+      "enabled": false,
+      "original_path": "rules/ching_reference_rules.json"
+    },
+    {
+      "rule_id": "CHI-003",
+      "title": "Linear pattern",
+      "category": "spatial_organization",
+      "source": {
+        "id": "CHING",
+        "printed_pages": "195"
+      },
+      "priority": "design_guidance",
+      "parameters": {},
+      "guidance": "Explore sequential spatial organization.",
+      "check": "Generate spine candidate without forcing private rooms to become transit.",
+      "applicability": null,
+      "stage": null,
+      "source_status": "reference_guidance_pending_review",
+      "enabled": false,
+      "original_path": "rules/ching_reference_rules.json"
+    },
+    {
+      "rule_id": "CHI-004",
+      "title": "Radial pattern",
+      "category": "spatial_organization",
+      "source": {
+        "id": "CHING",
+        "printed_pages": "195"
+      },
+      "priority": "design_guidance",
+      "parameters": {},
+      "guidance": "Explore branches from a common hub.",
+      "check": "Optional candidate family; defer if unsuitable for compact plots.",
+      "applicability": null,
+      "stage": null,
+      "source_status": "reference_guidance_pending_review",
+      "enabled": false,
+      "original_path": "rules/ching_reference_rules.json"
+    },
+    {
+      "rule_id": "CHI-005",
+      "title": "Clustered pattern",
+      "category": "spatial_organization",
+      "source": {
+        "id": "CHING",
+        "printed_pages": "194–195"
+      },
+      "priority": "design_guidance",
+      "parameters": {},
+      "guidance": "Group spaces by functional affinity.",
+      "check": "Generate public/private/service clusters using brief and project restrictions.",
+      "applicability": null,
+      "stage": null,
+      "source_status": "reference_guidance_pending_review",
+      "enabled": false,
+      "original_path": "rules/ching_reference_rules.json"
+    },
+    {
+      "rule_id": "CHI-006",
+      "title": "Grid pattern",
+      "category": "spatial_organization",
+      "source": {
+        "id": "CHING",
+        "printed_pages": "195"
+      },
+      "priority": "design_guidance",
+      "parameters": {},
+      "guidance": "Explore regular spatial alignment.",
+      "check": "Optional alignment heuristic, not structural design.",
+      "applicability": null,
+      "stage": null,
+      "source_status": "reference_guidance_pending_review",
+      "enabled": false,
+      "original_path": "rules/ching_reference_rules.json"
+    },
+    {
+      "rule_id": "CHI-007",
+      "title": "Path-space relationships",
+      "category": "circulation",
+      "source": {
+        "id": "CHING",
+        "printed_pages": "278"
+      },
+      "priority": "design_guidance",
+      "parameters": {},
+      "guidance": "Distinguish paths beside, through and ending at spaces.",
+      "check": "Classify graph paths and reject private through-traffic under project policy.",
+      "applicability": null,
+      "stage": null,
+      "source_status": "reference_guidance_pending_review",
+      "enabled": false,
+      "original_path": "rules/ching_reference_rules.json"
+    },
+    {
+      "rule_id": "CHI-008",
+      "title": "Usable movement spaces",
+      "category": "circulation",
+      "source": {
+        "id": "CHING",
+        "printed_pages": "282"
+      },
+      "priority": "design_guidance",
+      "parameters": {},
+      "guidance": "Movement areas must support their intended use, not merely connect rooms.",
+      "check": "Check actual clear paths and geometry; dimensions require separate standards.",
+      "applicability": null,
+      "stage": null,
+      "source_status": "reference_guidance_pending_review",
+      "enabled": false,
+      "original_path": "rules/ching_reference_rules.json"
+    },
+    {
+      "rule_id": "CHI-009",
+      "title": "Site and privacy response",
+      "category": "spatial_organization",
+      "source": {
+        "id": "CHING",
+        "printed_pages": "194–197"
+      },
+      "priority": "design_guidance",
+      "parameters": {},
+      "guidance": "Consider exposure, privacy, accessibility and site conditions when selecting organization.",
+      "check": "Evaluate road-facing entry, exterior exposure and functional grouping; no assumed orientation.",
+      "applicability": null,
+      "stage": null,
+      "source_status": "reference_guidance_pending_review",
+      "enabled": false,
+      "original_path": "rules/ching_reference_rules.json"
+    },
+    {
+      "rule_id": "NBC-001",
+      "title": "Habitable room size",
+      "category": "regulations",
+      "source": {
+        "id": "NBC3",
+        "edition": 2016,
+        "clause": "12.2.2",
+        "printed_pages": "43–44"
+      },
+      "priority": "conditional_regulatory_reference",
+      "parameters": {
+        "single_area_m2": 9.5,
+        "single_width_m": 2.4,
+        "two_room_areas_m2": [
+          9.5,
+          7.5
+        ],
+        "two_room_width_reference_m": 2.1
+      },
+      "guidance": null,
+      "check": null,
+      "applicability": "Two-room width interpretation and multi-room applicability pending.",
+      "stage": null,
+      "source_status": "regulatory_reference_local_adoption_pending",
+      "enabled": false,
+      "original_path": "rules/nbc3_reference_rules.json"
+    },
+    {
+      "rule_id": "NBC-002",
+      "title": "Kitchen size",
+      "category": "regulations",
+      "source": {
+        "id": "NBC3",
+        "edition": 2016,
+        "clause": "12.3.2",
+        "printed_pages": "44"
+      },
+      "priority": "conditional_regulatory_reference",
+      "parameters": {
+        "separate_dining_area_m2": 5,
+        "width_m": 1.8,
+        "separate_store_area_m2": 4.5,
+        "combined_dining_area_m2": 7.5,
+        "combined_width_m": 2.1
+      },
+      "guidance": null,
+      "check": null,
+      "applicability": "Select by actual kitchen use.",
+      "stage": null,
+      "source_status": "regulatory_reference_local_adoption_pending",
+      "enabled": false,
+      "original_path": "rules/nbc3_reference_rules.json"
+    },
+    {
+      "rule_id": "NBC-003",
+      "title": "Sanitary room size",
+      "category": "regulations",
+      "source": {
+        "id": "NBC3",
+        "edition": 2016,
+        "clause": "12.4.2",
+        "printed_pages": "44"
+      },
+      "priority": "conditional_regulatory_reference",
+      "parameters": {
+        "bath_area_m2": 1.8,
+        "bath_width_m": 1.2,
+        "wc_area_m2": 1.1,
+        "wc_width_m": 0.9,
+        "combined_area_m2": 2.8,
+        "combined_width_m": 1.2
+      },
+      "guidance": null,
+      "check": null,
+      "applicability": "Classify fixture use.",
+      "stage": null,
+      "source_status": "regulatory_reference_local_adoption_pending",
+      "enabled": false,
+      "original_path": "rules/nbc3_reference_rules.json"
+    },
+    {
+      "rule_id": "NBC-004",
+      "title": "No direct WC to cooking opening",
+      "category": "regulations",
+      "source": {
+        "id": "NBC3",
+        "edition": 2016,
+        "clause": "12.4.4",
+        "printed_pages": "44"
+      },
+      "priority": "conditional_regulatory_reference",
+      "parameters": {},
+      "guidance": null,
+      "check": null,
+      "applicability": "Check doors, windows and other openings; shared wall alone is not prohibited by this clause.",
+      "stage": null,
+      "source_status": "regulatory_reference_local_adoption_pending",
+      "enabled": false,
+      "original_path": "rules/nbc3_reference_rules.json"
+    },
+    {
+      "rule_id": "NBC-005",
+      "title": "Sanitary ventilation",
+      "category": "regulations",
+      "source": {
+        "id": "NBC3",
+        "edition": 2016,
+        "clause": "12.4.3(a),(f)",
+        "printed_pages": "44"
+      },
+      "priority": "conditional_regulatory_reference",
+      "parameters": {
+        "opening_area_m2": 0.3,
+        "opening_min_side_m": 0.3
+      },
+      "guidance": null,
+      "check": null,
+      "applicability": "Check qualifying external air, shaft/open space; shaft dimensions separately verified.",
+      "stage": null,
+      "source_status": "regulatory_reference_local_adoption_pending",
+      "enabled": false,
+      "original_path": "rules/nbc3_reference_rules.json"
+    },
+    {
+      "rule_id": "NBC-006",
+      "title": "Climate-dependent openings",
+      "category": "regulations",
+      "source": {
+        "id": "NBC3",
+        "edition": 2016,
+        "clause": "20.1.1–20.1.2",
+        "printed_pages": "57–58"
+      },
+      "priority": "conditional_regulatory_reference",
+      "parameters": {
+        "hot_dry": 0.1,
+        "warm_humid": 0.16666666666666666,
+        "temperate_composite": 0.125,
+        "cold": 0.08333333333333333,
+        "kitchen_multiplier": 1.25,
+        "lighting_max_distance_m": 7.5
+      },
+      "guidance": null,
+      "check": null,
+      "applicability": "Exclude doors; count openable portion of partly fixed windows; climate and Part 8 review required.",
+      "stage": null,
+      "source_status": "regulatory_reference_local_adoption_pending",
+      "enabled": false,
+      "original_path": "rules/nbc3_reference_rules.json"
+    },
+    {
+      "rule_id": "NBC-007",
+      "title": "Height references",
+      "category": "regulations",
+      "source": {
+        "id": "NBC3",
+        "edition": 2016,
+        "clause": "12.2.1;12.3.1;12.4.1",
+        "printed_pages": "43–44"
+      },
+      "priority": "conditional_regulatory_reference",
+      "parameters": {
+        "habitable_m": 2.75,
+        "kitchen_m": 2.75,
+        "bath_wc_m": 2.1,
+        "beam_headroom_m": 2.4
+      },
+      "guidance": null,
+      "check": null,
+      "applicability": "Exceptions apply; cannot verify from 2D alone.",
+      "stage": null,
+      "source_status": "regulatory_reference_local_adoption_pending",
+      "enabled": false,
+      "original_path": "rules/nbc3_reference_rules.json"
+    },
+    {
+      "rule_id": "NBC-008",
+      "title": "Inner courtyard",
+      "category": "regulations",
+      "source": {
+        "id": "NBC3",
+        "edition": 2016,
+        "clause": "8.2.5(a)",
+        "printed_pages": "36"
+      },
+      "priority": "conditional_regulatory_reference",
+      "parameters": {
+        "minimum_width_m": 3
+      },
+      "guidance": null,
+      "check": null,
+      "applicability": "Conditional provision; height-dependent area and wing requirements also apply; not a universal setback.",
+      "stage": null,
+      "source_status": "regulatory_reference_local_adoption_pending",
+      "enabled": false,
+      "original_path": "rules/nbc3_reference_rules.json"
+    }
+  ]
+}
