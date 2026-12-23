@@ -90,6 +90,36 @@ def plan_candidates(rooms, requirements, *, solver_options, feasibility_inputs,
             metrics={"compactness":min(1,area/span),"ventilation":len(covered&requested)/len(requested) if requested else None}
             quality=evaluate_candidate_quality(placed,cut,intent,audit["connections"] or [],blocked_sides=blocked_sides)
             metrics.update(quality["metrics"])
+            # Refine only before approval, preserving room rectangles and door hosts.
+            refinement={"attempted":False,"accepted":False}
+            if any(quality["checks"][k]=="fail" for k in ("furniture_fit","usable_circulation")):
+                from ..layout.drawing_pipeline import _optimize_joint
+                refinement["attempted"]=True
+                try:
+                    trial_doors, optimization = _optimize_joint(
+                        placed,walls,doors+[entrance],intent["furniture_requests"],
+                        max_attempts=3,passage_ft=2.5,grid_ft=.25)
+                    trial_windows=place_windows(placed,walls,intent["window_requests"],
+                        existing_openings=trial_doors,blocked_sides=blocked_sides)
+                    trial_specs=trial_doors+trial_windows
+                    trial_cut=cut_openings(walls,trial_specs)
+                    trial_audit=validate_candidate(placed,rooms,plot_width=pw,plot_length=pl,
+                        allowed_bounds=bounds,entry_room_id=entry,owners=intent["ensuite_owners"],
+                        doors=[dict(d,partition_id=d["wall_id"]) for d in trial_doors if d["id"]!="main_entrance"],
+                        rules=rules,jurisdiction=jurisdiction,plot_geometry=plot_geometry)
+                    trial_quality=evaluate_candidate_quality(placed,trial_cut,intent,trial_audit["connections"] or [],blocked_sides=blocked_sides)
+                    if (all(trial_quality["checks"][k]=="pass" for k in quality["checks"])
+                        and all(trial_audit["checks"].get(k)=="pass" for k in required
+                            if k not in ("entrance_realization","window_realization","privacy","furniture_fit","usable_circulation"))
+                        and {w["room_id"] for w in trial_windows}==requested):
+                        openings=trial_specs
+                        quality=trial_quality
+                        metrics.update(quality["metrics"])
+                        checks.update({k:v for k,v in trial_audit["checks"].items() if k not in ("entrance_realization","window_realization")})
+                        refinement["accepted"]=True
+                except (ValueError,KeyError,TypeError,RuntimeError) as exc:
+                    refinement["error"]=str(exc)
+            quality["refinement"]=refinement
             checks.update(quality["checks"])
             issues["privacy"]=quality["privacy_errors"]
             issues["furniture_fit"]=quality["furniture_audit"]["issues"]+list(quality["collisions"])+list(quality["furniture"]["unplaced"])
