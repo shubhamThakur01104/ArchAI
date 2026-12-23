@@ -25,3 +25,7 @@ Pending: lighting/ventilation, walls/openings, regulations, Vastu, reference lay
 
 ## Alexander pattern backlog
 - `spatial_organization/alexander_pattern_backlog.md`: navigation leads only; full-text verification pending; no active or registered rules.
+
+## NBC 2016 Part 3
+- `building_regulations/nbc3_residential.md`
+- `rules/nbc3_reference_rules.json` (inactive; local applicability pending)
