@@ -165,8 +165,10 @@ def place_furniture(rooms, requests, *, openings=(), clearance_ft=0.5, grid_ft=0
             if valid:
                 accepted=(selected,missing_ids); break
             model.add_bool_or([p.Not() for p in literals])
-        if accepted is None:
+        if accepted is None and fallback is not None:
             statuses[rid]='circulation_unresolved'
+        elif accepted is None:
+            statuses.setdefault(rid, 'UNKNOWN')
         selected,missing_ids=accepted or fallback or ([],[f['id'] for f in items])
         placed.extend(selected); unplaced.extend(missing_ids)
     return dict(placed=placed,unplaced=unplaced,solver='cp_sat',room_statuses=statuses)
