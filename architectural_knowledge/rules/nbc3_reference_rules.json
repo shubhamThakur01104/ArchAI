@@ -1,0 +1,152 @@
+[
+  {
+    "rule_id": "NBC-001",
+    "title": "Habitable room size",
+    "source": {
+      "id": "NBC3",
+      "edition": 2016,
+      "clause": "12.2.2",
+      "printed_pages": "43–44"
+    },
+    "parameters": {
+      "single_area_m2": 9.5,
+      "single_width_m": 2.4,
+      "two_room_areas_m2": [
+        9.5,
+        7.5
+      ],
+      "two_room_width_reference_m": 2.1
+    },
+    "applicability": "Two-room width interpretation and multi-room applicability pending.",
+    "enabled": false,
+    "status": "regulatory_reference_local_adoption_pending"
+  },
+  {
+    "rule_id": "NBC-002",
+    "title": "Kitchen size",
+    "source": {
+      "id": "NBC3",
+      "edition": 2016,
+      "clause": "12.3.2",
+      "printed_pages": "44"
+    },
+    "parameters": {
+      "separate_dining_area_m2": 5,
+      "width_m": 1.8,
+      "separate_store_area_m2": 4.5,
+      "combined_dining_area_m2": 7.5,
+      "combined_width_m": 2.1
+    },
+    "applicability": "Select by actual kitchen use.",
+    "enabled": false,
+    "status": "regulatory_reference_local_adoption_pending"
+  },
+  {
+    "rule_id": "NBC-003",
+    "title": "Sanitary room size",
+    "source": {
+      "id": "NBC3",
+      "edition": 2016,
+      "clause": "12.4.2",
+      "printed_pages": "44"
+    },
+    "parameters": {
+      "bath_area_m2": 1.8,
+      "bath_width_m": 1.2,
+      "wc_area_m2": 1.1,
+      "wc_width_m": 0.9,
+      "combined_area_m2": 2.8,
+      "combined_width_m": 1.2
+    },
+    "applicability": "Classify fixture use.",
+    "enabled": false,
+    "status": "regulatory_reference_local_adoption_pending"
+  },
+  {
+    "rule_id": "NBC-004",
+    "title": "No direct WC to cooking opening",
+    "source": {
+      "id": "NBC3",
+      "edition": 2016,
+      "clause": "12.4.4",
+      "printed_pages": "44"
+    },
+    "parameters": {},
+    "applicability": "Check doors, windows and other openings; shared wall alone is not prohibited by this clause.",
+    "enabled": false,
+    "status": "regulatory_reference_local_adoption_pending"
+  },
+  {
+    "rule_id": "NBC-005",
+    "title": "Sanitary ventilation",
+    "source": {
+      "id": "NBC3",
+      "edition": 2016,
+      "clause": "12.4.3(a),(f)",
+      "printed_pages": "44"
+    },
+    "parameters": {
+      "opening_area_m2": 0.3,
+      "opening_min_side_m": 0.3
+    },
+    "applicability": "Check qualifying external air, shaft/open space; shaft dimensions separately verified.",
+    "enabled": false,
+    "status": "regulatory_reference_local_adoption_pending"
+  },
+  {
+    "rule_id": "NBC-006",
+    "title": "Climate-dependent openings",
+    "source": {
+      "id": "NBC3",
+      "edition": 2016,
+      "clause": "20.1.1–20.1.2",
+      "printed_pages": "57–58"
+    },
+    "parameters": {
+      "hot_dry": 0.1,
+      "warm_humid": 0.16666666666666666,
+      "temperate_composite": 0.125,
+      "cold": 0.08333333333333333,
+      "kitchen_multiplier": 1.25,
+      "lighting_max_distance_m": 7.5
+    },
+    "applicability": "Exclude doors; count openable portion of partly fixed windows; climate and Part 8 review required.",
+    "enabled": false,
+    "status": "regulatory_reference_local_adoption_pending"
+  },
+  {
+    "rule_id": "NBC-007",
+    "title": "Height references",
+    "source": {
+      "id": "NBC3",
+      "edition": 2016,
+      "clause": "12.2.1;12.3.1;12.4.1",
+      "printed_pages": "43–44"
+    },
+    "parameters": {
+      "habitable_m": 2.75,
+      "kitchen_m": 2.75,
+      "bath_wc_m": 2.1,
+      "beam_headroom_m": 2.4
+    },
+    "applicability": "Exceptions apply; cannot verify from 2D alone.",
+    "enabled": false,
+    "status": "regulatory_reference_local_adoption_pending"
+  },
+  {
+    "rule_id": "NBC-008",
+    "title": "Inner courtyard",
+    "source": {
+      "id": "NBC3",
+      "edition": 2016,
+      "clause": "8.2.5(a)",
+      "printed_pages": "36"
+    },
+    "parameters": {
+      "minimum_width_m": 3
+    },
+    "applicability": "Conditional provision; height-dependent area and wing requirements also apply; not a universal setback.",
+    "enabled": false,
+    "status": "regulatory_reference_local_adoption_pending"
+  }
+]
