@@ -130,7 +130,7 @@ class LayoutSolver:
                                 entrance_room_id: str = None,
                                 entrance_boundary: str = None,
                                 opening_width_ft: float = 3.0,
-                                conceptual_design_mode: bool = False, *, allowed_bounds=None, auto_corridor=True) -> Dict[str, Any]:
+                                conceptual_design_mode: bool = False, *, allowed_bounds=None, auto_corridor=True, require_window_hosts=False, blocked_window_sides=()) -> Dict[str, Any]:
         """Apply one shared deadline across topology and corridor attempts."""
         current = SOLVE_DEADLINE.get()
         deadline = time.monotonic() + max(0.001, self.max_time_seconds)
@@ -139,7 +139,7 @@ class LayoutSolver:
             return self._solve_with_adjacencies(
                 plot_width, plot_length, rooms, required_adjacencies, forbidden_adjacencies,
                 entrance_room_id, entrance_boundary, opening_width_ft, conceptual_design_mode,
-                allowed_bounds=allowed_bounds, auto_corridor=auto_corridor)
+                allowed_bounds=allowed_bounds, auto_corridor=auto_corridor, require_window_hosts=require_window_hosts, blocked_window_sides=blocked_window_sides)
         finally:
             SOLVE_DEADLINE.reset(token)
 
@@ -150,7 +150,7 @@ class LayoutSolver:
                                 entrance_room_id: str = None,
                                 entrance_boundary: str = None,
                                 opening_width_ft: float = 3.0,
-                                conceptual_design_mode: bool = False, *, allowed_bounds=None, auto_corridor=True) -> Dict[str, Any]:
+                                conceptual_design_mode: bool = False, *, allowed_bounds=None, auto_corridor=True, require_window_hosts=False, blocked_window_sides=()) -> Dict[str, Any]:
         """
         Solve room placement with required and forbidden adjacency constraints.
 
@@ -345,16 +345,20 @@ class LayoutSolver:
                     entrance_errors = []
                     for side in ([inputs['road_side']] if inputs['road_side'] else ['south', 'west', 'east', 'north']):
                         try:
-                            place_entrance(placed_rooms, walls, inputs['entrance_room'],
+                            entrance = place_entrance(placed_rooms, walls, inputs['entrance_room'],
                                            side, plot_width, plot_length, existing_openings=doors)
                             break
                         except ValueError as exc:
                             entrance_errors.append(str(exc))
                     else:
                         raise ValueError('; '.join(entrance_errors))
+                    if require_window_hosts:
+                        from .window_placement import place_windows
+                        place_windows(placed_rooms, walls, inputs['window_requests'],
+                                      existing_openings=doors+[entrance], blocked_sides=blocked_window_sides)
                 except ValueError as exc:
                     adjacency_validation['passed'] = False
-                    adjacency_validation['errors'].append(f'Physical door connectivity: {exc}')
+                    adjacency_validation['errors'].append(f'Physical opening feasibility: {exc}')
 
             # Combine validation results
             overall_passed = validation.get('passed', True) and adjacency_validation['passed']
@@ -409,7 +413,7 @@ class LayoutSolver:
                     plot_width, plot_length, list(rooms) + [corridor],
                     required_adjacencies, forbidden_adjacencies, entrance_room_id,
                     entrance_boundary, opening_width_ft, conceptual_design_mode,
-                    allowed_bounds=allowed_bounds, auto_corridor=False)
+                    allowed_bounds=allowed_bounds, auto_corridor=False, require_window_hosts=require_window_hosts, blocked_window_sides=blocked_window_sides)
                 candidate_results.extend(
                     dict(attempt, auto_added_rooms=[dict(corridor)])
                     for attempt in retry.get('topology_attempts', []))
