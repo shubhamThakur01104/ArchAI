@@ -545,6 +545,22 @@ class LayoutSolver:
                     evidence=f"Required adjacency: {source_id} adjacent to {target_id}"
                 ))
 
+        # Ownership is a hard access requirement even when the caller did
+        # not repeat the ensuite pair in required_adjacencies.
+        for bathroom_id, bedroom_id in ownership_map.items():
+            if not any(c.kind == ConstraintKind.EXCLUSIVE_ACCESS
+                       and c.source == bathroom_id and c.target == bedroom_id
+                       for c in constraints):
+                constraints.append(ArchitecturalConstraint(
+                    kind=ConstraintKind.EXCLUSIVE_ACCESS,
+                    source=bathroom_id,
+                    target=bedroom_id,
+                    strength=ConstraintStrength.HARD,
+                    origin=ConstraintOrigin.USER,
+                    weight=1.0,
+                    evidence=f"Explicit ensuite ownership: {bathroom_id} via {bedroom_id}"
+                ))
+
         # Forbidden adjacency: SEPARATION kind with HARD strength
         for adj in forbidden_adjacencies:
             constraints.append(ArchitecturalConstraint(
