@@ -45,6 +45,8 @@ def _optimize_joint(rooms, walls, specs, requests, *, max_attempts, passage_ft, 
         missing=set(best['furniture']['unplaced'])
         affected={f['room_id'] for f in requests if f['id'] in missing}
         affected.update(best['circulation']['unreachable_rooms'])
+        affected.update(rid for rid, detail in best['circulation'].get('rooms', {}).items()
+                        if detail.get('inaccessible_fixtures') or not detail.get('all_doorways_connected', True))
         affected.update(rid for rid,status in best['furniture'].get('room_statuses',{}).items()
                         if status=='circulation_unresolved')
         initial_cut=cut_openings(walls,specs)
@@ -137,6 +139,11 @@ def _optimize_joint(rooms, walls, specs, requests, *, max_attempts, passage_ft, 
             candidate=[o[1] for o in chosen]
             if candidate==specs: continue
             evaluate(candidate)
+            # Avoid spending successive expensive furniture solves on the
+            # same affected-door geometry with unrelated door variations.
+            relevant=[o[0] for o in chosen if o[1]['id'] in incident]
+            if relevant:
+                model.add_bool_or([p.Not() for p in relevant])
     selected=best.pop('specs')
     best.update(attempts=history,improved=best['score']<initial,requires_review=any(best['score']))
     return selected,best
