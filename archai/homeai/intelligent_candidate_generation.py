@@ -18,7 +18,7 @@ def generate_candidates(rooms, requirements, *, solver_options,
     if not rooms: raise ValueError("Empty schedule")
     options=deepcopy(solver_options)
     per_attempt=options.pop("max_time_seconds",10)
-    options.setdefault("portfolio_limit",max_candidates)
+    options.setdefault("portfolio_limit",min(4,max_candidates))
     if isinstance(per_attempt,bool) or not isinstance(per_attempt,(int,float)) or not isfinite(per_attempt) or per_attempt<=0:
         raise ValueError("Invalid per-attempt budget")
     ids=[r["id"] for r in rooms]
