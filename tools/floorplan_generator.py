@@ -522,7 +522,9 @@ def generate_floorplan(
     failed_rules = drawing.get("architectural_rules", {}).get("failed", [])
     circulation = drawing.get("circulation", {})
     architectural_valid = not (failed_rules or drawing.get("collisions") or
-                               circulation.get("unreachable_rooms"))
+                               circulation.get("unreachable_rooms") or
+                               drawing.get("furniture", {}).get("unplaced") or
+                               any(v == "circulation_unresolved" for v in drawing.get("furniture", {}).get("room_statuses", {}).values()))
     design_status = "solved" if architectural_valid else "architectural_review_required"
 
     # Save JSON
