@@ -132,7 +132,7 @@ class LayoutSolver:
                                 entrance_room_id: str = None,
                                 entrance_boundary: str = None,
                                 opening_width_ft: float = 3.0,
-                                conceptual_design_mode: bool = False, *, allowed_bounds=None, auto_corridor=True, require_window_hosts=False, blocked_window_sides=(), portfolio_limit=1) -> Dict[str, Any>:
+                                conceptual_design_mode: bool = False, *, allowed_bounds=None, auto_corridor=True, require_window_hosts=False, blocked_window_sides=(), portfolio_limit=1) -> Dict[str, Any]:
         """Apply one shared deadline across topology and corridor attempts."""
         if type(portfolio_limit) is not int or not 1 <= portfolio_limit <= 4:
             raise ValueError('Invalid portfolio limit')
@@ -154,7 +154,7 @@ class LayoutSolver:
                                 entrance_room_id: str = None,
                                 entrance_boundary: str = None,
                                 opening_width_ft: float = 3.0,
-                                conceptual_design_mode: bool = False, *, allowed_bounds=None, auto_corridor=True, require_window_hosts=False, blocked_window_sides=(), portfolio_limit=1) -> Dict[str, Any>:
+                                conceptual_design_mode: bool = False, *, allowed_bounds=None, auto_corridor=True, require_window_hosts=False, blocked_window_sides=(), portfolio_limit=1) -> Dict[str, Any]:
         """
         Solve room placement with required and forbidden adjacency constraints.
 
