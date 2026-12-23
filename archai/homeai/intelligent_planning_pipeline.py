@@ -93,7 +93,16 @@ def plan_candidates(rooms, requirements, *, solver_options, feasibility_inputs,
             metrics={"ventilation":len(covered&requested)/len(requested) if requested else None}
             composition=evaluate_spatial_composition(placed)
             metrics["compactness"]=composition["footprint_fill"]*composition["perimeter_efficiency"]
-            quality=evaluate_candidate_quality(placed,cut,intent,audit["connections"] or [],blocked_sides=blocked_sides)
+            # The shared solver already evaluated its winning geometry.
+            # Never reuse a winner's furniture for a different portfolio variant.
+            seed=(proposal.get("solver_result") or {}).get("_drawing_reuse") or {}
+            matches=all(seed.get(k)==v for k,v in (
+                ("rooms",placed),("walls",walls),("specs",doors+[entrance]),
+                ("requests",intent["furniture_requests"]),("passage_ft",2.5),("grid_ft",.25)))
+            optimized=seed.get("optimized") if matches else None
+            quality=evaluate_candidate_quality(placed,cut,intent,audit["connections"] or [],
+                blocked_sides=blocked_sides,optimized=optimized)
+            quality["solver_optimization_reused"]=optimized is not None
             metrics.update(quality["metrics"])
             # Refine only before approval, preserving room rectangles and door hosts.
             refinement={"attempted":False,"accepted":False}
