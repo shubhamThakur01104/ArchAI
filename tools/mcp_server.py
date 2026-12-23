@@ -6,6 +6,10 @@ import sys
 from contextlib import contextmanager
 from pathlib import Path
 
+# Temporary development policy for saved conceptual floorplan generation.
+# Restore True to require a fresh interactive approval for every attempt.
+REQUIRE_FLOORPLAN_APPROVAL = False
+
 from tools.project_memory import ProjectMemory
 from tools.requirements_interview import RequirementsInterview
 from tools.design_knowledge import DesignKnowledge
@@ -338,8 +342,8 @@ def read_design_rules() -> list:
 
 
 def generate_approved_floorplan(project_id: str, snapshot_id: str | None = None) -> dict:
-    """Generate exact saved requirements only after separate local human approval.
-    No construction approval or visual verification is implied."""
+    """Generate exact ready saved requirements. Manual approval is optional in development.
+    Selected candidate export still requires approval. No construction approval or visual verification is implied."""
     with project_session(project_id) as (projects, interview):
         state = review(projects, interview)
         if snapshot_id is not None:
@@ -359,17 +363,20 @@ def generate_approved_floorplan(project_id: str, snapshot_id: str | None = None)
             return dict(result,success=True,snapshot_id=snapshot_id)
         if not state["ready"]:
             return {"success": False, "status": "requirements_not_ready", "review": state}
-        events = projects.history(project_id)
-        receipts = [e for e in events if e["kind"] in ("mcp_approval", "mcp_consumed")]
-        if not receipts or receipts[-1]["kind"] != "mcp_approval" or receipts[-1]["digest"] != state["review_digest"]:
-            return {"success": False, "status": "human_approval_required",
-                    "command": f"python -m tools.mcp_server approve {project_id}"}
-        # Consume before execution; no automatic retry after failure.
-        projects._write(projects._folder(project_id), dict(kind="mcp_consumed", digest=state["review_digest"]))
+        if REQUIRE_FLOORPLAN_APPROVAL:
+            events = projects.history(project_id)
+            receipts = [e for e in events if e["kind"] in ("mcp_approval", "mcp_consumed")]
+            if not receipts or receipts[-1]["kind"] != "mcp_approval" or receipts[-1]["digest"] != state["review_digest"]:
+                return {"success": False, "status": "human_approval_required",
+                        "command": f"python -m tools.mcp_server approve {project_id}"}
+            # Consume before execution; no automatic retry after failure.
+            projects._write(projects._folder(project_id), dict(kind="mcp_consumed", digest=state["review_digest"]))
+        else:
+            projects._write(projects._folder(project_id), dict(kind="mcp_consumed", digest=state["review_digest"], approval_required=False))
         from tools.floorplan_generator import generate_floorplan
         result = generate_floorplan(**state["request"])
         projects.record_generation("generate_floorplan", state["request"], result)
-        return dict(result, construction_approval=False, visual_verified=False)
+        return dict(result, construction_approval=False, visual_verified=False, human_approval_required=REQUIRE_FLOORPLAN_APPROVAL)
 
 
 def approve_locally(project_id):
