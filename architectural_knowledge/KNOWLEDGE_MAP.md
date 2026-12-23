@@ -32,3 +32,5 @@ Pending: lighting/ventilation, walls/openings, regulations, Vastu, reference lay
 
 ## MahaVastu whole-book navigation
 - `vastu/README.md` and `vastu/topic_index.json`: all eleven chapters mapped from contents; full text pending; optional preferences only.
+
+- [Manasara historical source review](vastu/manasara_source_review.md) — preliminary, no active rules.
