@@ -2,33 +2,22 @@
 from math import isfinite, sin, cos, pi
 from shapely.geometry import Polygon, box
 from shapely.affinity import rotate, translate
-from archai.layout.opening_geometry import intersection
 
 
 def swing_bounds(opening):
-    """Return conservative rectangular envelopes for each swinging leaf."""
-    if opening['kind'] != 'door': return []
-    w=float(opening['width_ft']); t=float(opening['wall_thickness'])
-    x,z=opening['origin']; rot=opening['rotation']; swing=opening.get('swing',1); style=opening.get('style','single')
-    if not all(map(isfinite,(w,t,x,z))) or min(w,t)<=0 or rot not in (0,90) or swing not in (-1,1) or style not in ('single','double','sliding'):
-        raise ValueError('Invalid door geometry')
-    if style=='sliding': return []
-    j=min(.08,w/10); r=(w-2*j)/(2 if style=='double' else 1); y=t if swing==1 else 0
-    intervals=[(j,j+r)]
-    if style=='double': intervals.append((w-j-r,w-j))
-    result=[]
-    for a,b in intervals:
-        c,d=sorted((y,y+swing*r))
-        result.append((x+a,z+c,x+b,z+d) if rot==0 else (x-d,z+a,x-c,z+b))
-    return result
+    """Annotation envelopes derived from the single swept geometry engine."""
+    return [p.bounds for p in swing_polygons(opening)]
 
 
 def swing_polygons(opening):
     """Conservative circumscribed sector approximation, in plan feet."""
-    bounds=swing_bounds(opening)
-    if not bounds: return []
+    if opening['kind'] != 'door': return []
     w=float(opening['width_ft']); t=float(opening['wall_thickness'])
     x,z=opening['origin']; swing=opening.get('swing',1)
+    rot=opening['rotation']; style=opening.get('style','single')
+    if not all(map(isfinite,(w,t,x,z))) or min(w,t)<=0 or rot not in (0,90) or swing not in (-1,1) or style not in ('single','double','sliding'):
+        raise ValueError('Invalid door geometry')
+    if style=='sliding': return []
     j=min(.08,w/10); double=opening.get('style','single')=='double'
     r=(w-2*j)/(2 if double else 1); y=t if swing==1 else 0
     leaves=[(j,0 if swing==1 else -pi/2)]
@@ -64,5 +53,5 @@ def detect_collisions(walls_data, furniture=()):
         for kind,rid,b in obstacles:
             if any(overlaps(a,box(*b)) for a in boxes): hits.append(dict(door_id=oid,obstacle_type=kind,obstacle_id=rid))
         for other,other_boxes in doors[:i]:
-            if any(intersection(a,b) for a in boxes for b in other_boxes): hits.append(dict(door_id=oid,obstacle_type='door',obstacle_id=other))
+            if any(overlaps(a,b) for a in boxes for b in other_boxes): hits.append(dict(door_id=oid,obstacle_type='door',obstacle_id=other))
     return hits
