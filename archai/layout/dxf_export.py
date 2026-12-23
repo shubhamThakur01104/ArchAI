@@ -43,7 +43,7 @@ def configure_document():
     for key, value in dict(dimtxt=.40, dimasz=.20, dimexo=.08,
                            dimexe=.10, dimdec=3, dimzin=8, dimtad=1,
                            dimscale=1, dimlunit=2, dimlfac=1, dimgap=.08, dimdsep=46,
-                           dimpost='<> ft').items():
+                           dimpost='<>').items():
         setattr(style.dxf,key,value)
         doc.header['$'+key.upper()]=value
     doc.header['$DIMSTYLE']=DIMSTYLE_NAME
@@ -97,6 +97,9 @@ def draw_dimension(msp,p1,p2,base,angle=0,*,layer="DIMENSIONS",text_scale=1.0):
                 'dimgap': .08 * text_scale} if text_scale != 1.0 else {}
     dim=msp.add_linear_dim(base=base,p1=p1,p2=p2,angle=angle,dimstyle=DIMSTYLE_NAME,
                            override=override,dxfattribs={'layer':layer})
+    # LibreCAD may regenerate native dimensions instead of using their block.
+    # Supply a plain numeric override, avoiding CAD-specific suffix formatting.
+    dim.dimension.dxf.text = '<> ft'
     dim.render()
     # Preserve native dimensions, using simple TEXT in their rendered blocks.
     block = msp.doc.blocks.get(dim.dimension.dxf.geometry)
