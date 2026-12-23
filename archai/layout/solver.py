@@ -412,7 +412,22 @@ class LayoutSolver:
                 # Prefer layouts without trapped residual space, then compact
                 # footprints and simpler external boundaries. All hard checks
                 # have already passed; no geometry is changed by this ranking.
-                rank = (round(enclosed_void, 6), round(bounding_unused, 6),
+                # NEU-008: assess realized access, not merely shared walls
+                # or the proposed topology. Prefer direct kitchen/pantry access
+                # among candidates that have passed all mandatory checks.
+                from ..homeai.topology_grammar import canonical
+                dining_ids = {r['id'] for r in placed_rooms
+                              if canonical(r['type']) in {'dining', 'dining_room', 'dining_area'}}
+                service_ids = {r['id'] for r in placed_rooms
+                               if canonical(r['type']) in {'kitchen', 'open_kitchen', 'pantry'}}
+                # Use the topology score only as a preference until the final
+                # opening report can independently verify the realized access.
+                dining_preference = topo_candidate.objectives.get('NEU-008_dining_access', 0.0)
+                candidate_results[-1]['knowledge_preferences'] = {
+                    'NEU-008_proposed_direct_access_count': dining_preference,
+                    'NEU-008_applicable': bool(dining_ids and service_ids),
+                }
+                rank = (round(enclosed_void, 6), -dining_preference, round(bounding_unused, 6),
                         round(exterior_perimeter, 6), (x1-x0)+(z1-z0))
                 candidate_results[-1]['enclosed_void_proxy_ft2'] = enclosed_void
                 candidate_results[-1]['exterior_perimeter_proxy_ft'] = exterior_perimeter
