@@ -88,7 +88,7 @@ def edge(source: Optional[str], target: Optional[str], intent: str = "direct_doo
 def public_chain(rooms: Sequence[dict], open_plan: bool = False) -> List[TopologyEdge]:
     foyer = choose_by_type(rooms, "foyer", "entrance_lobby")
     living = choose_by_type(rooms, "living_room", "living", "family_lounge")
-    dining = choose_by_type(rooms, "dining_room", "dining_area")
+    dining = choose_by_type(rooms, "dining_room", "dining_area", "dining")
     kitchen = choose_by_type(rooms, "kitchen", "open_kitchen")
     utility = choose_by_type(rooms, "utility", "laundry", "store_room")
     result: List[TopologyEdge] = []
@@ -184,7 +184,7 @@ def attach_unhandled(rooms: Sequence[dict], edges: Iterable[TopologyEdge], defau
     touched = {node for item in result for node in (item.source, item.target)}
     hubs = _hub_list(default_hub)
     primary = hubs[0] if hubs else None
-    living = choose_by_type(rooms, "living_room", "family_lounge", "foyer") or primary
+    living = choose_by_type(rooms, "living_room", "living", "family_lounge", "foyer") or primary
     kitchen = choose_by_type(rooms, "kitchen", "open_kitchen")
     assigned = 0
     for room in rooms:
@@ -221,7 +221,7 @@ def mutate_insert_short_corridor(
     if not corridor_id:
         return list(edges)
     by_id = {str(room.get("id")): room for room in rooms}
-    living = choose_by_type(rooms, "living_room", "family_lounge", "foyer")
+    living = choose_by_type(rooms, "living_room", "living", "family_lounge", "foyer")
     result: List[TopologyEdge] = []
     for item in edges:
         other = None
