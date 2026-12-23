@@ -147,7 +147,7 @@ def place_furniture(rooms, requests, *, openings=(), clearance_ft=0.5, grid_ft=0
                     passage_ft=passage_ft,grid_ft=circulation_grid_ft)
                 valid=not check['unreachable_rooms'] and len(check['rooms'][rid]['doorways_with_clear_approach'])==len(local)
                 # The analyzer exposes component connectivity for local checks.
-                valid=valid and check['rooms'][rid]['all_doorways_connected']
+                valid=valid and check['rooms'][rid]['all_doorways_connected'] and not check['rooms'][rid]['inaccessible_fixtures']
             if valid:
                 accepted=(selected,missing_ids); break
             model.AddBoolOr([p.Not() for p in literals])
