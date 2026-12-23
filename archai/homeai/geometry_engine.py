@@ -31,7 +31,7 @@ FORBIDDEN_PAIRS = {
 # ---------------------------------------------------------------------------
 def new_int_var(model, lower, upper, name):
     """Wrapper for OR-Tools NewIntVar → new_int_var for OR-Tools 10.x compatibility."""
-    return model.NewIntVar(lower, upper, name)
+    return model.new_int_var(lower, upper, name)
 
 # Replace model.NewIntVar calls with new_int_var(model, lower, upper, name)
 # when NEW_INTVAR=True; otherwise keep original NewIntVar for backward compat.
@@ -382,27 +382,27 @@ class CPSolver:
 
                 # Exact dimension constraints (hard lock)
                 if exact_w is not None:
-                    model.Add(w == to_cp(exact_w))
+                    model.add(w == to_cp(exact_w))
                 if exact_l is not None:
-                    model.Add(l == to_cp(exact_l))
+                    model.add(l == to_cp(exact_l))
 
                 # Aspect ratio (no super-elongated rooms) - only if not exact
                 if exact_w is None and exact_l is None:
                     if "corridor" not in r_type and "hallway" not in r_type:
-                        model.Add(100 * w >= 50 * l)   # w/l >= 0.5
-                        model.Add(100 * w <= 200 * l)   # w/l <= 2.0
+                        model.add(100 * w >= 50 * l)   # w/l >= 0.5
+                        model.add(100 * w <= 200 * l)   # w/l <= 2.0
                     else:
                         # Corridor: at least one dimension must be narrow (<= 5 ft)
                         b1 = new_int_var(model, 0, 1, f'w_{r_id}_limit')
-                        b2 = model.NewBoolVar(f'l_{r_id}_limit')
-                        model.Add(w <= to_cp(5.0)).OnlyEnforceIf(b1)
-                        model.Add(l <= to_cp(5.0)).OnlyEnforceIf(b1)
-                        model.AddBoolOr([b1, b2])
+                        b2 = model.new_bool_var(f'l_{r_id}_limit')
+                        model.add(w <= to_cp(5.0)).only_enforce_if(b1)
+                        model.add(l <= to_cp(5.0)).only_enforce_if(b1)
+                        model.add_bool_or([b1, b2])
 
             x_end = new_int_var(model, 0, max(plot_w, 2000), f'xe_{r_id}')
             z_end = new_int_var(model, 0, max(plot_l, 2000), f'ze_{r_id}')
-            model.Add(x_end == x + w)
-            model.Add(z_end == z + l)
+            model.add(x_end == x + w)
+            model.add(z_end == z + l)
 
             # Upper indoor rooms require structural support from the lower
             # slab. Balconies/open-air projections may extend beyond it, but
@@ -412,28 +412,28 @@ class CPSolver:
                 bz0 = math.ceil(float(allowed_bounds[1]) * COORD_SCALE)
                 bx1 = math.floor(float(allowed_bounds[2]) * COORD_SCALE)
                 bz1 = math.floor(float(allowed_bounds[3]) * COORD_SCALE)
-                model.Add(x >= max(0, bx0))
-                model.Add(z >= max(0, bz0))
-                model.Add(x_end <= min(plot_w, bx1))
-                model.Add(z_end <= min(plot_l, bz1))
+                model.add(x >= max(0, bx0))
+                model.add(z >= max(0, bz0))
+                model.add(x_end <= min(plot_w, bx1))
+                model.add(z_end <= min(plot_l, bz1))
 
             # Clear room rectangles must leave space for the physical exterior shell.
             if not room.get("is_outdoor") and str(room.get("roof_type", "")).lower() != "open":
                 margin = to_cp(0.75)
                 bounds = allowed_bounds or (0, 0, plot_w_ft, plot_l_ft)
-                model.Add(x >= math.ceil(float(bounds[0]) * COORD_SCALE) + margin)
-                model.Add(z >= math.ceil(float(bounds[1]) * COORD_SCALE) + margin)
-                model.Add(x_end <= math.floor(float(bounds[2]) * COORD_SCALE) - margin)
-                model.Add(z_end <= math.floor(float(bounds[3]) * COORD_SCALE) - margin)
+                model.add(x >= math.ceil(float(bounds[0]) * COORD_SCALE) + margin)
+                model.add(z >= math.ceil(float(bounds[1]) * COORD_SCALE) + margin)
+                model.add(x_end <= math.floor(float(bounds[2]) * COORD_SCALE) - margin)
+                model.add(z_end <= math.floor(float(bounds[3]) * COORD_SCALE) - margin)
 
-            x_iv = model.NewIntervalVar(x, w, x_end, f'xi_{r_id}')
-            z_iv = model.NewIntervalVar(z, l, z_end, f'zi_{r_id}')
+            x_iv = model.new_interval_var(x, w, x_end, f'xi_{r_id}')
+            z_iv = model.new_interval_var(z, l, z_end, f'zi_{r_id}')
 
             # Minimum area (HARD)
             area = new_int_var(model, 0, max(plot_w * plot_l, 1000000), f'area_{r_id}')
-            model.AddMultiplicationEquality(area, [w, l])
+            model.add_multiplication_equality(area, [w, l])
             if min_area_ft > 0:
-                model.Add(area >= int(min_area_ft * COORD_SCALE * COORD_SCALE))
+                model.add(area >= int(min_area_ft * COORD_SCALE * COORD_SCALE))
 
             loc_pref = room.get('location_pref') or room.get('preferred_location') or (
                 'front' if r_type in {'foyer', 'porch', 'verandah', 'portico', 'entrance_lobby'} else ''
@@ -454,7 +454,7 @@ class CPSolver:
         # ────────────────────────────────────────────
         # PHASE 2 — Non-Overlap
         # ────────────────────────────────────────────
-        model.AddNoOverlap2D(
+        model.add_no_overlap_2d(
             [rv['x_iv'] for rv in room_vars.values()],
             [rv['z_iv'] for rv in room_vars.values()],
         )
@@ -466,23 +466,23 @@ class CPSolver:
         for i, aid in enumerate(ids):
             for bid in ids[i + 1:]:
                 a, b = room_vars[aid], room_vars[bid]
-                sides = [model.NewBoolVar(f"physical_sep_{aid}_{bid}_{k}") for k in range(4)]
-                model.Add(a['x_end'] + gap <= b['x']).OnlyEnforceIf(sides[0])
-                model.Add(b['x_end'] + gap <= a['x']).OnlyEnforceIf(sides[1])
-                model.Add(a['z_end'] + gap <= b['z']).OnlyEnforceIf(sides[2])
-                model.Add(b['z_end'] + gap <= a['z']).OnlyEnforceIf(sides[3])
-                model.AddBoolOr(sides)
+                sides = [model.new_bool_var(f"physical_sep_{aid}_{bid}_{k}") for k in range(4)]
+                model.add(a['x_end'] + gap <= b['x']).only_enforce_if(sides[0])
+                model.add(b['x_end'] + gap <= a['x']).only_enforce_if(sides[1])
+                model.add(a['z_end'] + gap <= b['z']).only_enforce_if(sides[2])
+                model.add(b['z_end'] + gap <= a['z']).only_enforce_if(sides[3])
+                model.add_bool_or(sides)
 
         # Linear foundation sizing constraint for Floor 0
         if room_vars:
             global_z0 = new_int_var(model, 0, plot_l, 'gz0')
             for rv in room_vars.values():
-                model.Add(global_z0 <= rv['z'])
+                model.add(global_z0 <= rv['z'])
 
             foyer_rvs = [rv for rv in room_vars.values() if rv['type'] in {'foyer', 'entrance_lobby'}]
             if foyer_rvs:
                 for f_rv in foyer_rvs:
-                    model.Add(f_rv['z'] == global_z0)
+                    model.add(f_rv['z'] == global_z0)
 
         min_dims = floor_data.get('min_foundation_dims')
         if min_dims and room_vars:
@@ -492,11 +492,11 @@ class CPSolver:
             global_x1 = new_int_var(model, 0, plot_w, 'gx1')
             global_z1 = new_int_var(model, 0, plot_l, 'gz1')
             for rv in room_vars.values():
-                model.Add(global_x0 <= rv['x'])
-                model.Add(global_x1 >= rv['x_end'])
-                model.Add(global_z1 >= rv['z_end'])
-            model.Add(global_x1 - global_x0 >= min(plot_w, min_fw))
-            model.Add(global_z1 - global_z0 >= min(plot_l, min_fl))
+                model.add(global_x0 <= rv['x'])
+                model.add(global_x1 >= rv['x_end'])
+                model.add(global_z1 >= rv['z_end'])
+            model.add(global_x1 - global_x0 >= min(plot_w, min_fw))
+            model.add(global_z1 - global_z0 >= min(plot_l, min_fl))
 
         # Master bedroom area ≥ any regular bedroom
         masters = [rv for rv in room_vars.values() if rv['type'] == 'master_bedroom']
@@ -504,11 +504,11 @@ class CPSolver:
         if masters and beds:
             m = masters[0]
             ma = new_int_var(model, 0, plot_w * plot_l, 'master_area')
-            model.AddMultiplicationEquality(ma, [m['w'], m['l']])
+            model.add_multiplication_equality(ma, [m['w'], m['l']])
             for i, b in enumerate(beds):
                 ba = new_int_var(model, 0, plot_w * plot_l, f'bed_area_{i}')
-                model.AddMultiplicationEquality(ba, [b['w'], b['l']])
-                model.Add(ma >= ba)
+                model.add_multiplication_equality(ba, [b['w'], b['l']])
+                model.add(ma >= ba)
         # Default zoning is deliberately soft. Only explicit hard directional
         # constraints are promoted to CP-SAT feasibility rules.
         pub_count, srv_count, priv_count = 0, 0, 0
@@ -561,9 +561,9 @@ class CPSolver:
                     # fills the plot afterwards can nudge it into the wrong one.
                     placed = new_int_var(model, 0, 1, f'dir_{r_id}_{axis}_{hard_direction_count}')
                     if axis in ('east', 'south'):
-                        model.Add(expr >= limit + DIRECTION_MARGIN).OnlyEnforceIf(placed)
+                        model.add(expr >= limit + DIRECTION_MARGIN).only_enforce_if(placed)
                     else:
-                        model.Add(expr <= limit - DIRECTION_MARGIN).OnlyEnforceIf(placed)
+                        model.add(expr <= limit - DIRECTION_MARGIN).only_enforce_if(placed)
                     direction_penalties.append(placed.Not() * DIRECTION_MISS_PENALTY)
 
         logger.info(f"[ZONE] Public rooms={pub_count} | Service rooms={srv_count} | Private rooms={priv_count} (soft defaults)")
@@ -602,12 +602,12 @@ class CPSolver:
                             )
                         a, b = room_vars[relation.source_room_id], room_vars[relation.target_room_id]
                         gap = to_cp(max(1.0, relation.required_overlap_ft))
-                        sides = [model.NewBoolVar(f"sep_{relation.relation_id}_{index}") for index in range(4)]
-                        model.Add(a['x_end'] + gap <= b['x']).OnlyEnforceIf(sides[0])
-                        model.Add(b['x_end'] + gap <= a['x']).OnlyEnforceIf(sides[1])
-                        model.Add(a['z_end'] + gap <= b['z']).OnlyEnforceIf(sides[2])
-                        model.Add(b['z_end'] + gap <= a['z']).OnlyEnforceIf(sides[3])
-                        model.AddBoolOr(sides)
+                        sides = [model.new_bool_var(f"sep_{relation.relation_id}_{index}") for index in range(4)]
+                        model.add(a['x_end'] + gap <= b['x']).only_enforce_if(sides[0])
+                        model.add(b['x_end'] + gap <= a['x']).only_enforce_if(sides[1])
+                        model.add(a['z_end'] + gap <= b['z']).only_enforce_if(sides[2])
+                        model.add(b['z_end'] + gap <= a['z']).only_enforce_if(sides[3])
+                        model.add_bool_or(sides)
                         encoded_relation_ids.add(relation.relation_id)
                     continue
                 if kind == "adjacent" and not relation.is_hard:
@@ -715,15 +715,15 @@ class CPSolver:
                 if pair_set in hard_forbidden_pairs:
                     a, b = room_vars[id_a], room_vars[id_b]
                     # Force ≥ 1 grid-unit gap in at least one direction
-                    s1 = model.NewBoolVar(f'fsep_l_{id_a}_{id_b}')
-                    s2 = model.NewBoolVar(f'fsep_r_{id_a}_{id_b}')
-                    s3 = model.NewBoolVar(f'fsep_a_{id_a}_{id_b}')
-                    s4 = model.NewBoolVar(f'fsep_b_{id_a}_{id_b}')
+                    s1 = model.new_bool_var(f'fsep_l_{id_a}_{id_b}')
+                    s2 = model.new_bool_var(f'fsep_r_{id_a}_{id_b}')
+                    s3 = model.new_bool_var(f'fsep_a_{id_a}_{id_b}')
+                    s4 = model.new_bool_var(f'fsep_b_{id_a}_{id_b}')
 
-                    model.add(a['x'] + a['w'] + to_cp(0.375) + 1 <= b['x']).OnlyEnforceIf(s1)
-                    model.add(b['x'] + b['w'] + to_cp(0.375) + 1 <= a['x']).OnlyEnforceIf(s2)
-                    model.add(a['z'] + a['l'] + to_cp(0.375) + 1 <= b['z']).OnlyEnforceIf(s3)
-                    model.add(b['z'] + b['l'] + to_cp(0.375) + 1 <= a['z']).OnlyEnforceIf(s4)
+                    model.add(a['x'] + a['w'] + to_cp(0.375) + 1 <= b['x']).only_enforce_if(s1)
+                    model.add(b['x'] + b['w'] + to_cp(0.375) + 1 <= a['x']).only_enforce_if(s2)
+                    model.add(a['z'] + a['l'] + to_cp(0.375) + 1 <= b['z']).only_enforce_if(s3)
+                    model.add(b['z'] + b['l'] + to_cp(0.375) + 1 <= a['z']).only_enforce_if(s4)
 
                     model.add_bool_or([s1, s2, s3, s4])
                     forbidden_count += 1
@@ -759,10 +759,10 @@ class CPSolver:
             zz0 = new_int_var(model, 0, plot_l, f'{z_name}_z0')
             zz1 = new_int_var(model, 0, plot_l, f'{z_name}_z1')
             for rv in z_rooms:
-                model.Add(zx0 <= rv['x'])
-                model.Add(zx1 >= rv['x'] + rv['w'])
-                model.Add(zz0 <= rv['z'])
-                model.Add(zz1 >= rv['z'] + rv['l'])
+                model.add(zx0 <= rv['x'])
+                model.add(zx1 >= rv['x'] + rv['w'])
+                model.add(zz0 <= rv['z'])
+                model.add(zz1 >= rv['z'] + rv['l'])
             # Cluster tightly
             obj_terms.append((zx1 - zx0) * 3)
             obj_terms.append((zz1 - zz0) * 3)
@@ -778,10 +778,10 @@ class CPSolver:
         global_z0 = new_int_var(model, 0, plot_l, 'global_z0')
         global_z1 = new_int_var(model, 0, plot_l, 'global_z1')
         for rv in room_vars.values():
-            model.Add(global_x0 <= rv['x'])
-            model.Add(global_x1 >= rv['x'] + rv['w'])
-            model.Add(global_z0 <= rv['z'])
-            model.Add(global_z1 >= rv['z'] + rv['l'])
+            model.add(global_x0 <= rv['x'])
+            model.add(global_x1 >= rv['x'] + rv['w'])
+            model.add(global_z0 <= rv['z'])
+            model.add(global_z1 >= rv['z'] + rv['l'])
 
         # Entrance boundary constraint: the designated entrance room must touch
         # the specified plot boundary with at least the minimum opening width.
@@ -815,21 +815,21 @@ class CPSolver:
                 # Map boundary aliases to canonical names
                 if boundary in ('south', 'front') or coord_match(z_val, 0.0):
                     # Room must touch z=0 boundary (south edge)
-                    model.Add(entrance_room['z'] == math.ceil(float((allowed_bounds or (0,0,plot_w_ft,plot_l_ft))[1]) * COORD_SCALE) + to_cp(0.75))
+                    model.add(entrance_room['z'] == math.ceil(float((allowed_bounds or (0,0,plot_w_ft,plot_l_ft))[1]) * COORD_SCALE) + to_cp(0.75))
                     # Room width must be at least the opening width
-                    model.Add(entrance_room['w'] >= min_opening)
+                    model.add(entrance_room['w'] >= min_opening)
                 elif boundary in ('north', 'back') or coord_match(z_val, plot_l_ft):
                     # Room must touch z=plot_l boundary (north edge)
-                    model.Add(entrance_room['z_end'] == math.floor(float((allowed_bounds or (0,0,plot_w_ft,plot_l_ft))[3]) * COORD_SCALE) - to_cp(0.75))
-                    model.Add(entrance_room['w'] >= min_opening)
+                    model.add(entrance_room['z_end'] == math.floor(float((allowed_bounds or (0,0,plot_w_ft,plot_l_ft))[3]) * COORD_SCALE) - to_cp(0.75))
+                    model.add(entrance_room['w'] >= min_opening)
                 elif boundary in ('west', 'left') or coord_match(x_val, 0.0):
                     # Room must touch x=0 boundary (west edge)
-                    model.Add(entrance_room['x'] == math.ceil(float((allowed_bounds or (0,0,plot_w_ft,plot_l_ft))[0]) * COORD_SCALE) + to_cp(0.75))
-                    model.Add(entrance_room['l'] >= min_opening)
+                    model.add(entrance_room['x'] == math.ceil(float((allowed_bounds or (0,0,plot_w_ft,plot_l_ft))[0]) * COORD_SCALE) + to_cp(0.75))
+                    model.add(entrance_room['l'] >= min_opening)
                 elif boundary in ('east', 'right') or coord_match(x_val, plot_w_ft):
                     # Room must touch x=plot_w boundary (east edge)
-                    model.Add(entrance_room['x_end'] == math.floor(float((allowed_bounds or (0,0,plot_w_ft,plot_l_ft))[2]) * COORD_SCALE) - to_cp(0.75))
-                    model.Add(entrance_room['l'] >= min_opening)
+                    model.add(entrance_room['x_end'] == math.floor(float((allowed_bounds or (0,0,plot_w_ft,plot_l_ft))[2]) * COORD_SCALE) - to_cp(0.75))
+                    model.add(entrance_room['l'] >= min_opening)
                 # If boundary is not recognized, no entrance constraint is added
 
         obj_terms.append((global_x1 - global_x0) * 10)
@@ -862,8 +862,8 @@ class CPSolver:
         for r_id, rv in room_vars.items():
             cx = new_int_var(model, 0, plot_w * 2, f'cx_{r_id}')
             cz = new_int_var(model, 0, plot_l * 2, f'cz_{r_id}')
-            model.Add(cx == 2 * rv['x'] + rv['w'])
-            model.Add(cz == 2 * rv['z'] + rv['l'])
+            model.add(cx == 2 * rv['x'] + rv['w'])
+            model.add(cz == 2 * rv['z'] + rv['l'])
 
             if rv.get('location_pref') == 'front':
                 obj_terms.append(10 * cz)
@@ -873,10 +873,10 @@ class CPSolver:
                 # Minimise distance between room centre and buildable-plot
                 # centre. This remains soft so hard access, adjacency and
                 # non-overlap constraints can select a nearby feasible spot.
-                center_dx = model.NewIntVar(0, plot_w * 2, f'center_dx_{r_id}')
-                center_dz = model.NewIntVar(0, plot_l * 2, f'center_dz_{r_id}')
-                model.AddAbsEquality(center_dx, cx - plot_w)
-                model.AddAbsEquality(center_dz, cz - plot_l)
+                center_dx = model.new_int_var(0, plot_w * 2, f'center_dx_{r_id}')
+                center_dz = model.new_int_var(0, plot_l * 2, f'center_dz_{r_id}')
+                model.add_abs_equality(center_dx, cx - plot_w)
+                model.add_abs_equality(center_dz, cz - plot_l)
                 center_weight = max(1, min(50, int(rv.get('location_weight', 8))))
                 obj_terms.append(center_weight * center_dx)
                 obj_terms.append(center_weight * center_dz)
@@ -932,13 +932,13 @@ class CPSolver:
                 tv = room_vars[tid]
                 cx2 = new_int_var(model, 0, plot_w * 2, f'cx2_{r_id}_{tid}')
                 cz2 = new_int_var(model, 0, plot_l * 2, f'cz2_{r_id}_{tid}')
-                model.Add(cx2 == 2 * tv['x'] + tv['w'])
-                model.Add(cz2 == 2 * tv['z'] + tv['l'])
+                model.add(cx2 == 2 * tv['x'] + tv['w'])
+                model.add(cz2 == 2 * tv['z'] + tv['l'])
 
                 dx = new_int_var(model, 0, plot_w * 2, f'dx_{r_id}_{tid}')
                 dz = new_int_var(model, 0, plot_l * 2, f'dz_{r_id}_{tid}')
-                model.AddAbsEquality(dx, cx - cx2)
-                model.AddAbsEquality(dz, cz - cz2)
+                model.add_abs_equality(dx, cx - cx2)
+                model.add_abs_equality(dz, cz - cz2)
                 if conn.get('intent') == 'separation':
                     obj_terms.append(-wt * dx)
                     obj_terms.append(-wt * dz)
@@ -956,9 +956,9 @@ class CPSolver:
         # a handful of booleans, nothing like the pairwise distance matrix -
         # so a recovered plan still answers what was actually asked for.
         if not floor_data.get('relaxed_recovery'):
-            model.Minimize(sum(obj_terms))
+            model.minimize(sum(obj_terms))
         elif direction_penalties:
-            model.Minimize(sum(direction_penalties))
+            model.minimize(sum(direction_penalties))
 
         # ────────────────────────────────────────────
         # PHASE 6 — Solve
@@ -992,8 +992,8 @@ class CPSolver:
         # Replace any remaining NewIntVar references that slipped through
         # (the model was already constructed with new_int_var above)
 
-        status = solver.Solve(model)
-        floor_data['cp_sat_status'] = solver.StatusName(status)
+        status = solver.solve(model)
+        floor_data['cp_sat_status'] = solver.status_name(status)
 
         if status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
             quality = "optimal" if status == cp_model.OPTIMAL else "feasible"
@@ -1005,10 +1005,10 @@ class CPSolver:
                     "id": r_id,
                     "type": rv['type'],
                     "connections": rv['connections'],
-                    "x": from_cp(solver.Value(rv['x'])),
-                    "z": from_cp(solver.Value(rv['z'])),
-                    "width": from_cp(solver.Value(rv['w'])),
-                    "length": from_cp(solver.Value(rv['l'])),
+                    "x": from_cp(solver.value(rv['x'])),
+                    "z": from_cp(solver.value(rv['z'])),
+                    "width": from_cp(solver.value(rv['w'])),
+                    "length": from_cp(solver.value(rv['l'])),
                 })
 
             # ── PHASE 7 — Post-Solve Validation ──
@@ -1236,33 +1236,33 @@ class CPSolver:
 
                 x_end = new_int_var(model, 0, max(plot_w, 2000), f'xe_{r_id}')
                 z_end = new_int_var(model, 0, max(plot_l, 2000), f'ze_{r_id}')
-                model.Add(x_end == x + w)
-                model.Add(z_end == z + l)
+                model.add(x_end == x + w)
+                model.add(z_end == z + l)
 
                 if final_stage != "variables_only" and allowed_bounds and "fixed_rect" not in room and not room.get("is_outdoor") and str(room.get("roof_type", "")).lower() != "open":
                     bx0 = math.ceil(float(allowed_bounds[0]) * COORD_SCALE)
                     bz0 = math.ceil(float(allowed_bounds[1]) * COORD_SCALE)
                     bx1 = math.floor(float(allowed_bounds[2]) * COORD_SCALE)
                     bz1 = math.floor(float(allowed_bounds[3]) * COORD_SCALE)
-                    model.Add(x >= max(0, bx0))
-                    model.Add(z >= max(0, bz0))
-                    model.Add(x_end <= min(plot_w, bx1))
-                    model.Add(z_end <= min(plot_l, bz1))
+                    model.add(x >= max(0, bx0))
+                    model.add(z >= max(0, bz0))
+                    model.add(x_end <= min(plot_w, bx1))
+                    model.add(z_end <= min(plot_l, bz1))
 
-                x_iv = model.NewIntervalVar(x, w, x_end, f'xi_{r_id}')
-                z_iv = model.NewIntervalVar(z, l, z_end, f'zi_{r_id}')
+                x_iv = model.new_interval_var(x, w, x_end, f'xi_{r_id}')
+                z_iv = model.new_interval_var(z, l, z_end, f'zi_{r_id}')
 
                 if final_stage in {"room_dimensions", "no_overlap", "fixed_rooms", "structural_adjacency", "forbidden_adjacency"}:
                     base_area = room.get("target_area") or ROOM_MINIMUMS.get(r_type, _DEFAULT_MIN).get("area", 64)
                     min_area_ft = max(1.0, float(base_area))
                     area = new_int_var(model, 0, max(plot_w * plot_l, 1000000), f'area_{r_id}')
-                    model.AddMultiplicationEquality(area, [w, l])
-                    model.Add(area >= int(min_area_ft * COORD_SCALE * COORD_SCALE))
+                    model.add_multiplication_equality(area, [w, l])
+                    model.add(area >= int(min_area_ft * COORD_SCALE * COORD_SCALE))
 
                 room_vars[r_id] = {'type': r_type, 'connections': room.get('connections', []), 'x': x, 'z': z, 'w': w, 'l': l, 'x_end': x_end, 'z_end': z_end, 'x_iv': x_iv, 'z_iv': z_iv}
 
             if final_stage in {"no_overlap", "fixed_rooms", "structural_adjacency", "forbidden_adjacency"}:
-                model.AddNoOverlap2D([rv['x_iv'] for rv in room_vars.values()], [rv['z_iv'] for rv in room_vars.values()])
+                model.add_no_overlap_2d([rv['x_iv'] for rv in room_vars.values()], [rv['z_iv'] for rv in room_vars.values()])
 
             if final_stage == "structural_adjacency":
                 for r_id, rv in room_vars.items():
@@ -1281,20 +1281,20 @@ class CPSolver:
                         id_a, id_b = all_ids[i], all_ids[j]
                         if frozenset({room_vars[id_a]['type'], room_vars[id_b]['type']}) in FORBIDDEN_PAIRS:
                             a, b = room_vars[id_a], room_vars[id_b]
-                            s1, s2, s3, s4 = model.NewBoolVar('s1'), model.NewBoolVar('s2'), model.NewBoolVar('s3'), model.NewBoolVar('s4')
-                            model.Add(a['x'] + a['w'] + 1 <= b['x']).OnlyEnforceIf(s1)
-                            model.Add(b['x'] + b['w'] + 1 <= a['x']).OnlyEnforceIf(s2)
-                            model.Add(a['z'] + a['l'] + 1 <= b['z']).OnlyEnforceIf(s3)
-                            model.Add(b['z'] + b['l'] + 1 <= a['z']).OnlyEnforceIf(s4)
-                            model.AddBoolOr([s1, s2, s3, s4])
+                            s1, s2, s3, s4 = model.new_bool_var('s1'), model.new_bool_var('s2'), model.new_bool_var('s3'), model.new_bool_var('s4')
+                            model.add(a['x'] + a['w'] + 1 <= b['x']).only_enforce_if(s1)
+                            model.add(b['x'] + b['w'] + 1 <= a['x']).only_enforce_if(s2)
+                            model.add(a['z'] + a['l'] + 1 <= b['z']).only_enforce_if(s3)
+                            model.add(b['z'] + b['l'] + 1 <= a['z']).only_enforce_if(s4)
+                            model.add_bool_or([s1, s2, s3, s4])
 
             solver = cp_model.CpSolver()
             remaining = solve_time_remaining()
             if remaining is not None and remaining <= 0:
                 return 'deadline exceeded'
             solver.parameters.max_time_in_seconds = min(1.0, remaining) if remaining is not None else 1.0
-            status = solver.Solve(model)
-            status_name = solver.StatusName(status)
+            status = solver.solve(model)
+            status_name = solver.status_name(status)
             logger.info(f"[MODEL DIAGNOSTIC] stage={final_stage} status={status_name}")
             if status == cp_model.INFEASIBLE and first_failing_stage == "none":
                 first_failing_stage = final_stage
@@ -1336,30 +1336,30 @@ class CPSolver:
         wall_gap = to_cp(INTERIOR_PARTITION_FT) if wall_aware is not False else 0
 
         # Case 1 — A left of B  (A.x_end + wall_gap == B.x, Z overlap ≥ min_overlap)
-        c1 = model.NewBoolVar(f'L_{tag}')
-        model.Add(a['x'] + a['w'] + wall_gap == b['x']).OnlyEnforceIf(c1)
-        model.Add(a['z'] + min_overlap <= b['z'] + b['l']).OnlyEnforceIf(c1)
-        model.Add(b['z'] + min_overlap <= a['z'] + a['l']).OnlyEnforceIf(c1)
+        c1 = model.new_bool_var(f'L_{tag}')
+        model.add(a['x'] + a['w'] + wall_gap == b['x']).only_enforce_if(c1)
+        model.add(a['z'] + min_overlap <= b['z'] + b['l']).only_enforce_if(c1)
+        model.add(b['z'] + min_overlap <= a['z'] + a['l']).only_enforce_if(c1)
 
         # Case 2 — A right of B  (B.x_end + wall_gap == A.x)
-        c2 = model.NewBoolVar(f'R_{tag}')
-        model.Add(b['x'] + b['w'] + wall_gap == a['x']).OnlyEnforceIf(c2)
-        model.Add(a['z'] + min_overlap <= b['z'] + b['l']).OnlyEnforceIf(c2)
-        model.Add(b['z'] + min_overlap <= a['z'] + a['l']).OnlyEnforceIf(c2)
+        c2 = model.new_bool_var(f'R_{tag}')
+        model.add(b['x'] + b['w'] + wall_gap == a['x']).only_enforce_if(c2)
+        model.add(a['z'] + min_overlap <= b['z'] + b['l']).only_enforce_if(c2)
+        model.add(b['z'] + min_overlap <= a['z'] + a['l']).only_enforce_if(c2)
 
         # Case 3 — A above B  (A.z_end + wall_gap == B.z, X overlap ≥ min_overlap)
-        c3 = model.NewBoolVar(f'A_{tag}')
-        model.Add(a['z'] + a['l'] + wall_gap == b['z']).OnlyEnforceIf(c3)
-        model.Add(a['x'] + min_overlap <= b['x'] + b['w']).OnlyEnforceIf(c3)
-        model.Add(b['x'] + min_overlap <= a['x'] + a['w']).OnlyEnforceIf(c3)
+        c3 = model.new_bool_var(f'A_{tag}')
+        model.add(a['z'] + a['l'] + wall_gap == b['z']).only_enforce_if(c3)
+        model.add(a['x'] + min_overlap <= b['x'] + b['w']).only_enforce_if(c3)
+        model.add(b['x'] + min_overlap <= a['x'] + a['w']).only_enforce_if(c3)
 
         # Case 4 — A below B  (B.z_end + wall_gap == A.z)
-        c4 = model.NewBoolVar(f'B_{tag}')
-        model.Add(b['z'] + b['l'] + wall_gap == a['z']).OnlyEnforceIf(c4)
-        model.Add(a['x'] + min_overlap <= b['x'] + b['w']).OnlyEnforceIf(c4)
-        model.Add(b['x'] + min_overlap <= a['x'] + a['w']).OnlyEnforceIf(c4)
+        c4 = model.new_bool_var(f'B_{tag}')
+        model.add(b['z'] + b['l'] + wall_gap == a['z']).only_enforce_if(c4)
+        model.add(a['x'] + min_overlap <= b['x'] + b['w']).only_enforce_if(c4)
+        model.add(b['x'] + min_overlap <= a['x'] + a['w']).only_enforce_if(c4)
 
-        model.AddBoolOr([c1, c2, c3, c4])
+        model.add_bool_or([c1, c2, c3, c4])
 
     def _validate(self, rooms, hard_forbidden_pairs=None, validate_reachability=True):
         """BFS reachability + forbidden-adjacency + door-feasibility post-check."""
