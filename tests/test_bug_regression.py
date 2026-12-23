@@ -101,10 +101,10 @@ class TestSharedWallLengthEnforcement:
         """Required adjacency with >= 1.0 ft shared wall should be accepted."""
         solver = LayoutSolver()
 
-        # Kitchen and living share horizontal wall at z=10.0 with 10 ft overlap
+        # Kitchen and living have a 0.375 ft partition with 10 ft overlap
         placed_rooms = [
             {'id': 'kitchen', 'type': 'kitchen', 'x': 0.0, 'z': 0.0, 'width': 10.0, 'length': 10.0},
-            {'id': 'living_room', 'type': 'living_room', 'x': 0.0, 'z': 10.0, 'width': 14.0, 'length': 16.0},
+            {'id': 'living_room', 'type': 'living_room', 'x': 0.0, 'z': 10.375, 'width': 14.0, 'length': 16.0},
         ]
         required_adjacencies = [{'source': 'kitchen', 'target': 'living_room'}]
         forbidden_adjacencies = []
