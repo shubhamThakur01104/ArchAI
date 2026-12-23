@@ -271,6 +271,8 @@ class LayoutSolver:
                     'overall_passed': False,
                 })
 
+        best_valid = None
+        valid_count = 0
         # Try each selected topology candidate in ranked order
         for idx, topo_candidate in enumerate(selected):
             if solve_deadline_passed():
@@ -384,7 +386,27 @@ class LayoutSolver:
 
             if overall_passed:
                 final_candidate = candidate
-                break
+                # Compare realized, validated layouts rather than accepting the
+                # first feasible topology regardless of its unused footprint.
+                x0 = min(r['x'] for r in placed_rooms)
+                z0 = min(r['z'] for r in placed_rooms)
+                x1 = max(r['x'] + r['width'] for r in placed_rooms)
+                z1 = max(r['z'] + r['length'] for r in placed_rooms)
+                area = sum(r['width'] * r['length'] for r in placed_rooms)
+                rank = ((x1-x0)*(z1-z0)-area, (x1-x0)+(z1-z0))
+                candidate_results[-1]['bounding_unused_area_ft2'] = rank[0]
+                if best_valid is None or rank < best_valid[0]:
+                    best_valid = (rank, placed_rooms, validation, adjacency_validation,
+                                  final_candidate, envelope, conceptual_warnings)
+                valid_count += 1
+                # Bound refinement to two valid topologies and the existing deadline.
+                if valid_count >= 2 or not require_window_hosts:
+                    break
+
+        if best_valid is not None:
+            (_, placed_rooms, validation, adjacency_validation, final_candidate,
+             envelope, conceptual_warnings) = best_valid
+            overall_passed = True
 
         # Try additional circulation space only after the original program fails.
         if not overall_passed and auto_corridor and len(rooms) >= 3 and not any(
