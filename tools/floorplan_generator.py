@@ -424,6 +424,19 @@ def generate_floorplan(
             validation=validation_result,
         )
 
+    # A solved rectangle schedule must still contain every requested room.
+    requested_ids = {r["id"] for r in validated_rooms}
+    placed_ids = {r["id"] for r in placed_rooms}
+    missing_ids = sorted(requested_ids - placed_ids)
+    requirement_review = dict(schedule_complete=not missing_ids,
+                              missing_room_ids=missing_ids,
+                              client_brief_verified=False,
+                              parking_verified=False,
+                              scope="Submitted room schedule only; original client brief and parking require separate verification")
+    if missing_ids:
+        return _error_result("error", "Required rooms missing from solved layout: " + ", ".join(missing_ids),
+                             start_time, rooms=placed_rooms, validation=requirement_review)
+
     # ---- Calculate metrics ----
     total_area = sum(r["width"] * r["length"] for r in placed_rooms)
     plot_area = site_polygon.area_sqft if site_polygon is not None else validated_plot_width * validated_plot_length
@@ -503,6 +516,7 @@ def generate_floorplan(
     if site_polygon is not None:
         json_data['survey_plot']=site_polygon.describe()
         json_data['site_grid']=site_grid
+    json_data['requirement_review']=requirement_review
     json_data['vastu']=vastu
     json_data['drawing'] = drawing
     json_data['auto_added_rooms'] = result.get('auto_added_rooms', [])
@@ -515,6 +529,7 @@ def generate_floorplan(
         "survey_plot": site_polygon.describe() if site_polygon is not None else None,
         "site_grid": site_grid,
         "vastu": vastu,
+        "requirement_review": requirement_review,
         "status": "solved",
         "plot": {"width": validated_plot_width, "length": validated_plot_length},
         "rooms": placed_rooms,
