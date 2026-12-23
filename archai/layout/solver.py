@@ -427,7 +427,9 @@ class LayoutSolver:
                     'NEU-008_proposed_direct_access_count': dining_preference,
                     'NEU-008_applicable': bool(dining_ids and service_ids),
                 }
-                rank = (round(enclosed_void, 6), -dining_preference, round(bounding_unused, 6),
+                privacy_exposure = topo_candidate.objectives.get('CHI-009_bedroom_exposure', 0.0)
+                candidate_results[-1]['knowledge_preferences']['CHI-009_bedroom_exposure'] = privacy_exposure
+                rank = (round(enclosed_void, 6), privacy_exposure, -dining_preference, round(bounding_unused, 6),
                         round(exterior_perimeter, 6), (x1-x0)+(z1-z0))
                 candidate_results[-1]['enclosed_void_proxy_ft2'] = enclosed_void
                 candidate_results[-1]['exterior_perimeter_proxy_ft'] = exterior_perimeter
