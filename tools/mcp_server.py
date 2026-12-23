@@ -185,7 +185,11 @@ def list_projects() -> list:
 def get_project_status(project_id: str) -> dict:
     """Read requirements, missing questions, budget and feasibility; no generation."""
     with project_session(project_id) as (projects, interview):
-        return review(projects, interview)
+        state = review(projects, interview)
+        if not state["ready"]:
+            from tools.layout_alternatives import consult_constraints
+            state["consultation"] = consult_constraints(state["request"], state["context"])
+        return state
 
 
 def update_requirements(project_id: str, request: RequestInput | None = None,
@@ -362,7 +366,9 @@ def generate_approved_floorplan(project_id: str, snapshot_id: str | None = None)
             projects.record_generation("export_selected_candidate",dict(snapshot_id=snapshot_id),result)
             return dict(result,success=True,snapshot_id=snapshot_id)
         if not state["ready"]:
-            return {"success": False, "status": "requirements_not_ready", "review": state}
+            from tools.layout_alternatives import consult_constraints
+            return {"success": False, "status": "requirements_not_ready", "review": state,
+                    "consultation": consult_constraints(state["request"], state["context"])}
         if REQUIRE_FLOORPLAN_APPROVAL:
             events = projects.history(project_id)
             receipts = [e for e in events if e["kind"] in ("mcp_approval", "mcp_consumed")]
@@ -374,7 +380,26 @@ def generate_approved_floorplan(project_id: str, snapshot_id: str | None = None)
         else:
             projects._write(projects._folder(project_id), dict(kind="mcp_consumed", digest=state["review_digest"], approval_required=False))
         from tools.floorplan_generator import generate_floorplan
-        result = generate_floorplan(**state["request"])
+        request = dict(state["request"])
+        context = state["context"]
+        preference = context.get("vastu")
+        if isinstance(preference, str) and preference.lower() in ("off", "preferred", "strict"):
+            request["vastu_mode"] = preference.lower()
+        result = generate_floorplan(**request)
+        if result.get("success"):
+            from archai.homeai.client_planning import assess_client_program
+            planning = assess_client_program(result.get("rooms", []), context)
+            result["client_requirement_review"] = dict(
+                conflicts=planning["conflicts"], questions=planning["questions"],
+                parking_requested=context.get("parking"), parking_verified=False,
+                client_brief_verified=False,
+                requires_review=True)
+            if planning["conflicts"]:
+                result["status"] = "requirements_review_required"
+                result["success"] = False
+        if not result.get("success"):
+            from tools.layout_alternatives import consult_constraints
+            result["consultation"] = consult_constraints(request, context, result)
         projects.record_generation("generate_floorplan", state["request"], result)
         return dict(result, construction_approval=False, visual_verified=False, human_approval_required=REQUIRE_FLOORPLAN_APPROVAL)
 
