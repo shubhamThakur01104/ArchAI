@@ -17,7 +17,7 @@ from archai.layout.furniture_assets import render_furniture
 
 
 
-def _optimize_joint(rooms, walls, specs, requests, *, max_attempts, passage_ft, grid_ft):
+def _optimize_joint(rooms, walls, specs, requests, *, max_attempts, passage_ft, grid_ft, reuse=None):
     """CP-SAT door candidate selection with independently validated furniture."""
     from ortools.sat.python import cp_model
     from archai.layout.opening_geometry import intersection
@@ -39,7 +39,17 @@ def _optimize_joint(rooms, walls, specs, requests, *, max_attempts, passage_ft, 
         if best is None or result['score']<best['score']:
             best=dict(result,specs=[dict(s) for s in candidate])
         return result['score']
-    initial=evaluate(specs)
+    reused = bool(reuse and all(reuse.get(k) == v for k,v in (
+        ('rooms', rooms), ('walls', walls), ('specs', specs), ('requests', requests),
+        ('passage_ft', passage_ft), ('grid_ft', grid_ft)))
+        and reuse.get('optimized') and not any(reuse['optimized']['score']))
+    if reused:
+        from copy import deepcopy
+        best = dict(deepcopy(reuse['optimized']), specs=[dict(s) for s in specs])
+        initial = best['score']
+        history.append(dict(score=initial, doors=[dict(s) for s in specs], solver='reused_candidate'))
+    else:
+        initial=evaluate(specs)
     if any(initial):
         # Prioritize doors serving rooms with missing fixtures or failed access.
         missing=set(best['furniture']['unplaced'])
@@ -192,7 +202,7 @@ def _optimize_joint(rooms, walls, specs, requests, *, max_attempts, passage_ft, 
     return selected,best
 
 
-def build_drawing(plot_width, plot_length, rooms, output_dir, *, entrance_room, road_side, connections, window_requests, furniture_requests=(), private_rooms=(), ensuite_owners=None, allowed_bounds=None, max_attempts=12, passage_ft=2.5, grid_ft=.25, site_polygon=None, blocked_window_sides=(), opening_details=None):
+def build_drawing(plot_width, plot_length, rooms, output_dir, *, entrance_room, road_side, connections, window_requests, furniture_requests=(), private_rooms=(), ensuite_owners=None, allowed_bounds=None, max_attempts=12, passage_ft=2.5, grid_ft=.25, site_polygon=None, blocked_window_sides=(), opening_details=None, optimization_reuse=None):
     """Generate a conceptual drawing; report unresolved collisions and furniture.
 
     The solver supplies room rectangles and explicit access connections.
@@ -216,7 +226,7 @@ def build_drawing(plot_width, plot_length, rooms, output_dir, *, entrance_room, 
             if road_side: raise
     if entrance is None: raise ValueError('No feasible exterior entrance')
     specs, optimized = _optimize_joint(rooms, walls, doors+[entrance], furniture_requests,
-        max_attempts=max_attempts, passage_ft=passage_ft, grid_ft=grid_ft)
+        max_attempts=max_attempts, passage_ft=passage_ft, grid_ft=grid_ft, reuse=optimization_reuse)
     door_optimization = dict(attempts=len(optimized['attempts']),
         remaining_potential_collisions=len(optimized['collisions']), joint=True)
     missing_windows=[]
