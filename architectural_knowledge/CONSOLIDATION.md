@@ -1,0 +1,5 @@
+# Phase 2 consolidation
+33 unique indexed rules; all four source arrays parsed and every index entry resolved. Canonical normalized review view: rules/consolidated_catalog.json; original files retain provenance. No runtime activation. Regenerate view when originals change.
+
+Priority: applicable law and safety, approved hard brief, design guidance, optional Vastu. NBC references require local adoption and applicability checks. No invented numeric weights. Keep mm/m/m2 source units; convert explicitly at feet boundary. Do not conflate bedmaking clearance with passage width, kitchen work triangle with universal requirement, window coverage with ventilation, or NBC direct WC opening prohibition with user's broader separation preference. USA worktop references are not Indian law. Overlapping principles (PLN-002/CHI-002–006, CIR-001/CHI-007–008, NEU-009/NBC-005–006) share evaluation evidence, not additive duplicate penalties. Alexander and Vastu backlog remain non-executable. Source completeness and local bylaws pending.
+
