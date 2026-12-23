@@ -442,7 +442,31 @@ class LayoutSolver:
                     'CIR-001_circulation_area_fraction': circulation_fraction,
                     'CHI-007_topology_route_cost': circulation_cost,
                 })
-                rank = (round(enclosed_void, 6), privacy_exposure, -dining_preference,
+                # DIM-001: screen the actual requested furniture schedule
+                # against clear room dimensions before selecting a layout.
+                # Use the existing packing margin, not a new regulatory rule.
+                # Necessary conditions only: no second furniture solver run.
+                room_by_id = {r['id']: r for r in placed_rooms}
+                furniture_area = {}
+                furniture_fit_issues = []
+                for item in inputs['furniture_requests']:
+                    rid = item['room_id']
+                    room = room_by_id[rid]
+                    w, l = item['width'], item['length']
+                    rw, rl = room['width'] - 1.0, room['length'] - 1.0
+                    if not ((w <= rw and l <= rl) or (l <= rw and w <= rl)):
+                        furniture_fit_issues.append(item['id'])
+                    furniture_area[rid] = furniture_area.get(rid, 0.0) + w*l
+                crowded_rooms = sorted(rid for rid, occupied in furniture_area.items()
+                    if occupied > max(0.0, room_by_id[rid]['width']-1.0)
+                                  * max(0.0, room_by_id[rid]['length']-1.0))
+                furniture_cost = len(furniture_fit_issues) + len(crowded_rooms)
+                candidate_results[-1]['knowledge_preferences'].update({
+                    'DIM-001_oversize_furniture_ids': furniture_fit_issues,
+                    'DIM-001_insufficient_footprint_rooms': crowded_rooms,
+                    'DIM-001_preflight_cost': furniture_cost,
+                })
+                rank = (furniture_cost, round(enclosed_void, 6), privacy_exposure, -dining_preference,
                         circulation_cost, round(circulation_fraction, 6), round(bounding_unused, 6),
                         round(exterior_perimeter, 6), (x1-x0)+(z1-z0))
                 candidate_results[-1]['enclosed_void_proxy_ft2'] = enclosed_void
