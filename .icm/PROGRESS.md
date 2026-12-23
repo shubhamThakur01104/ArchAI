@@ -27,11 +27,22 @@
 
 ## Current Status Summary
 
-- **Adjacency (3.2):** Code implemented and verified historically (64/64 across 4 suites, 2026-12-17). Not re-verified this session.
-- **Entrance & circulation (3.3):** Code implemented (entrance boundary, reachability BFS, private-room transit rejection). Historical: 4-room 30×40 benchmark fails because bathroom is only reachable through bedroom. Regression tests not added.
+- **Adjacency (3.2):** Code implemented and verified historically (64/64 across 4 suites, 2026-12-17). Not re-verified this session — audit found P0 bug: required adjacency shared wall length not enforced; adjacency validation passes even when shared_wall_length = 0.00 ft. BUG-001.
+- **Entrance & circulation (3.3):** Code implemented (entrance boundary, reachability BFS, private-room transit rejection). Audit confirmed 4-room 30×40 benchmark: rooms geometrically placed but circulation validity depends on shared wall enforcement which is broken (BUG-001). Private-room transit rejection logic exists but may be bypassed when topology accepts corner-contact adjacencies.
 - **Electrical/Plumbing/Structural/Multistorey/Estimation:** Modules exist with pipeline/export entry points; integration into the floorplan generator tool and runtime verification not established.
 - **LibreCAD:** `tools/cad_tools.py` exists (ezdxf create/modify/inspect/verify + `open_in_librecad` launch); LibreCAD has no automation API (2026-12-19 PoC).
 - **CAD asset mapping (2026-12-21):** Catalog generated: 533 DXF file entries + 29 named-block entries (562 total) in `assets/catalog.json`; `.icm/ASSET_MAP.md` documents categories, locations, use cases, asset IDs, licensing (unverified), units (545 mm + 17 unitless requiring scale verification), and restrictions.
+
+### Audit Complete (2026-12-23)
+
+Comprehensive QA audit performed. Five bugs identified (BUG-001 P0 through BUG-005 P3). All QA reports generated in `output/qa/`:
+- `QA_REPORT.md` — Executive summary, test results, module-wise findings, critical bugs ranked by severity
+- `BUG_REGISTER.md` — Detailed bug register with reproduction steps, root causes, suggested fixes
+- `TEST_MATRIX.md` — Full test catalog with PASS/FAIL status and coverage gaps
+- `FEASIBILITY_ANALYSIS.md` — Independent room-packing feasibility check for 1BHK benchmark; confirms dimensions are feasible but topology adjacency bug is root cause
+- `PERFORMANCE_REPORT.md` — Solver performance benchmarks, resource usage, throughput measurements, timeout behavior
+
+**Blocker:** Phase 3.3 circulation — P0 bug BUG-001 (shared wall length not enforced) causes all circulation/access rules to potentially fail even when solver reports "solved". Resolution of BUG-001 is prerequisite for progressing circulation regression tests.
 
 ---
 
@@ -53,6 +64,7 @@
 
 | Date | Task | Outcome |
 |------|------|---------|
+| 2026-12-23 | Consultation and end-to-end testing | Completed all 7 consultation test cases (A-G) and generated 2BHK layout. Report: `output/qa/CONSULTATION_TEST_REPORT.md`. Regression suite: 177 passed, 5 failed (pre-existing BUG-001 through BUG-005). DXF generated: `output/559_2BHK_30x40_West/559_2BHK_30x40_West.dxf` (conceptual mode). Core solver bugs confirmed as blockers for reliable full 2BHK generation. |
 | 2026-12-17 | ICM workspace setup | 8 ICM files, 38/38 tests pass |
 | 2026-12-17 | Phase 3.2 Adjacency Constraints | 64/64 tests pass, features verified |
 | 2026-12-17 | Phase 3.3 Entrance & Circulation (code) | Implementation complete, tests pending |
