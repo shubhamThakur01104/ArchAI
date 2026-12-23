@@ -11,7 +11,7 @@ KINDS = {'bed', 'sofa', 'table', 'wardrobe', 'counter', 'toilet', 'basin', 'show
 def place_furniture(rooms, requests, *, openings=(), clearance_ft=0.5, grid_ft=0.5, placement_bias=0, passage_ft=2.5, circulation_grid_ft=.25):
     """Return symbol arguments and unplaced IDs; reserve conservative door zones.
 
-    Requests contain id, room_id, kind, width, length. Rotations are 0 or 90.
+    Requests contain id, room_id, kind, width, length. Sanitary fixtures support four orientations.
     CP-SAT selects positions jointly per room; independent circulation checks
     reject disconnected candidates. Search is bounded, not exhaustive.
     """
@@ -58,7 +58,7 @@ def place_furniture(rooms, requests, *, openings=(), clearance_ft=0.5, grid_ft=0
         for f in items:
             w,l=float(f['width']),float(f['length'])
             options=[]
-            for rot,u,v in ((0,w,l),(90,l,w)):
+            for rot,u,v in (((0,w,l),(90,l,w),(180,w,l),(270,l,w)) if f['kind'] in ('toilet','basin','shower') else ((0,w,l),(90,l,w))):
                 nx=floor((A-a-u-2*clearance_ft)/grid_ft+1e-9)
                 nz=floor((B-b-v-2*clearance_ft)/grid_ft+1e-9)
                 if nx<0 or nz<0: continue
@@ -72,11 +72,11 @@ def place_furniture(rooms, requests, *, openings=(), clearance_ft=0.5, grid_ft=0
                         if len(options)>=20000:
                             raise ValueError('Furniture candidate limit exceeded')
                         # Conceptual front-use zones, not statutory minima.
-                        # Local +z is the assumed use/entry side for sanitary fixtures.
+                        # Local -z is the use side, matching the procedural toilet tank at +z.
                         depth={'toilet':2.0,'basin':1.5,'shower':2.0}.get(f['kind'])
                         access=None
                         if depth is not None:
-                            access=(x,z+v,x+u,z+v+depth) if rot==0 else (x-depth,z,x,z+v)
+                            access={0:(x,z-depth,x+u,z),90:(x+u,z,x+u+depth,z+v),180:(x,z+v,x+u,z+v+depth),270:(x-depth,z,x,z+v)}[rot]
                             if access[0]<a-1e-8 or access[1]<b-1e-8 or access[2]>A+1e-8 or access[3]>B+1e-8: continue
                         p=model.NewBoolVar('candidate')
                         access_zones.append((f['id'],p,bounds,access))
@@ -91,13 +91,13 @@ def place_furniture(rooms, requests, *, openings=(), clearance_ft=0.5, grid_ft=0
                         # back edge of sanitary fixtures near a wall, rather
                         # than rewarding any arbitrary edge equally.
                         if f['kind'] in ('toilet','basin'):
-                            back_gap=(z-b) if rot==0 else (A-x-u)
+                            back_gap={0:B-z-v,90:x-a,180:z-b,270:A-x-u}[rot]
                             cost=max(0,round(back_gap*100))
                         else:
                             cost=max(0,round(gap*100))
                         penalties.append(cost*p)
                         options.append((p,dict(id=f['id'],room_id=rid,bounds=bounds,
-                            symbol=dict(origin=(x,z) if rot==0 else (x+u,z),width=w,length=l,rotation=rot,kind=f['kind']))))
+                            symbol=dict(origin={0:(x,z),90:(x+u,z),180:(x+u,z+v),270:(x,z+v)}[rot],width=w,length=l,rotation=rot,kind=f['kind']))))
             missing=model.NewBoolVar('missing')
             model.AddExactlyOne([p for p,_ in options]+[missing])
             choices.append((f['id'],options,missing))
