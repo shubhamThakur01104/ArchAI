@@ -37,7 +37,7 @@ def _optimize_joint(rooms, walls, specs, requests, *, max_attempts, passage_ft, 
     def evaluate(candidate, bias, order):
         nonlocal best
         key = (tuple((s['id'], s['offset_ft'], s.get('swing', 1)) for s in candidate),
-               bias, tuple(f['id'] for f in order))
+                )
         if key in seen or len(history) >= max_attempts:
             return
         seen.add(key)
@@ -46,7 +46,7 @@ def _optimize_joint(rooms, walls, specs, requests, *, max_attempts, passage_ft, 
         except ValueError:
             history.append(dict(status='invalid_openings'))
             return
-        furniture = place_furniture(rooms, order, openings=cut['openings'], placement_bias=bias)
+        furniture = place_furniture(rooms, order, openings=cut['openings'], passage_ft=passage_ft, circulation_grid_ft=grid_ft)
         circulation = analyze_circulation(dict(rooms=rooms, openings=cut['openings'], furniture=furniture),
                                           passage_ft=passage_ft, grid_ft=grid_ft)
         collisions = detect_collisions(cut, furniture['placed'])
@@ -75,10 +75,9 @@ def _optimize_joint(rooms, walls, specs, requests, *, max_attempts, passage_ft, 
                 implicated.add(s['id'])
         movable = sorted((i for i,s in enumerate(base) if s['id'] != 'main_entrance'),
                          key=lambda i: (base[i]['id'] not in implicated, i))
-        if not movable or step % 3 == 0:
-            evaluate(base, step % 8, requests if step % 2 else list(reversed(requests)))
-            continue
-        k = step - 1 - (step - 1)//3
+        if not movable:
+            break
+        k = step - 1
         i = movable[k % len(movable)]
         original = base[i]
         x,z,X,Z = targets[original['wall_id']]['bounds']
