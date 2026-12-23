@@ -123,5 +123,45 @@
     "rule_id": "CHI-009",
     "path": "rules/ching_reference_rules.json",
     "enabled": false
+  },
+  {
+    "rule_id": "NBC-001",
+    "path": "rules/nbc3_reference_rules.json",
+    "enabled": false
+  },
+  {
+    "rule_id": "NBC-002",
+    "path": "rules/nbc3_reference_rules.json",
+    "enabled": false
+  },
+  {
+    "rule_id": "NBC-003",
+    "path": "rules/nbc3_reference_rules.json",
+    "enabled": false
+  },
+  {
+    "rule_id": "NBC-004",
+    "path": "rules/nbc3_reference_rules.json",
+    "enabled": false
+  },
+  {
+    "rule_id": "NBC-005",
+    "path": "rules/nbc3_reference_rules.json",
+    "enabled": false
+  },
+  {
+    "rule_id": "NBC-006",
+    "path": "rules/nbc3_reference_rules.json",
+    "enabled": false
+  },
+  {
+    "rule_id": "NBC-007",
+    "path": "rules/nbc3_reference_rules.json",
+    "enabled": false
+  },
+  {
+    "rule_id": "NBC-008",
+    "path": "rules/nbc3_reference_rules.json",
+    "enabled": false
   }
 ]
