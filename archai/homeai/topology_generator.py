@@ -397,6 +397,10 @@ def generate_topology_candidates(
     required = _required_edges(rooms, contract)
     preferred = _preferred_edges(rooms, contract)
     base_public = public_chain(rooms, contract.open_plan)
+    # Preserve the explicit outdoor entrance connection to the public core.
+    entry_link = edge(entry, living or corridor, reason="explicit_entry_sequence") if entry and entry != living and entry in zones["outdoor"] else None
+    if entry_link:
+        base_public = dedupe_edges(base_public + [entry_link])
 
     candidates: List[tuple[str, List[TopologyEdge]]] = []
 
@@ -447,13 +451,15 @@ def generate_topology_candidates(
     # geometrically: CP-SAT receives a different adjacency graph, not a new
     # random seed for the same one.
     room_by_id = {str(room.get("id")): room for room in rooms}
-    alternate_hubs = list(dict.fromkeys(filter(None, [corridor, living, foyer, choose_by_type(rooms, "dining_room", "dining_area")])))
+    alternate_hubs = list(dict.fromkeys(filter(None, [corridor, living, foyer, choose_by_type(rooms, "dining_room", "dining_area", "dining")])))
     spine_edges = candidates[0][1] if candidates else []
     for destination in zones["private"] + zones["service"] + zones["semi_public"]:
         for anchor in alternate_hubs:
-            if destination == anchor:
+            if destination == entry or destination == anchor:
                 continue
-            rerouted = [item for item in spine_edges if destination not in (item.source, item.target)]
+            # Move the incoming branch without dropping downstream destinations.
+            rerouted = [item for item in spine_edges
+                        if item.target != destination or item.intent == "adjacent"]
             destination_type = room_by_id[destination].get("type", "")
             # Never reroute an assigned ensuite away from its owner.
             if room_by_id[destination].get("bathroom_role") == "attached" or room_by_id[destination].get("assigned_to"):
@@ -474,7 +480,7 @@ def generate_topology_candidates(
     materialized: List[TopologyCandidate] = []
     seen = set()
     for name, edges in candidates:
-        combined = _enforce_exclusive_ownership(required + preferred + edges, rooms, contract)
+        combined = _enforce_exclusive_ownership(required + preferred + ([entry_link] if entry_link else []) + edges, rooms, contract)
         signature = frozenset(item.semantic_key for item in combined)
         if signature in seen:
             continue
