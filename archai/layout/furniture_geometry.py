@@ -57,10 +57,10 @@ def audit_furniture(rooms, walls_data, placed, *, clearance_ft=.5):
         x,z = map(float,s["origin"])
         w,l = float(s["width"]),float(s["length"])
         rot = s["rotation"]
-        if rot not in (0,90) or not all(isfinite(v) for v in (x,z,w,l)) or min(w,l)<=0:
+        if rot not in (0,90,180,270) or not all(isfinite(v) for v in (x,z,w,l)) or min(w,l)<=0:
             issue("invalid_furniture_symbol", fid)
         else:
-            expected = _box((x,z,x+w,z+l) if rot == 0 else (x-l,z,x,z+w))
+            expected = _box({0:(x,z,x+w,z+l),90:(x-l,z,x,z+w),180:(x-w,z-l,x,z),270:(x,z-w,x+l,z)}[rot])
             if shape.symmetric_difference(expected).area > EPS:
                 issue("furniture_symbol_footprint_mismatch", fid)
         for wid, wall in walls:
