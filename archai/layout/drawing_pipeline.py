@@ -70,8 +70,8 @@ def _optimize_joint(rooms, walls, specs, requests, *, max_attempts, passage_ft, 
                 swings.update((-1,1))
             options=[]
             for offset in sorted(offsets):
-                for swing in sorted(swings):
-                    candidate=dict(spec,offset_ft=offset,swing=swing)
+                for swing,hinge in [(v,h) for v in sorted(swings) for h in (('left','right') if spec['id']!='main_entrance' and spec.get('style','single')=='single' else (spec.get('hinge','left'),))]:
+                    candidate=dict(spec,offset_ft=offset,swing=swing,hinge=hinge)
                     try:
                         cut=cut_openings(walls,[candidate])
                     except ValueError:
@@ -82,8 +82,18 @@ def _optimize_joint(rooms, walls, specs, requests, *, max_attempts, passage_ft, 
                     options.append((p,candidate,opening['bounds'],swing_polygons(opening)))
                     if spec['id'] in incident and candidate!=spec:
                         changed_affected.append(p)
-                    costs.append((round(abs(offset-spec['offset_ft'])*100)+
-                                  25*(swing!=spec.get('swing',1)))*p)
+                    inward_penalty=0
+                    for room in rooms:
+                        if not any(f['room_id']==room['id'] and f['kind'] in ('toilet','basin','shower') for f in requests): continue
+                        a,b=room['x'],room['z']; A,B=a+room['width'],b+room['length']
+                        x,z,X,Z=opening['bounds']
+                        if opening['rotation']==90 and min(Z,B)>max(z,b):
+                            if abs(X-a)<1e-8: inward_penalty=100*(swing!= -1)
+                            elif abs(x-A)<1e-8: inward_penalty=100*(swing!=1)
+                        elif opening['rotation']==0 and min(X,A)>max(x,a):
+                            if abs(Z-b)<1e-8: inward_penalty=100*(swing!=1)
+                            elif abs(z-B)<1e-8: inward_penalty=100*(swing!= -1)
+                    costs.append((round(abs(offset-spec['offset_ft'])*100)+25*(swing!=spec.get('swing',1))+inward_penalty)*p)
             model.AddExactlyOne([p for p,*_ in options])
             groups.append(options)
         for i,group in enumerate(groups):
@@ -174,7 +184,7 @@ def build_drawing(plot_width, plot_length, rooms, output_dir, *, entrance_room, 
     doc=ezdxf.readfile(dxf); m=doc.modelspace()
     for o in cut['openings']:
         args=dict(origin=o['origin'],width=o['width_ft'],wall_thickness=o['wall_thickness'],rotation=o['rotation'])
-        if o['kind']=='door': draw_door(m,**args,kind=o.get('style','single'),swing=o.get('swing',1))
+        if o['kind']=='door': draw_door(m,**args,kind=o.get('style','single'),swing=o.get('swing',1),hinge=o.get('hinge','left'))
         else: draw_window(m,**args,kind=o.get('style','fixed'))
     furniture_rendering = render_furniture(doc, furniture['placed'])
     doc.saveas(dxf)
