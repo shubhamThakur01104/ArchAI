@@ -7,7 +7,7 @@ from archai.layout.door_placement import place_doors
 from archai.layout.entrance_placement import place_entrance
 from archai.layout.window_placement import place_windows
 from archai.layout.opening_geometry import cut_openings
-from archai.layout.door_collision import swing_bounds
+from archai.layout.door_collision import swing_bounds, detect_collisions
 from archai.layout.furniture_optimizer import optimize_furniture
 from archai.layout.drawing_quality import evaluate_drawing
 from archai.layout.rule_verification import verify_architectural_rules
@@ -15,6 +15,45 @@ from archai.layout.dxf_export import export_layout_dxf, verify_dxf_geometry
 from archai.layout.svg_export import export_layout_html, export_layout_svg
 from archai.layout.architectural_symbols import draw_door, draw_window
 from archai.layout.furniture_assets import render_furniture
+
+
+
+def _optimize_door_specs(walls, specs):
+    """Bounded local search; preserve hosts, widths and inward entrance swing."""
+    specs = [dict(s) for s in specs]
+    targets = {w['id']: w for w in walls['walls'] + walls.get('partitions', [])}
+    def score(candidate):
+        return len(detect_collisions(cut_openings(walls, candidate)))
+    best = score(specs)
+    attempts = 1
+    for i, original in enumerate(list(specs)):
+        if best == 0:
+            break
+        if original['kind'] != 'door' or original['id'] == 'main_entrance':
+            continue
+        x,z,X,Z = targets[original['wall_id']]['bounds']
+        length = max(X-x, Z-z)
+        width = original['width_ft']
+        offsets = sorted({original['offset_ft'], .5, length-width-.5,
+                          (length-width)/2})
+        for offset in offsets:
+            if offset < .5-1e-7 or offset+width > length-.5+1e-7:
+                continue
+            for swing in (original.get('swing',1), -original.get('swing',1)):
+                candidate = list(specs)
+                candidate[i] = dict(original, offset_ft=offset, swing=swing)
+                attempts += 1
+                try:
+                    value = score(candidate)
+                except ValueError:
+                    continue
+                if value < best:
+                    specs, best = candidate, value
+                if best == 0:
+                    break
+            if best == 0:
+                break
+    return specs, dict(attempts=attempts, remaining_potential_collisions=best)
 
 
 def build_drawing(plot_width, plot_length, rooms, output_dir, *, entrance_room, road_side, connections, window_requests, furniture_requests=(), private_rooms=(), ensuite_owners=None, allowed_bounds=None, max_attempts=12, passage_ft=2.5, grid_ft=.25, site_polygon=None, blocked_window_sides=(), opening_details=None):
@@ -40,7 +79,7 @@ def build_drawing(plot_width, plot_length, rooms, output_dir, *, entrance_room, 
         except ValueError:
             if road_side: raise
     if entrance is None: raise ValueError('No feasible exterior entrance')
-    specs=doors+[entrance]
+    specs, door_optimization = _optimize_door_specs(walls, doors+[entrance])
     missing_windows=[]
     for rid,width in sorted(window_requests.items()):
         try:
@@ -78,6 +117,7 @@ def build_drawing(plot_width, plot_length, rooms, output_dir, *, entrance_room, 
     if site_polygon is not None:
         report['survey_plot']=site_polygon.describe()
         report['preview_limitation']='SVG/HTML show bounding rectangle only; DXF shows survey boundary'
+    report['door_optimization']=door_optimization
     report['furniture_rendering']=furniture_rendering
     report['missing_windows']=missing_windows
     report['entrance_side']=entrance['side']
