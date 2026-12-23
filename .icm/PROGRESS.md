@@ -414,3 +414,6 @@ Latest user-reported CASE A execution succeeded and generated DXF, but appropria
 
 
 - 2026-12-23 stabilization: corrected exact shared-wall acceptance fixture (9597333); expanded interior door offset search (4bc84ed); opposite-wall furniture preferences and bounded eight spatial variants (2b95afc, 069e878). Reported master bedroom disconnected circulation and entrance collision remain pending runtime verification; no collision exemption or reduced passage width. Budget workflow verification reported passed.
+
+
+- 2026-12-23: Joint door/furniture optimization integrated in drawing_pipeline.py (4179880). Single bounded candidate budget, fixed room rectangles and entrance, prioritize unreachable rooms then collisions then unplaced items; report candidate door specs and scores. No solver replanning, exact swept-sector detection or runtime verification yet. Existing diagnostic DXF export retained.

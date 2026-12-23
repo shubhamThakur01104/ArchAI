@@ -8,7 +8,6 @@ from archai.layout.entrance_placement import place_entrance
 from archai.layout.window_placement import place_windows
 from archai.layout.opening_geometry import cut_openings
 from archai.layout.door_collision import swing_bounds, detect_collisions
-from archai.layout.furniture_optimizer import optimize_furniture
 from archai.layout.drawing_quality import evaluate_drawing
 from archai.layout.rule_verification import verify_architectural_rules
 from archai.layout.dxf_export import export_layout_dxf, verify_dxf_geometry
@@ -18,42 +17,86 @@ from archai.layout.furniture_assets import render_furniture
 
 
 
-def _optimize_door_specs(walls, specs):
-    """Bounded local search; preserve hosts, widths and inward entrance swing."""
+def _optimize_joint(rooms, walls, specs, requests, *, max_attempts, passage_ft, grid_ft):
+    """Bounded coordinate search over doors and furnished circulation.
+
+    Keep the entrance, hosts, widths and room geometry fixed. Every evaluated
+    candidate uses the same collision and circulation checks as the final drawing.
+    """
+    if not isinstance(max_attempts, int) or not 1 <= max_attempts <= 100:
+        raise ValueError('max_attempts must be between 1 and 100')
+    from archai.layout.furniture_placement import place_furniture
+    from archai.layout.circulation_analysis import analyze_circulation
     specs = [dict(s) for s in specs]
+    requests = list(requests)
     targets = {w['id']: w for w in walls['walls'] + walls.get('partitions', [])}
-    def score(candidate):
-        return len(detect_collisions(cut_openings(walls, candidate)))
-    best = score(specs)
-    attempts = 1
-    for i, original in enumerate(list(specs)):
-        if best == 0:
+    history = []
+    best = None
+    seen = set()
+
+    def evaluate(candidate, bias, order):
+        nonlocal best
+        key = (tuple((s['id'], s['offset_ft'], s.get('swing', 1)) for s in candidate),
+               bias, tuple(f['id'] for f in order))
+        if key in seen or len(history) >= max_attempts:
+            return
+        seen.add(key)
+        try:
+            cut = cut_openings(walls, candidate)
+        except ValueError:
+            history.append(dict(status='invalid_openings'))
+            return
+        furniture = place_furniture(rooms, order, openings=cut['openings'], placement_bias=bias)
+        circulation = analyze_circulation(dict(rooms=rooms, openings=cut['openings'], furniture=furniture),
+                                          passage_ft=passage_ft, grid_ft=grid_ft)
+        collisions = detect_collisions(cut, furniture['placed'])
+        score = (len(circulation['unreachable_rooms']), len(collisions), len(furniture['unplaced']))
+        history.append(dict(score=score, placement_bias=bias, order=[f['id'] for f in order],
+                            doors=[dict(s) for s in candidate]))
+        if best is None or score < best['score']:
+            best = dict(specs=[dict(s) for s in candidate], furniture=furniture,
+                        circulation=circulation, collisions=collisions, score=score)
+
+    evaluate(specs, 0, requests)
+    if best is None:
+        raise ValueError('Initial door geometry invalid')
+    # Prioritize doors implicated in collisions and inaccessible rooms.
+    # Interleave spatial alternatives and door changes, rather than exhausting
+    # the entire budget on one door or one furniture ordering.
+    for step in range(1, max_attempts):
+        if best['score'] == (0, 0, 0) or len(history) >= max_attempts:
             break
-        if original['kind'] != 'door' or original['id'] == 'main_entrance':
+        base = best['specs']
+        implicated = {h['door_id'] for h in best['collisions']}
+        implicated.update(h['obstacle_id'] for h in best['collisions'] if h['obstacle_type'] == 'door')
+        unreachable = set(best['circulation']['unreachable_rooms'])
+        for s in base:
+            if unreachable.intersection(targets[s['wall_id']].get('room_ids', [])):
+                implicated.add(s['id'])
+        movable = sorted((i for i,s in enumerate(base) if s['id'] != 'main_entrance'),
+                         key=lambda i: (base[i]['id'] not in implicated, i))
+        if not movable or step % 3 == 0:
+            evaluate(base, step % 8, requests if step % 2 else list(reversed(requests)))
             continue
+        k = step - 1 - (step - 1)//3
+        i = movable[k % len(movable)]
+        original = base[i]
         x,z,X,Z = targets[original['wall_id']]['bounds']
-        length = max(X-x, Z-z)
-        width = original['width_ft']
-        offsets = sorted({original['offset_ft'], .5, length-width-.5,
-                          (length-width)/2} | { .5 + i * .25 for i in range(max(0, int((length-width-1)*4)+1)) })
-        for offset in offsets:
-            if offset < .5-1e-7 or offset+width > length-.5+1e-7:
-                continue
-            for swing in (original.get('swing',1), -original.get('swing',1)):
-                candidate = list(specs)
-                candidate[i] = dict(original, offset_ft=offset, swing=swing)
-                attempts += 1
-                try:
-                    value = score(candidate)
-                except ValueError:
-                    continue
-                if value < best:
-                    specs, best = candidate, value
-                if best == 0:
-                    break
-            if best == 0:
-                break
-    return specs, dict(attempts=attempts, remaining_potential_collisions=best)
+        limit = max(X-x, Z-z) - original['width_ft'] - .5
+        if limit < .5:
+            continue
+        offsets = [.5, limit, (.5+limit)/2, max(.5, original['offset_ft']-.5),
+                   min(limit, original['offset_ft']+.5)]
+        variant = k // len(movable)
+        candidate = list(base)
+        candidate[i] = dict(original, offset_ft=offsets[variant % len(offsets)],
+                            swing=original.get('swing',1) * (-1 if variant % 2 == 0 else 1))
+        evaluate(candidate, step % 8, requests)
+    selected = best.pop('specs')
+    initial = history[0]['score']
+    best.update(attempts=history, improved=best['score'] < initial,
+                requires_review=any(best['score']))
+    return selected, best
 
 
 def build_drawing(plot_width, plot_length, rooms, output_dir, *, entrance_room, road_side, connections, window_requests, furniture_requests=(), private_rooms=(), ensuite_owners=None, allowed_bounds=None, max_attempts=12, passage_ft=2.5, grid_ft=.25, site_polygon=None, blocked_window_sides=(), opening_details=None):
@@ -79,7 +122,10 @@ def build_drawing(plot_width, plot_length, rooms, output_dir, *, entrance_room, 
         except ValueError:
             if road_side: raise
     if entrance is None: raise ValueError('No feasible exterior entrance')
-    specs, door_optimization = _optimize_door_specs(walls, doors+[entrance])
+    specs, optimized = _optimize_joint(rooms, walls, doors+[entrance], furniture_requests,
+        max_attempts=max_attempts, passage_ft=passage_ft, grid_ft=grid_ft)
+    door_optimization = dict(attempts=len(optimized['attempts']),
+        remaining_potential_collisions=len(optimized['collisions']), joint=True)
     missing_windows=[]
     for rid,width in sorted(window_requests.items()):
         try:
@@ -87,7 +133,11 @@ def build_drawing(plot_width, plot_length, rooms, output_dir, *, entrance_room, 
         except ValueError as exc:
             missing_windows.append(dict(room_id=rid,error=str(exc)))
     cut=cut_openings(walls,specs)
-    optimized=optimize_furniture(rooms,cut,furniture_requests,max_attempts=max_attempts,passage_ft=passage_ft,grid_ft=grid_ft)
+    # Windows do not change the selected door or furniture geometry.
+    optimized['collisions'] = detect_collisions(cut, optimized['furniture']['placed'])
+    optimized['score'] = (len(optimized['circulation']['unreachable_rooms']),
+                          len(optimized['collisions']), len(optimized['furniture']['unplaced']))
+    optimized['requires_review'] = any(optimized['score'])
     furniture=optimized['furniture']
     symbols=[f['symbol'] for f in furniture['placed']]
     collisions=optimized['collisions']
