@@ -72,8 +72,8 @@ def place_furniture(rooms, requests, *, openings=(), clearance_ft=0.5, grid_ft=0
                         if len(options)>=20000:
                             raise ValueError('Furniture candidate limit exceeded')
                         # Conceptual front-use zones, not statutory minima.
-                        # Local +z is the front for toilet/basin symbols.
-                        depth={'toilet':2.0,'basin':1.5}.get(f['kind'])
+                        # Local +z is the assumed use/entry side for sanitary fixtures.
+                        depth={'toilet':2.0,'basin':1.5,'shower':2.0}.get(f['kind'])
                         access=None
                         if depth is not None:
                             access=(x,z+v,x+u,z+v+depth) if rot==0 else (x-depth,z,x,z+v)
