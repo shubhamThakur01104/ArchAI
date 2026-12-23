@@ -1,0 +1,324 @@
+{
+  "source_id": "VASTU",
+  "coverage": "contents_only",
+  "enabled": false,
+  "chapters": [
+    {
+      "chapter": 1,
+      "printed_page": 63,
+      "title": "Foundations",
+      "topic": "Site context and traditional theories",
+      "status": "full_text_pending"
+    },
+    {
+      "chapter": 2,
+      "printed_page": 87,
+      "title": "Mandala",
+      "topic": "Traditional symbolic spatial framework",
+      "status": "full_text_pending"
+    },
+    {
+      "chapter": 3,
+      "printed_page": 141,
+      "title": "Elements",
+      "topic": "Five-element associations",
+      "status": "full_text_pending"
+    },
+    {
+      "chapter": 4,
+      "printed_page": 175,
+      "title": "Directions",
+      "topic": "Orientation and sixteen zones",
+      "status": "full_text_pending"
+    },
+    {
+      "chapter": 5,
+      "printed_page": 265,
+      "title": "Entrances",
+      "topic": "Thirty-two entrance categories and interpretation",
+      "status": "full_text_pending"
+    },
+    {
+      "chapter": 6,
+      "printed_page": 295,
+      "title": "Rooms",
+      "topic": "Residential activities and room placement",
+      "status": "full_text_pending"
+    },
+    {
+      "chapter": 7,
+      "printed_page": 393,
+      "title": "Interiors",
+      "topic": "Household objects and equipment",
+      "status": "full_text_pending"
+    },
+    {
+      "chapter": 8,
+      "printed_page": 443,
+      "title": "Remedies",
+      "topic": "Traditional adjustment practices",
+      "status": "full_text_pending"
+    },
+    {
+      "chapter": 9,
+      "printed_page": 519,
+      "title": "Assessment sequence",
+      "topic": "Entrance, rooms, elements, symbolic practices",
+      "status": "full_text_pending"
+    },
+    {
+      "chapter": 10,
+      "printed_page": 547,
+      "title": "Philosophy",
+      "topic": "Spiritual and metaphysical background",
+      "status": "full_text_pending"
+    },
+    {
+      "chapter": 11,
+      "printed_page": 725,
+      "title": "Evaluation",
+      "topic": "Scaled plans, direction measurement, zones, site and case studies",
+      "status": "full_text_pending"
+    }
+  ],
+  "groups": {
+    "directions": [
+      {
+        "topic": "Orientation",
+        "printed_page": 178,
+        "status": "full_text_pending"
+      },
+      {
+        "topic": "Zone classification",
+        "printed_page": 185,
+        "status": "full_text_pending"
+      },
+      {
+        "topic": "Element associations",
+        "printed_page": 261,
+        "status": "full_text_pending"
+      }
+    ],
+    "entrances": [
+      {
+        "topic": "Entrance classification",
+        "printed_page": 272,
+        "status": "full_text_pending"
+      },
+      {
+        "topic": "Directional interpretations",
+        "printed_page": 274,
+        "status": "full_text_pending"
+      },
+      {
+        "topic": "Assessment method",
+        "printed_page": 740,
+        "status": "full_text_pending"
+      }
+    ],
+    "rooms": [
+      {
+        "topic": "Bedroom",
+        "printed_page": 299,
+        "status": "full_text_pending"
+      },
+      {
+        "topic": "Living",
+        "printed_page": 310,
+        "status": "full_text_pending"
+      },
+      {
+        "topic": "Dining",
+        "printed_page": 314,
+        "status": "full_text_pending"
+      },
+      {
+        "topic": "WC",
+        "printed_page": 318,
+        "status": "full_text_pending"
+      },
+      {
+        "topic": "Septic",
+        "printed_page": 324,
+        "status": "full_text_pending"
+      },
+      {
+        "topic": "Lounge",
+        "printed_page": 328,
+        "status": "full_text_pending"
+      },
+      {
+        "topic": "Study",
+        "printed_page": 332,
+        "status": "full_text_pending"
+      },
+      {
+        "topic": "Storage",
+        "printed_page": 337,
+        "status": "full_text_pending"
+      },
+      {
+        "topic": "Staff",
+        "printed_page": 340,
+        "status": "full_text_pending"
+      },
+      {
+        "topic": "Guest",
+        "printed_page": 344,
+        "status": "full_text_pending"
+      },
+      {
+        "topic": "Bar",
+        "printed_page": 348,
+        "status": "full_text_pending"
+      },
+      {
+        "topic": "Parking",
+        "printed_page": 352,
+        "status": "full_text_pending"
+      },
+      {
+        "topic": "Stairs",
+        "printed_page": 355,
+        "status": "full_text_pending"
+      },
+      {
+        "topic": "Security",
+        "printed_page": 359,
+        "status": "full_text_pending"
+      },
+      {
+        "topic": "Pets",
+        "printed_page": 362,
+        "status": "full_text_pending"
+      },
+      {
+        "topic": "Basement",
+        "printed_page": 365,
+        "status": "full_text_pending"
+      },
+      {
+        "topic": "Puja",
+        "printed_page": 368,
+        "status": "full_text_pending"
+      },
+      {
+        "topic": "Kitchen",
+        "printed_page": 378,
+        "status": "full_text_pending"
+      },
+      {
+        "topic": "Stove",
+        "printed_page": 380,
+        "status": "full_text_pending"
+      },
+      {
+        "topic": "Water and drainage",
+        "printed_page": 382,
+        "status": "full_text_pending"
+      },
+      {
+        "topic": "Open space",
+        "printed_page": 383,
+        "status": "full_text_pending"
+      },
+      {
+        "topic": "Central space",
+        "printed_page": 386,
+        "status": "full_text_pending"
+      }
+    ],
+    "interiors": [
+      {
+        "topic": "Household equipment and objects",
+        "printed_page": 393,
+        "status": "full_text_pending"
+      }
+    ],
+    "remedies": [
+      {
+        "topic": "Traditional techniques",
+        "printed_page": 444,
+        "status": "full_text_pending"
+      },
+      {
+        "topic": "Symbolic remedies",
+        "printed_page": 477,
+        "status": "full_text_pending"
+      }
+    ],
+    "evaluation": [
+      {
+        "topic": "Scaled drawing",
+        "printed_page": 730,
+        "status": "full_text_pending"
+      },
+      {
+        "topic": "Orientation",
+        "printed_page": 737,
+        "status": "full_text_pending"
+      },
+      {
+        "topic": "Entrance",
+        "printed_page": 740,
+        "status": "full_text_pending"
+      },
+      {
+        "topic": "Room zones",
+        "printed_page": 747,
+        "status": "full_text_pending"
+      },
+      {
+        "topic": "Zone balance",
+        "printed_page": 749,
+        "status": "full_text_pending"
+      },
+      {
+        "topic": "Irregular plans",
+        "printed_page": 755,
+        "status": "full_text_pending"
+      },
+      {
+        "topic": "Duplex",
+        "printed_page": 759,
+        "status": "full_text_pending"
+      },
+      {
+        "topic": "Mezzanine",
+        "printed_page": 760,
+        "status": "full_text_pending"
+      },
+      {
+        "topic": "Site",
+        "printed_page": 761,
+        "status": "full_text_pending"
+      },
+      {
+        "topic": "Case studies",
+        "printed_page": 771,
+        "status": "full_text_pending"
+      }
+    ]
+  },
+  "zones": [
+    "N",
+    "NNE",
+    "NE",
+    "ENE",
+    "E",
+    "ESE",
+    "SE",
+    "SSE",
+    "S",
+    "SSW",
+    "SW",
+    "WSW",
+    "W",
+    "WNW",
+    "NW",
+    "NNW"
+  ],
+  "entrance_category_count": 32,
+  "entrance_mapping_status": "pending",
+  "priority": "optional_user_preference"
+}
