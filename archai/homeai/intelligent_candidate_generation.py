@@ -18,6 +18,7 @@ def generate_candidates(rooms, requirements, *, solver_options,
     if not rooms: raise ValueError("Empty schedule")
     options=deepcopy(solver_options)
     per_attempt=options.pop("max_time_seconds",10)
+    options.setdefault("portfolio_limit",max_candidates)
     if isinstance(per_attempt,bool) or not isinstance(per_attempt,(int,float)) or not isfinite(per_attempt) or per_attempt<=0:
         raise ValueError("Invalid per-attempt budget")
     ids=[r["id"] for r in rooms]
@@ -46,15 +47,20 @@ def generate_candidates(rooms, requirements, *, solver_options,
         attempts.append(attempt)
         if result["status"]=="blocked": stop="program_blocked"; break
         if result["status"]!="candidate_pending_opening_validation": continue
-        placed=result["solver_result"]["rooms"]
-        geometry=tuple(sorted((r["id"],r["x"],r["z"],r["width"],r["length"]) for r in placed))
-        if geometry in seen_geometry:
-            attempt["status"]="duplicate_geometry"; continue
-        seen_geometry.add(geometry)
-        cid="proposal_"+sha256(repr(geometry).encode()).hexdigest()[:20]
-        candidates.append(dict(id=cid,rooms=deepcopy(placed),solver_result=result["solver_result"],
-                               status="pending_opening_validation",checks={},metrics={}))
-        attempt["candidate_id"]=cid
+        variants=[dict(rooms=solver_result["rooms"],topology_family=None)]+solver_result.get("portfolio",[])
+        attempt["candidate_ids"]=[]
+        for variant in variants:
+            if len(candidates)>=max_candidates: break
+            placed=variant["rooms"]
+            geometry=tuple(sorted((r["id"],r["x"],r["z"],r["width"],r["length"]) for r in placed))
+            if geometry in seen_geometry: continue
+            seen_geometry.add(geometry)
+            cid="proposal_"+sha256(repr(geometry).encode()).hexdigest()[:20]
+            candidates.append(dict(id=cid,rooms=deepcopy(placed),solver_result=solver_result,
+                topology_family=variant.get("topology_family"),status="pending_opening_validation",checks={},metrics={}))
+            attempt["candidate_ids"].append(cid)
+        if attempt["candidate_ids"]: attempt["candidate_id"]=attempt["candidate_ids"][0]
+        else: attempt["status"]="duplicate_geometry"
     return dict(candidates=candidates,attempts=attempts,stop_reason=stop,
                 time_budget_exceeded=monotonic()>deadline,search_exhaustive=False,
                 schedule_changed=False,selected=None,construction_approval=False)
