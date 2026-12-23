@@ -11,3 +11,6 @@ Read SOURCE_REGISTRY.json for provenance and RULE_INDEX.json for canonical rule 
 Machine-readable proposals: `rules/planning_rules.json`. All rules disabled until reviewed and integrated.
 
 Pending: lighting/ventilation, walls/openings, regulations, Vastu, reference layouts.
+
+## Planning workflow
+- `planning_methodology/decision_workflow.md`: source-grounded stage contracts, candidate review and refinement; proposed, not active.
