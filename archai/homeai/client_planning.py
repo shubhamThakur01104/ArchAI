@@ -8,7 +8,7 @@ def _number(value, name, minimum=0):
     return float(value)
 
 
-def assess_client_program(rooms, context):
+def assess_client_program(rooms, context, *, enable_budget=False):
     """Return questions, conflicts and advisory alternatives without mutating inputs.
 
     Structured context is optional for legacy interviews. Budget amounts are INR,
@@ -40,7 +40,8 @@ def assess_client_program(rooms, context):
             raise ValueError(f"Invalid priority for {rid}")
         if rid not in ids and priority=="required":
             conflicts.append(f"Required room {rid} missing from schedule")
-    budget=context.get("budget")
+    # Cost estimation is deferred; retain explicit opt-in for future standalone use.
+    budget=context.get("budget") if enable_budget else None
     estimate=None
     if isinstance(budget,dict):
         keys=("limit_inr","rate_per_sqft_inr","extras_inr","contingency_fraction","gross_area_sqft")
