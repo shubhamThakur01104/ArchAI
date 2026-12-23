@@ -400,3 +400,6 @@ Latest user-reported CASE A execution succeeded and generated DXF, but appropria
 
 
 - 2026-12-23: User deferred budget/cost estimation. Active interview, client-program checks, consultation and MCP candidate review no longer request or evaluate budget; legacy metadata and standalone cost source retained. Runtime regression verification pending.
+
+
+- 2026-12-23 stabilization: corrected exact shared-wall acceptance fixture (9597333); expanded interior door offset search (4bc84ed); opposite-wall furniture preferences and bounded eight spatial variants (2b95afc, 069e878). Reported master bedroom disconnected circulation and entrance collision remain pending runtime verification; no collision exemption or reduced passage width. Budget workflow verification reported passed.
