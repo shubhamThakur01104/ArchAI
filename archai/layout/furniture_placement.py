@@ -1,15 +1,18 @@
-"""Deterministic furniture packing in clear room rectangles, in feet."""
+"""CP-SAT furniture placement over discrete architectural candidates."""
 from math import isfinite, floor
+from ortools.sat.python import cp_model
+from time import monotonic
 from archai.layout.opening_geometry import intersection
 from archai.layout.door_collision import swing_bounds
 
 KINDS = {'bed', 'sofa', 'table', 'wardrobe', 'counter', 'toilet', 'basin', 'shower', 'kitchen_counter', 'fridge'}
 
-def place_furniture(rooms, requests, *, openings=(), clearance_ft=0.5, grid_ft=0.5, placement_bias=0):
+def place_furniture(rooms, requests, *, openings=(), clearance_ft=0.5, grid_ft=0.5, placement_bias=0, passage_ft=2.5, circulation_grid_ft=.25):
     """Return symbol arguments and unplaced IDs; reserve conservative door zones.
 
     Requests contain id, room_id, kind, width, length. Rotations are 0 or 90.
-    Greedy packing is not a guarantee of optimality or continuous circulation.
+    CP-SAT selects positions jointly per room; independent circulation checks
+    reject disconnected candidates. Search is bounded, not exhaustive.
     """
     if not all(isfinite(v) and v>0 for v in (clearance_ft,grid_ft)):
         raise ValueError('Invalid spacing')
@@ -34,31 +37,94 @@ def place_furniture(rooms, requests, *, openings=(), clearance_ft=0.5, grid_ft=0
             reserved.append((x-clearance_ft,z-d,X+clearance_ft,Z+d))
         for a,b,A,B in swing_bounds(o):
             reserved.append((a-clearance_ft,b-clearance_ft,A+clearance_ft,B+clearance_ft))
-    placed=[]; unplaced=[]; occupied=[]; seen=set()
+    from archai.layout.circulation_analysis import analyze_circulation
+    placed=[]; unplaced=[]; seen=set(); groups={}
     for f in requests:
         rid=f['room_id']; w,l=float(f['width']),float(f['length'])
         if f['id'] in seen or rid not in rects or f['kind'] not in KINDS or not all(isfinite(v) and v>0 for v in (w,l)):
             raise ValueError('Invalid furniture request')
-        seen.add(f['id']); a,b,A,B=rects[rid]; best=None
-        for rot,u,v in ((0,w,l),(90,l,w)):
-            nx=floor((A-a-u-2*clearance_ft)/grid_ft+1e-9); nz=floor((B-b-v-2*clearance_ft)/grid_ft+1e-9)
-            if nx<0 or nz<0: continue
-            # Include the far wall even when the usable span is off-grid.
-            xs=sorted({a+clearance_ft+i*grid_ft for i in range(nx+1)} | {A-u-clearance_ft})
-            zs=sorted({b+clearance_ft+j*grid_ft for j in range(nz+1)} | {B-v-clearance_ft})
-            for i,x in enumerate(xs):
-                for j,z in enumerate(zs):
-                    bounds=(x,z,x+u,z+v)
-                    if any(intersection(bounds,p) for p in reserved+occupied): continue
-                    # Prefer the back edge of directional fixtures against a wall.
-                    directional = f['kind'] in {'bed','sofa','toilet','basin','kitchen_counter','fridge','wardrobe'}
-                    back_gap = (B-z-v if rot==0 else x-a)
-                    if placement_bias >= 4:
-                        back_gap = (z-b if rot==0 else A-x-u)
-                    score=(back_gap if directional else min(x-a,z-b,A-x-u,B-z-v),rot if placement_bias % 4 < 2 else -rot,i if placement_bias % 2 == 0 else -i,j if placement_bias % 4 < 2 else -j)
-                    if best is None or score<best[0]: best=(score,bounds,rot)
-        if best is None: unplaced.append(f['id']); continue
-        _,(x,z,X,Z),rot=best
-        occupied.append((x-clearance_ft,z-clearance_ft,X+clearance_ft,Z+clearance_ft))
-        placed.append(dict(id=f['id'],room_id=rid,bounds=(x,z,X,Z),symbol=dict(origin=(x,z) if rot==0 else (X,z),width=w,length=l,rotation=rot,kind=f['kind'])))
-    return dict(placed=placed,unplaced=unplaced)
+        seen.add(f['id']); groups.setdefault(rid, []).append(f)
+    statuses={}
+    for rid, items in groups.items():
+        a,b,A,B=rects[rid]
+        model=cp_model.CpModel()
+        choices=[]; xs_intervals=[]; zs_intervals=[]; penalties=[]
+        # Integer interval coordinates conservatively enclose the actual
+        # candidate rectangles plus the required inter-object clearance.
+        scale=10000
+        from math import ceil
+        for f in items:
+            w,l=float(f['width']),float(f['length'])
+            options=[]
+            for rot,u,v in ((0,w,l),(90,l,w)):
+                nx=floor((A-a-u-2*clearance_ft)/grid_ft+1e-9)
+                nz=floor((B-b-v-2*clearance_ft)/grid_ft+1e-9)
+                if nx<0 or nz<0: continue
+                xs=sorted({a+clearance_ft+i*grid_ft for i in range(nx+1)} | {A-u-clearance_ft})
+                zs=sorted({b+clearance_ft+j*grid_ft for j in range(nz+1)} | {B-v-clearance_ft})
+                for x in xs:
+                    for z in zs:
+                        bounds=(x,z,x+u,z+v)
+                        if any(intersection(bounds,p) for p in reserved): continue
+                        if len(options)>=20000:
+                            raise ValueError('Furniture candidate limit exceeded')
+                        p=model.NewBoolVar('candidate')
+                        x0=floor((x-a)*scale+1e-7); x1=ceil((x+u+clearance_ft-a)*scale-1e-7)
+                        z0=floor((z-b)*scale+1e-7); z1=ceil((z+v+clearance_ft-b)*scale-1e-7)
+                        xs_intervals.append(model.NewOptionalIntervalVar(x0,x1-x0,x1,p,'x'))
+                        zs_intervals.append(model.NewOptionalIntervalVar(z0,z1-z0,z1,p,'z'))
+                        gap=min(x-a,z-b,A-x-u,B-z-v)
+                        cost=max(0,round(gap*100))
+                        penalties.append(cost*p)
+                        options.append((p,dict(id=f['id'],room_id=rid,bounds=bounds,
+                            symbol=dict(origin=(x,z) if rot==0 else (x+u,z),width=w,length=l,rotation=rot,kind=f['kind']))))
+            missing=model.NewBoolVar('missing')
+            model.AddExactlyOne([p for p,_ in options]+[missing])
+            choices.append((f['id'],options,missing))
+        model.AddNoOverlap2D(xs_intervals,zs_intervals)
+        # Completeness dominates the sum of all wall-alignment preferences.
+        weight=1+sum(max(0,round(max(A-a,B-b)*100)) for _ in items)
+        model.Minimize(weight*sum(m for _,_,m in choices)+sum(penalties))
+        room=next(r for r in rooms if r['id']==rid)
+        doors=[dict(o) for o in openings if o['kind']=='door' and
+               ((abs(o['bounds'][2]-a)<1e-8 or abs(o['bounds'][0]-A)<1e-8)
+                and min(o['bounds'][3],B)-max(o['bounds'][1],b)>0
+                or (abs(o['bounds'][3]-b)<1e-8 or abs(o['bounds'][1]-B)<1e-8)
+                and min(o['bounds'][2],A)-max(o['bounds'][0],a)>0)]
+        deadline=monotonic()+5
+        accepted=None; fallback=None
+        for _ in range(12):
+            remaining=deadline-monotonic()
+            if remaining<=0: break
+            solver=cp_model.CpSolver()
+            solver.parameters.max_time_in_seconds=remaining
+            solver.parameters.num_search_workers=1
+            status=solver.Solve(model)
+            statuses[rid]=solver.StatusName(status)
+            if status not in (cp_model.OPTIMAL,cp_model.FEASIBLE): break
+            selected=[]; missing_ids=[]; literals=[]
+            for fid,options,m in choices:
+                if solver.Value(m):
+                    missing_ids.append(fid); literals.append(m)
+                else:
+                    p,item=next((p,item) for p,item in options if solver.Value(p))
+                    selected.append(item); literals.append(p)
+            if fallback is None: fallback=(selected,missing_ids)
+            # Each portal must be reachable from every other portal within
+            # this room, without using adjacent rooms as a bypass.
+            valid=True
+            if doors:
+                local=[dict(o,id='main_entrance' if i==0 else 'portal_'+str(i)) for i,o in enumerate(doors)]
+                check=analyze_circulation(dict(rooms=[room],openings=local,furniture=dict(placed=selected)),
+                    passage_ft=passage_ft,grid_ft=circulation_grid_ft)
+                valid=not check['unreachable_rooms'] and len(check['rooms'][rid]['doorways_with_clear_approach'])==len(local)
+                # The analyzer exposes component connectivity for local checks.
+                valid=valid and check['rooms'][rid]['all_doorways_connected']
+            if valid:
+                accepted=(selected,missing_ids); break
+            model.AddBoolOr([p.Not() for p in literals])
+        if accepted is None:
+            statuses[rid]='circulation_unresolved'
+        selected,missing_ids=accepted or fallback or ([],[f['id'] for f in items])
+        placed.extend(selected); unplaced.extend(missing_ids)
+    return dict(placed=placed,unplaced=unplaced,solver='cp_sat',room_statuses=statuses)
