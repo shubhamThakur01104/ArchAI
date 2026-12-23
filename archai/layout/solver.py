@@ -36,9 +36,18 @@ class LayoutSolver:
         from ..homeai.candidate_contract import INTERIOR_PARTITION_FT
         from ..homeai.geometry_engine import to_cp
         from math import floor, isfinite
-        bounds = allowed_bounds or (0, 0, plot_width, plot_length)
-        w = max(0, floor(bounds[2]*COORD_SCALE)/COORD_SCALE - ceil(bounds[0]*COORD_SCALE)/COORD_SCALE - 1.5)
-        l = max(0, floor(bounds[3]*COORD_SCALE)/COORD_SCALE - ceil(bounds[1]*COORD_SCALE)/COORD_SCALE - 1.5)
+        # Only subtract 1.5 ft exterior wall allowance when using default plot bounds.
+        # When allowed_bounds is provided (e.g., from setbacks), the exterior wall
+        # thickness is already accounted for in the setbacks; subtracting again would
+        # double-count and make the area appear too constrained.
+        if allowed_bounds is None:
+            bounds = (0, 0, plot_width, plot_length)
+            wall_allowance = 1.5
+        else:
+            bounds = allowed_bounds
+            wall_allowance = 0.0
+        w = max(0, floor(bounds[2]*COORD_SCALE)/COORD_SCALE - ceil(bounds[0]*COORD_SCALE)/COORD_SCALE - wall_allowance)
+        l = max(0, floor(bounds[3]*COORD_SCALE)/COORD_SCALE - ceil(bounds[1]*COORD_SCALE)/COORD_SCALE - wall_allowance)
         gap = to_cp(INTERIOR_PARTITION_FT)/COORD_SCALE
         dims = [(float(r['width']), float(r['length'])) for r in rooms]
         if any(not isfinite(a) or not isfinite(b) or a <= 0 or b <= 0 for a,b in dims):
