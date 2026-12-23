@@ -115,7 +115,9 @@ def _optimize_joint(rooms, walls, specs, requests, *, max_attempts, passage_ft, 
             model.minimize(sum(costs))
         # Reserve the first search for a meaningful affected-door offset change.
         if moved_affected:
-            model.add_bool_or(moved_affected)
+            move_first = model.new_bool_var('move_first')
+            model.add_bool_or(moved_affected).only_enforce_if(move_first)
+            model.add_assumption(move_first)
         deadline=monotonic()+30
         for _ in range(max_attempts-1):
             remaining=deadline-monotonic()
@@ -124,6 +126,11 @@ def _optimize_joint(rooms, walls, specs, requests, *, max_attempts, passage_ft, 
             solver.parameters.num_search_workers=1
             solver.parameters.max_time_in_seconds=min(5,remaining)
             status=solver.solve(model)
+            if moved_affected:
+                model.clear_assumptions()
+                moved_affected = []
+                if status not in (cp_model.OPTIMAL,cp_model.FEASIBLE):
+                    continue
             if status not in (cp_model.OPTIMAL,cp_model.FEASIBLE): break
             chosen=[next(o for o in group if solver.value(o[0])) for group in groups]
             model.add_bool_or([o[0].Not() for o in chosen])
