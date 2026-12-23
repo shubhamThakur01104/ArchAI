@@ -470,3 +470,6 @@ Conceptual pipeline now requires realized privacy, furniture fit and usable circ
 
 ## Phase 4.5 — approved DXF integration
 Updated tools/approved_candidate_export.py to accept revalidated preapproval refined internal doors while preserving door hosts, widths, entrance and deterministic window policy. Reuses existing DXF exporter and furniture renderer; audits approved furniture and circulation before export; preserves hinge. Legacy geometry-only export retained. Runtime tests and visual verification not performed. Phase 4 remains open: reference coverage, portfolio wiring, integration regression and benchmark acceptance pending.
+
+## Phase 4 stabilization
+Connected solver portfolio through production_solver_adapter and intelligent_candidate_generation; cap each solver portfolio request at four. Added orientation-independent min_clear_width rule kind and paired conditional NBC-002/003 area and width references for six explicit use cases. No automatic legal applicability, no changes to approved dimensions. Static source inspection only; runtime regression, remaining reference coverage and benchmark DXF acceptance pending.
