@@ -93,3 +93,51 @@ def generate_layout_alternatives(request, count=3, *, vastu_mode='off', north_an
                 limitations=["At most four room-order permutations; solver may return identical layouts.",
                              "Ranking prioritizes review flags, missing windows, collisions, unplaced furniture, then added circulation area; not architectural certification.",
                              "Duplicate generated files are retained; no destructive cleanup."])
+
+
+def consult_constraints(request, context=None, failure=None):
+    """Read-only design consultation. Options are proposals, never approved changes."""
+    context = context or {}
+    failure = failure or {}
+    try:
+        feasibility = assess_feasibility(request)
+    except (KeyError, TypeError, ValueError) as exc:
+        feasibility = dict(status="incomplete", errors=[str(exc)])
+    available = feasibility.get("clear_area_ft2")
+    requested = feasibility.get("requested_area_ft2")
+    deficit = max(0, requested - available) if available is not None and requested is not None else None
+    options = []
+    def add(key, title, benefit, consequence, decision):
+        options.append(dict(id=key, title=title, benefit=benefit, consequences=consequence,
+                            client_decision=decision, feasibility="not_verified"))
+    if feasibility["status"] == "incomplete":
+        add("complete_brief", "Complete the design brief", "Avoid guessing mandatory constraints",
+            "Additional information is needed before geometry can be assessed.",
+            "Confirm missing plot, room or setback information; allow architect-proposed room sizes if desired.")
+    else:
+        add("compact", "Review flexible room sizes", "Potentially reduce required floor area",
+            "Smaller rooms may reduce furniture clearance, comfort and storage; minimum standards must be checked.",
+            "Which room dimensions may be revised?")
+        add("combine", "Combine compatible functions", "Potentially reduce partitions and circulation",
+            "Less separation and acoustic privacy; mandatory functions must remain.",
+            "May living/dining or kitchen/storage share space?")
+        add("additional_floor", "Consider an additional floor", "Potentially retain more room area and privacy",
+            "Higher cost, stairs, structural design and local height/FAR approval required.",
+            "Would the client consider another floor and a revised budget?")
+        add("phased", "Phase flexible or future requirements", "Potentially reduce initial construction scope",
+            "Deferred facilities and future construction disruption; structural provision requires review.",
+            "Which explicitly flexible or future requirements can be deferred?")
+    budget = context.get("budget")
+    rate = budget.get("rate_per_sqft_inr") if isinstance(budget, dict) else None
+    for option in options:
+        if option["id"] == "additional_floor":
+            option["cost_basis"] = dict(rate_per_sqft_inr=rate,
+                additional_area_ft2=None, estimated_cost_inr=None,
+                note="Additional gross floor area, stair and structural costs must be established before estimating.")
+    return dict(status="awaiting_client_decision", feasibility=feasibility,
+                area_deficit_ft2=deficit, generation_failure=failure.get("error") or failure.get("status"),
+                alternatives=options, question="Which trade-off is acceptable: room size, shared functions, budget or phased construction?",
+                requirements_changed=False, requires_approval=True,
+                limitations=["Area screening is not proof of geometric feasibility.",
+                             "A failed search does not establish global infeasibility.",
+                             "No mandatory room, setback, budget or floor count is changed automatically."])
