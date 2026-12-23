@@ -5,8 +5,8 @@ from .rule_engine import validate_rule
 
 CATALOG = Path(__file__).resolve().parents[2] / "architectural_knowledge" / "rules" / "consolidated_catalog.json"
 
-# Only area clauses with explicit use classification are supported in this batch.
-# Width, height, openings and multi-room conditions need richer evidence.
+# Area and clear-width clauses with explicit use classification.
+# Height, openings and multi-room conditions need richer evidence.
 AREA_CASES = {
     ("NBC-002", "separate_dining"): ("kitchen", "separate_dining_area_m2"),
     ("NBC-002", "separate_store"): ("kitchen", "separate_store_area_m2"),
@@ -16,11 +16,20 @@ AREA_CASES = {
     ("NBC-003", "combined"): ("bathroom", "combined_area_m2"),
 }
 
+WIDTH_CASES = {
+    ("NBC-002", "separate_dining"): "width_m",
+    ("NBC-002", "separate_store"): "width_m",
+    ("NBC-002", "combined_dining"): "combined_width_m",
+    ("NBC-003", "bath_only"): "bath_width_m",
+    ("NBC-003", "wc_only"): "wc_width_m",
+    ("NBC-003", "combined"): "combined_width_m",
+}
+
 def prepare_reference_rules(selections, rooms, *, jurisdiction):
     """Build proposed rules for human review, never infer legal applicability.
 
     Each selection explicitly confirms a use case for ALL rooms of its type.
-    The session approval step is still required. Area checks alone do not
+    The session approval step is still required. Area and width checks alone do not
     establish compliance with the complete source clause.
     """
     if not isinstance(selections, list) or not selections:
@@ -58,4 +67,11 @@ def prepare_reference_rules(selections, rooms, *, jurisdiction):
             room_type=room_type, kind="min_area", priority="required",
             category="regulatory", jurisdiction=jurisdiction, enabled=True,
             minimum=ref["parameters"][parameter]/(0.3048**2))))
+        result.append(validate_rule(dict(
+            id=key[0]+"-"+key[1]+"-clear-width", version=1,
+            source="NBC 2016 Part 3 clause "+source["clause"]+"; clear width only",
+            reference_id=key[0], reference_use_case=key[1],
+            room_type=room_type, kind="min_clear_width", priority="required",
+            category="regulatory", jurisdiction=jurisdiction, enabled=True,
+            minimum=ref["parameters"][WIDTH_CASES[key]]/0.3048)))
     return result
