@@ -27,8 +27,9 @@ def requirements_tool_spec():
                        "limit_inr":{"type":"number"}, "rate_per_sqft_inr":{"type":"number"},
                        "extras_inr":{"type":"number"}, "contingency_fraction":{"type":"number"},
                        "gross_area_sqft":{"type":"number"}}, "additionalProperties":False})
+    context.pop("budget", None)  # Legacy saved context remains readable.
     return {"type":"function","function":{"name":"update_requirements",
-        "description":"Save newly supplied client facts before asking more questions. Plot dimensions and road direction belong in request; family, configuration, parking and budget belong in context. Preserve exact quantities. Budget uses INR numeric fields. Unresolved is the complete outstanding list; omit it to preserve prior entries.",
+        "description":"Save newly supplied client facts before asking more questions. Plot dimensions and road direction belong in request; family, configuration, parking belong in context. Preserve exact quantities. Budget is legacy metadata only; do not request it. Unresolved is the complete outstanding list; omit it to preserve prior entries.",
         "parameters":{"type":"object","additionalProperties":False,"properties":{
             "request":{"type":"object","properties":request,"additionalProperties":False},
             "context":{"type":"object","properties":context,"additionalProperties":False},

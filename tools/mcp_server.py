@@ -198,10 +198,9 @@ def update_requirements(project_id: str, request: RequestInput | None = None,
     Request: plot_width, plot_length, entrance_boundary, rooms, entrance_room_id,
     setbacks, required_adjacencies, forbidden_adjacencies, opening_width_ft,
     conceptual_design_mode. Context: configuration, family_members, occupants,
-    floors, parking, kitchen_style, accessibility, vastu, ventilation, budget,
+    floors, parking, kitchen_style, accessibility, vastu, ventilation,
     future_expansion, family, room_priorities, site_exposure, site_program.
-    Budget: limit_inr, rate_per_sqft_inr, extras_inr, contingency_fraction,
-    gross_area_sqft. Unresolved is the complete outstanding list if supplied.
+    Budget estimation is deferred; legacy budget metadata is ignored by planning.
     """
     with project_session(project_id) as (projects, interview):
         request = request.model_dump(exclude_none=True) if request is not None else None
@@ -239,7 +238,7 @@ def review_room_dimensions(project_id: str, options: list[DimensionOption],
                            geometry_labels: list[Literal['saved','compact','preferred','spacious']] | None = None,
                            geometry_seconds: int = 10,
                            blocked_sides: list[Literal['north','south','east','west']] | None = None,
-                           ranking_weights: dict[Literal['compactness','usable_space','ventilation','furniture','cost_efficiency'], float] | None = None,
+                           ranking_weights: dict[Literal['compactness','usable_space','ventilation','furniture'], float] | None = None,
                            persist_proposals: bool = False) -> dict:
     """Dimension alternatives; optionally persist exact conceptual proposals. Preferred sizes are architect/AI proposals,
     not standards. Fixed sizes stay unchanged; flexible/automatic ranges must be
