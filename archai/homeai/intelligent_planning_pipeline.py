@@ -5,7 +5,7 @@ from .design_feasibility import assess_feasibility
 from .intelligent_candidate_generation import generate_candidates
 from .trusted_candidate_validation import validate_candidate
 from .multiobjective_optimization import optimize_candidates
-from .candidate_quality import evaluate_candidate_quality
+from .candidate_quality import evaluate_candidate_quality, evaluate_spatial_composition
 from ..layout.wall_generator import generate_walls
 from ..layout.drawing_intent import plan_drawing_inputs
 from ..layout.door_placement import place_doors
@@ -92,6 +92,8 @@ def plan_candidates(rooms, requirements, *, solver_options, feasibility_inputs,
             area=sum(r["width"]*r["length"] for r in placed)
             span=(max(r["x"]+r["width"] for r in placed)-min(r["x"] for r in placed))*(max(r["z"]+r["length"] for r in placed)-min(r["z"] for r in placed))
             metrics={"compactness":min(1,area/span),"ventilation":len(covered&requested)/len(requested) if requested else None}
+            composition=evaluate_spatial_composition(placed)
+            metrics["compactness"]=composition["footprint_fill"]*composition["perimeter_efficiency"]
             quality=evaluate_candidate_quality(placed,cut,intent,audit["connections"] or [],blocked_sides=blocked_sides)
             metrics.update(quality["metrics"])
             # Refine only before approval, preserving room rectangles and door hosts.
@@ -127,6 +129,7 @@ def plan_candidates(rooms, requirements, *, solver_options, feasibility_inputs,
                         refinement["accepted"]=True
                 except (ValueError,KeyError,TypeError,RuntimeError) as exc:
                     refinement["error"]=str(exc)
+            quality["spatial_composition"]=composition
             quality["refinement"]=refinement
             checks.update(quality["checks"])
             issues["privacy"]=quality["privacy_errors"]
