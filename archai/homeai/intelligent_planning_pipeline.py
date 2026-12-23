@@ -5,6 +5,7 @@ from .design_feasibility import assess_feasibility
 from .intelligent_candidate_generation import generate_candidates
 from .trusted_candidate_validation import validate_candidate
 from .multiobjective_optimization import optimize_candidates
+from .candidate_quality import evaluate_candidate_quality
 from ..layout.wall_generator import generate_walls
 from ..layout.drawing_intent import plan_drawing_inputs
 from ..layout.door_placement import place_doors
@@ -59,7 +60,7 @@ def plan_candidates(rooms, requirements, *, solver_options, feasibility_inputs,
             for key in ("bathroom_role","assigned_to","attached_to_id"):
                 r.pop(key,None)
                 if key in original[r["id"]]: r[key]=original[r["id"]][key]
-        checks={k:"unknown" for k in required}; metrics={}; issues={}; openings=[]
+        checks={k:"unknown" for k in required}; metrics={}; issues={}; openings=[]; quality=None
         try:
             pw,pl=opts["plot_width"],opts["plot_length"]
             bounds=opts["allowed_bounds"]; entry=opts["entry_room_id"]; side=opts["entrance_boundary"]
@@ -70,7 +71,7 @@ def plan_candidates(rooms, requirements, *, solver_options, feasibility_inputs,
             entrance=place_entrance(placed,walls,entry,side,pw,pl,existing_openings=doors)
             windows=place_windows(placed,walls,intent["window_requests"],existing_openings=doors+[entrance],blocked_sides=blocked_sides)
             openings=doors+[entrance]+windows
-            cut_openings(walls,openings)
+            cut=cut_openings(walls,openings)
             audit=validate_candidate(placed,rooms,plot_width=pw,plot_length=pl,
                 allowed_bounds=bounds,entry_room_id=entry,owners=intent["ensuite_owners"],
                 doors=[dict(d,partition_id=d["wall_id"]) for d in doors],
@@ -86,9 +87,11 @@ def plan_candidates(rooms, requirements, *, solver_options, feasibility_inputs,
             area=sum(r["width"]*r["length"] for r in placed)
             span=(max(r["x"]+r["width"] for r in placed)-min(r["x"] for r in placed))*(max(r["z"]+r["length"] for r in placed)-min(r["z"] for r in placed))
             metrics={"compactness":min(1,area/span),"ventilation":len(covered&requested)/len(requested) if requested else None}
+            quality=evaluate_candidate_quality(placed,cut,intent,audit["connections"] or [],blocked_sides=blocked_sides)
+            metrics.update(quality["metrics"])
         except (ValueError,KeyError,TypeError,RuntimeError) as exc:
             checks["internal_openings"]="fail"; issues["pipeline"]=[str(exc)]
-        evaluated.append(dict(id=proposal["id"],rooms=placed,checks=checks,metrics=metrics,openings=openings,issues=issues))
+        evaluated.append(dict(id=proposal["id"],rooms=placed,checks=checks,metrics=metrics,openings=openings,issues=issues,quality=quality))
     report["validation"]=evaluated
     report["optimization"]=optimize_candidates(evaluated,required_checks=required,weights=weights)
     report["status"]="conceptual_proposals_ready" if report["optimization"]["recommended_id"] and not geometry_only else "review_required"
