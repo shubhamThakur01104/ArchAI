@@ -834,6 +834,15 @@ class CPSolver:
 
         obj_terms.append((global_x1 - global_x0) * 10)
         obj_terms.append((global_z1 - global_z0) * 10)
+        # Prefer a smaller bounding footprint, not merely a short sum of spans.
+        # Soft objective only; all room dimensions and hard constraints remain.
+        span_x = model.new_int_var(0, plot_w, 'compact_span_x')
+        span_z = model.new_int_var(0, plot_l, 'compact_span_z')
+        model.add(span_x == global_x1 - global_x0)
+        model.add(span_z == global_z1 - global_z0)
+        footprint = model.new_int_var(0, plot_w * plot_l, 'compact_footprint')
+        model.add_multiplication_equality(footprint, [span_x, span_z])
+        obj_terms.append(footprint)
 
         # 5c. Room expansion weights
         for rv in room_vars.values():
