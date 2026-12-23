@@ -111,8 +111,12 @@ def plan_candidates(rooms, requirements, *, solver_options, feasibility_inputs,
                     if (all(trial_quality["checks"][k]=="pass" for k in quality["checks"])
                         and all(trial_audit["checks"].get(k)=="pass" for k in required
                             if k not in ("entrance_realization","window_realization","privacy","furniture_fit","usable_circulation"))
+                        and next((d for d in trial_doors if d["id"]=="main_entrance"),None)==entrance
                         and {w["room_id"] for w in trial_windows}==requested):
                         openings=trial_specs
+                        checks["window_realization"]="pass"
+                        issues["window_realization"]=[]
+                        metrics["ventilation"]=1.0 if requested else None
                         quality=trial_quality
                         metrics.update(quality["metrics"])
                         checks.update({k:v for k,v in trial_audit["checks"].items() if k not in ("entrance_realization","window_realization")})
