@@ -429,7 +429,21 @@ class LayoutSolver:
                 }
                 privacy_exposure = topo_candidate.objectives.get('CHI-009_bedroom_exposure', 0.0)
                 candidate_results[-1]['knowledge_preferences']['CHI-009_bedroom_exposure'] = privacy_exposure
-                rank = (round(enclosed_void, 6), privacy_exposure, -dining_preference, round(bounding_unused, 6),
+                # CIR-001 / CHI-007: compare circulation provision and
+                # graph route complexity after mandatory access validation.
+                # These are proxies, not measured walking paths or clear widths.
+                circulation_area = sum(r['width'] * r['length'] for r in placed_rooms
+                    if canonical(r['type']) in {'circulation', 'corridor', 'hallway',
+                                                'passage', 'lobby', 'entrance_lobby'})
+                circulation_fraction = circulation_area / area if area else 0.0
+                circulation_cost = topo_candidate.objectives.get('circulation_cost', 0.0)
+                candidate_results[-1]['knowledge_preferences'].update({
+                    'CIR-001_circulation_area_ft2': circulation_area,
+                    'CIR-001_circulation_area_fraction': circulation_fraction,
+                    'CHI-007_topology_route_cost': circulation_cost,
+                })
+                rank = (round(enclosed_void, 6), privacy_exposure, -dining_preference,
+                        circulation_cost, round(circulation_fraction, 6), round(bounding_unused, 6),
                         round(exterior_perimeter, 6), (x1-x0)+(z1-z0))
                 candidate_results[-1]['enclosed_void_proxy_ft2'] = enclosed_void
                 candidate_results[-1]['exterior_perimeter_proxy_ft'] = exterior_perimeter
