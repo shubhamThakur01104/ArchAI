@@ -964,7 +964,13 @@ class CPSolver:
         # rooms in the wrong quadrant. Keep just the direction terms - they are
         # a handful of booleans, nothing like the pairwise distance matrix -
         # so a recovered plan still answers what was actually asked for.
-        if not floor_data.get('relaxed_recovery'):
+        if floor_data.get('compact_refinement') and not floor_data.get('relaxed_recovery'):
+            # Fixed-room production refinement: prioritize the bounding area
+            # over default zoning pulls, while retaining direction-miss costs.
+            # The span sum is a secondary tie breaker (bounded by plot size).
+            model.minimize(footprint * (plot_w + plot_l + 1) + span_x + span_z
+                           + sum(direction_penalties) * (plot_w + plot_l + 1))
+        elif not floor_data.get('relaxed_recovery'):
             model.minimize(sum(obj_terms))
         elif direction_penalties:
             model.minimize(sum(direction_penalties))
