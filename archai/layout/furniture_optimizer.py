@@ -14,16 +14,18 @@ def optimize_furniture(rooms, walls_data, requests, *, max_attempts=12, passage_
     orders = [requests, sorted(requests, key=lambda f: -f['width']*f['length']), list(reversed(requests))]
     orders.extend(islice(permutations(requests), max_attempts))
     seen = set(); best = None; history = []
-    for order in orders:
-        key = tuple(f['id'] for f in order)
+    # Try different spatial preferences before spending the budget on permutations.
+    variants = [(requests, bias) for bias in range(4)] + [(order, 0) for order in orders]
+    for order, bias in variants:
+        key = (tuple(f['id'] for f in order), bias)
         if key in seen: continue
         if len(history) >= max_attempts: break
         seen.add(key)
-        furniture = place_furniture(rooms, order, openings=openings)
+        furniture = place_furniture(rooms, order, openings=openings, placement_bias=bias)
         circulation = analyze_circulation(dict(rooms=rooms, openings=openings, furniture=furniture), passage_ft=passage_ft, grid_ft=grid_ft)
         collisions = detect_collisions(walls_data, furniture['placed'])
         score = (len(circulation['unreachable_rooms']), len(collisions), len(furniture['unplaced']))
-        history.append(dict(order=key, score=score))
+        history.append(dict(order=key[0], placement_bias=bias, score=score))
         if best is None or score < best['score']:
             best = dict(furniture=furniture, circulation=circulation, collisions=collisions, score=score)
         if score == (0,0,0): break
