@@ -58,9 +58,7 @@ def solve_program(rooms, requirements, *, plot_width, plot_length, allowed_bound
     report=dict(status="blocked",blockers=blockers,compiled=compiled,solver_result=None,
                 soft_constraints_optimized=False,construction_approval=False)
     if blockers: return report
-    from ..layout.solver import LayoutSolver
-    solver=LayoutSolver(max_workers=1,max_time_seconds=max_time_seconds)
-    result=solver.solve_with_adjacencies(plot_width,plot_length,rooms,
+    result=solve_architectural_layout(plot_width,plot_length,rooms,max_time_seconds=max_time_seconds,
         required_adjacencies=required,forbidden_adjacencies=forbidden,
         entrance_room_id=entry_room_id,entrance_boundary=entrance_boundary,
         allowed_bounds=tuple(allowed_bounds),auto_corridor=auto_corridor,
@@ -79,3 +77,21 @@ def solve_program(rooms, requirements, *, plot_width, plot_length, allowed_bound
     report["blockers"].extend(errors)
     report["status"]="candidate_rejected" if errors else "candidate_pending_opening_validation"
     return report
+
+
+def solve_architectural_layout(plot_width, plot_length, rooms, required_adjacencies=None,
+                               forbidden_adjacencies=None, entrance_room_id=None,
+                               entrance_boundary=None, opening_width_ft=3.0,
+                               conceptual_design_mode=False, *, allowed_bounds=None,
+                               auto_corridor=True, require_window_hosts=True,
+                               blocked_window_sides=(), portfolio_limit=1,
+                               max_time_seconds=30.0):
+    """Canonical bounded topology and geometry search for both entry points."""
+    from ..layout.solver import LayoutSolver
+    solver = LayoutSolver(max_workers=1, max_time_seconds=max_time_seconds)
+    return solver.solve_with_adjacencies(
+        plot_width, plot_length, rooms, required_adjacencies or [],
+        forbidden_adjacencies or [], entrance_room_id, entrance_boundary,
+        opening_width_ft, conceptual_design_mode, allowed_bounds=allowed_bounds,
+        auto_corridor=auto_corridor, require_window_hosts=require_window_hosts,
+        blocked_window_sides=blocked_window_sides, portfolio_limit=portfolio_limit)
