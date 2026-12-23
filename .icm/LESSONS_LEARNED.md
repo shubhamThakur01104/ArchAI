@@ -68,3 +68,8 @@ Date / lesson ID / related rule IDs / problem and evidence / confirmed or suspec
 - Standalone room entrance is not private-room transit; scope exception to exactly one room. Bounds-only door records require conservative clearance rather than invented swing metadata.
 - Shared-wall adjacency is not exclusive door access. Legacy zero-gap fixtures and contradictory exterior wall assertions must not override physical geometry. Preserve structured solver diagnostics pending API contract decision.
 - Status: source fixes committed; runtime and visual verification pending.
+
+## LES-011 — Sanitary orientation and door hinges (2026-12-23)
+- Evidence: benchmark screenshots show missing toilet and shower; source only considered two fixture orientations and one single-door hinge. Procedural toilet tank at local +z conflicts with previous assumed +z use side.
+- Correction: four sanitary rotations, local -z use convention, both single-door hinges with matching collision/rendering, inward bathroom swing search preference. Native asset use-side convention still requires verification.
+- Status: source committed; runtime and visual verification pending. Uniform clearance and approach reservations remain conservative; do not remove without validated replacement.
