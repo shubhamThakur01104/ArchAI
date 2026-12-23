@@ -1,0 +1,133 @@
+[
+  {
+    "rule_id": "NEU-001",
+    "category": "bedroom",
+    "title": "Bedmaking clearance beside bed",
+    "source": {
+      "id": "NEUFERT",
+      "printed_page": 70
+    },
+    "parameters": {
+      "minimum_mm": 400,
+      "preferred_mm": 700
+    },
+    "proposed_check": "Check accessible bed side; not a universal passage width.",
+    "enabled": false,
+    "status": "reference_guidance_pending_review"
+  },
+  {
+    "rule_id": "NEU-002",
+    "category": "bedroom",
+    "title": "Door and sleeping area conflict",
+    "source": {
+      "id": "NEUFERT",
+      "printed_page": 72
+    },
+    "parameters": {},
+    "proposed_check": "Check door swing and access to room.",
+    "enabled": false,
+    "status": "reference_guidance_pending_review"
+  },
+  {
+    "rule_id": "NEU-003",
+    "category": "kitchen",
+    "title": "Work triangle perimeter",
+    "source": {
+      "id": "NEUFERT",
+      "printed_page": 55
+    },
+    "parameters": {
+      "reference_min_mm": 5500,
+      "reference_max_mm": 6000
+    },
+    "proposed_check": "Normal family kitchen reference; alternative layouts require review.",
+    "enabled": false,
+    "status": "reference_guidance_pending_review"
+  },
+  {
+    "rule_id": "NEU-004",
+    "category": "kitchen",
+    "title": "Sink to cooker distance",
+    "source": {
+      "id": "NEUFERT",
+      "printed_page": 55
+    },
+    "parameters": {
+      "reference_max_mm": 1800
+    },
+    "proposed_check": "Check working arrangement; source does not prescribe software distance metric.",
+    "enabled": false,
+    "status": "reference_guidance_pending_review"
+  },
+  {
+    "rule_id": "NEU-005",
+    "category": "kitchen",
+    "title": "Low-level cooker access",
+    "source": {
+      "id": "NEUFERT",
+      "printed_page": 55
+    },
+    "parameters": {
+      "reference_min_mm": 1200
+    },
+    "proposed_check": "Check clear space in front of appliance.",
+    "enabled": false,
+    "status": "reference_guidance_pending_review"
+  },
+  {
+    "rule_id": "NEU-006",
+    "category": "kitchen",
+    "title": "USA worktop reference",
+    "source": {
+      "id": "NEUFERT",
+      "printed_page": 56
+    },
+    "parameters": {
+      "approx_depth_mm": 610,
+      "approx_height_mm": 914,
+      "opposing_base_cabinet_clearance_mm": 1020
+    },
+    "proposed_check": "USA reference only; not Indian code.",
+    "enabled": false,
+    "status": "reference_guidance_pending_review"
+  },
+  {
+    "rule_id": "NEU-007",
+    "category": "kitchen",
+    "title": "Uninterrupted working sequence",
+    "source": {
+      "id": "NEUFERT",
+      "printed_page": 55
+    },
+    "parameters": {},
+    "proposed_check": "Check doors and through traffic against work zone.",
+    "enabled": false,
+    "status": "reference_guidance_pending_review"
+  },
+  {
+    "rule_id": "NEU-008",
+    "category": "dining",
+    "title": "Direct kitchen or pantry access",
+    "source": {
+      "id": "NEUFERT",
+      "printed_page": 66
+    },
+    "parameters": {},
+    "proposed_check": "Evaluate functional connection, not mandatory shared wall.",
+    "enabled": false,
+    "status": "reference_guidance_pending_review"
+  },
+  {
+    "rule_id": "NEU-009",
+    "category": "ventilation",
+    "title": "Climate-aware opening placement",
+    "source": {
+      "id": "NEUFERT",
+      "printed_page": 81
+    },
+    "parameters": {},
+    "proposed_check": "Require local wind/climate context; exterior window alone does not prove performance.",
+    "enabled": false,
+    "status": "reference_guidance_pending_review"
+  }
+]
