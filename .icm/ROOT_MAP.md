@@ -21,6 +21,8 @@ Never load broad source trees (`archai/**/*.py`) for ordinary explanation — fe
 
 ---
 
+For architectural knowledge consolidation, rule integration or planning quality audits, load `architectural_knowledge/KNOWLEDGE_MAP.md`, then relevant source references and `CODE_AUDIT.md`. These references are inactive and do not override approved rules.
+
 ## Mandatory Development Rules
 
 @./.icm/DEVELOPMENT_RULES.md
