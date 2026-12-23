@@ -70,13 +70,13 @@ def render_native_symbol(model, symbol, bounds):
         entities = []
         try:
             rot = symbol["rotation"]
-            if rot not in (0,90):
+            if rot not in (0,90,180,270):
                 continue
             ox,oy = symbol["origin"]
             x,y,X,Y = bounds
             outlines = []
             for points,closed in _outlines(e):
-                pts = [(ox+a,oy+b) if rot == 0 else (ox-b,oy+a) for a,b in points]
+                pts = [(ox+u,oy+v) for a,b in points for u,v in [( (a,b),( -b,a),(-a,-b),(b,-a) )[rot//90]]]
                 if not all(x-1e-6 <= a <= X+1e-6 and y-1e-6 <= b <= Y+1e-6
                            for a,b in pts):
                     raise ValueError("Asset exceeds reserved footprint")
