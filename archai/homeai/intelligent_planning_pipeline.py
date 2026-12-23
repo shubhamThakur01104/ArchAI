@@ -90,9 +90,7 @@ def plan_candidates(rooms, requirements, *, solver_options, feasibility_inputs,
             covered={w["room_id"] for w in windows}
             if requested!=covered:
                 checks["window_realization"]="fail"; issues["window_realization"]=["Window schedule mismatch"]
-            area=sum(r["width"]*r["length"] for r in placed)
-            span=(max(r["x"]+r["width"] for r in placed)-min(r["x"] for r in placed))*(max(r["z"]+r["length"] for r in placed)-min(r["z"] for r in placed))
-            metrics={"compactness":min(1,area/span),"ventilation":len(covered&requested)/len(requested) if requested else None}
+            metrics={"ventilation":len(covered&requested)/len(requested) if requested else None}
             composition=evaluate_spatial_composition(placed)
             metrics["compactness"]=composition["footprint_fill"]*composition["perimeter_efficiency"]
             quality=evaluate_candidate_quality(placed,cut,intent,audit["connections"] or [],blocked_sides=blocked_sides)
@@ -114,7 +112,7 @@ def plan_candidates(rooms, requirements, *, solver_options, feasibility_inputs,
                         allowed_bounds=bounds,entry_room_id=entry,owners=intent["ensuite_owners"],
                         doors=[dict(d,partition_id=d["wall_id"]) for d in trial_doors if d["id"]!="main_entrance"],
                         rules=rules,jurisdiction=jurisdiction,plot_geometry=plot_geometry)
-                    trial_quality=evaluate_candidate_quality(placed,trial_cut,intent,trial_audit["connections"] or [],blocked_sides=blocked_sides)
+                    trial_quality=evaluate_candidate_quality(placed,trial_cut,intent,trial_audit["connections"] or [],blocked_sides=blocked_sides,optimized=optimization)
                     if (all(trial_quality["checks"][k]=="pass" for k in quality["checks"])
                         and all(trial_audit["checks"].get(k)=="pass" for k in required
                             if k not in ("entrance_realization","window_realization","privacy","furniture_fit","usable_circulation"))
