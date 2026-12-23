@@ -58,7 +58,7 @@ def _optimize_joint(rooms, walls, specs, requests, *, max_attempts, passage_ft, 
                 if ((abs(X-a)<1e-8 or abs(x-A)<1e-8) and min(Z,B)>max(z,b)
                     or (abs(Z-b)<1e-8 or abs(z-B)<1e-8) and min(X,A)>max(x,a)):
                     incident.add(o['id'])
-        changed_affected=[]
+        changed_affected=[]; moved_affected=[]
         for spec in specs:
             x,z,X,Z=targets[spec['wall_id']]['bounds']
             limit=max(X-x,Z-z)-spec['width_ft']-.5
@@ -80,8 +80,11 @@ def _optimize_joint(rooms, walls, specs, requests, *, max_attempts, passage_ft, 
                     opening=cut['openings'][0]
                     p=model.NewBoolVar('door_candidate')
                     options.append((p,candidate,opening['bounds'],swing_polygons(opening)))
-                    if spec['id'] in incident and candidate!=spec:
-                        changed_affected.append(p)
+                    if spec['id'] in incident:
+                        if (offset,swing,hinge)!=(spec['offset_ft'],spec.get('swing',1),spec.get('hinge','left')):
+                            changed_affected.append(p)
+                        if abs(offset-spec['offset_ft'])>1e-8:
+                            moved_affected.append(p)
                     inward_penalty=0
                     for room in rooms:
                         if not any(f['room_id']==room['id'] and f['kind'] in ('toilet','basin','shower') for f in requests): continue
@@ -93,7 +96,8 @@ def _optimize_joint(rooms, walls, specs, requests, *, max_attempts, passage_ft, 
                         elif opening['rotation']==0 and min(X,A)>max(x,a):
                             if abs(Z-b)<1e-8: inward_penalty=100*(swing!=1)
                             elif abs(z-B)<1e-8: inward_penalty=100*(swing!= -1)
-                    costs.append((round(abs(offset-spec['offset_ft'])*100)+25*(swing!=spec.get('swing',1))+inward_penalty)*p)
+                    changed=(offset,swing,hinge)!=(spec['offset_ft'],spec.get('swing',1),spec.get('hinge','left'))
+                    costs.append((round(abs(offset-spec['offset_ft'])*100)+25*(swing!=spec.get('swing',1))+5*(hinge!=spec.get('hinge','left'))+inward_penalty+100*(changed and spec['id'] not in incident))*p)
             model.AddExactlyOne([p for p,*_ in options])
             groups.append(options)
         for i,group in enumerate(groups):
@@ -109,6 +113,9 @@ def _optimize_joint(rooms, walls, specs, requests, *, max_attempts, passage_ft, 
             model.AddBoolOr(changed_affected)
         else:
             model.Minimize(sum(costs))
+        # Reserve the first search for a meaningful affected-door offset change.
+        if moved_affected:
+            model.AddBoolOr(moved_affected)
         deadline=monotonic()+30
         for _ in range(max_attempts-1):
             remaining=deadline-monotonic()
