@@ -78,7 +78,7 @@ def _optimize_joint(rooms, walls, specs, requests, *, max_attempts, passage_ft, 
                         continue
                     if detect_collisions(cut): continue
                     opening=cut['openings'][0]
-                    p=model.NewBoolVar('door_candidate')
+                    p=model.new_bool_var('door_candidate')
                     options.append((p,candidate,opening['bounds'],swing_polygons(opening)))
                     if spec['id'] in incident:
                         if (offset,swing,hinge)!=(spec['offset_ft'],spec.get('swing',1),spec.get('hinge','left')):
@@ -98,24 +98,24 @@ def _optimize_joint(rooms, walls, specs, requests, *, max_attempts, passage_ft, 
                             elif abs(z-B)<1e-8: inward_penalty=100*(swing!= -1)
                     changed=(offset,swing,hinge)!=(spec['offset_ft'],spec.get('swing',1),spec.get('hinge','left'))
                     costs.append((round(abs(offset-spec['offset_ft'])*100)+25*(swing!=spec.get('swing',1))+5*(hinge!=spec.get('hinge','left'))+inward_penalty+100*(changed and spec['id'] not in incident))*p)
-            model.AddExactlyOne([p for p,*_ in options])
+            model.add_exactly_one([p for p,*_ in options])
             groups.append(options)
         for i,group in enumerate(groups):
             for other in groups[:i]:
                 for p,_,bounds,boxes in group:
                     for q,_,other_bounds,other_boxes in other:
                         if intersection(bounds,other_bounds) or any(overlaps(a,b) for a in boxes for b in other_boxes):
-                            model.AddBoolOr([p.Not(),q.Not()])
+                            model.add_bool_or([p.Not(),q.Not()])
         # First explore a change relevant to the observed failure, rather than
         # spending the entire candidate budget on unrelated cheap changes.
         if changed_affected:
-            model.Minimize(sum(costs))
-            model.AddBoolOr(changed_affected)
+            model.minimize(sum(costs))
+            model.add_bool_or(changed_affected)
         else:
-            model.Minimize(sum(costs))
+            model.minimize(sum(costs))
         # Reserve the first search for a meaningful affected-door offset change.
         if moved_affected:
-            model.AddBoolOr(moved_affected)
+            model.add_bool_or(moved_affected)
         deadline=monotonic()+30
         for _ in range(max_attempts-1):
             remaining=deadline-monotonic()
@@ -123,10 +123,10 @@ def _optimize_joint(rooms, walls, specs, requests, *, max_attempts, passage_ft, 
             solver=cp_model.CpSolver()
             solver.parameters.num_search_workers=1
             solver.parameters.max_time_in_seconds=min(5,remaining)
-            status=solver.Solve(model)
+            status=solver.solve(model)
             if status not in (cp_model.OPTIMAL,cp_model.FEASIBLE): break
-            chosen=[next(o for o in group if solver.Value(o[0])) for group in groups]
-            model.AddBoolOr([o[0].Not() for o in chosen])
+            chosen=[next(o for o in group if solver.value(o[0])) for group in groups]
+            model.add_bool_or([o[0].Not() for o in chosen])
             candidate=[o[1] for o in chosen]
             if candidate==specs: continue
             evaluate(candidate)
