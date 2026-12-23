@@ -1,0 +1,37 @@
+[
+  {
+    "rule_id": "PLN-001",
+    "path": "rules/planning_rules.json",
+    "enabled": false
+  },
+  {
+    "rule_id": "PLN-002",
+    "path": "rules/planning_rules.json",
+    "enabled": false
+  },
+  {
+    "rule_id": "PLN-003",
+    "path": "rules/planning_rules.json",
+    "enabled": false
+  },
+  {
+    "rule_id": "CIR-001",
+    "path": "rules/planning_rules.json",
+    "enabled": false
+  },
+  {
+    "rule_id": "DIM-001",
+    "path": "rules/planning_rules.json",
+    "enabled": false
+  },
+  {
+    "rule_id": "QA-001",
+    "path": "rules/planning_rules.json",
+    "enabled": false
+  },
+  {
+    "rule_id": "QA-002",
+    "path": "rules/planning_rules.json",
+    "enabled": false
+  }
+]
