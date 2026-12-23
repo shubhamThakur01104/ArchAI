@@ -3,7 +3,8 @@ from math import isfinite, floor
 from ortools.sat.python import cp_model
 from time import monotonic
 from archai.layout.opening_geometry import intersection
-from archai.layout.door_collision import swing_bounds
+from archai.layout.door_collision import swing_polygons, overlaps
+from shapely.geometry import box
 
 KINDS = {'bed', 'sofa', 'table', 'wardrobe', 'counter', 'toilet', 'basin', 'shower', 'kitchen_counter', 'fridge'}
 
@@ -20,6 +21,7 @@ def place_furniture(rooms, requests, *, openings=(), clearance_ft=0.5, grid_ft=0
     if len(rects)!=len(rooms) or any(not all(map(isfinite,b)) or b[2]<=b[0] or b[3]<=b[1] for b in rects.values()):
         raise ValueError('Invalid rooms')
     reserved=[]
+    swept=[]
     for o in openings:
         if o['kind'] != 'door':
             continue
@@ -35,8 +37,7 @@ def place_furniture(rooms, requests, *, openings=(), clearance_ft=0.5, grid_ft=0
             reserved.append((x-d,z-clearance_ft,X+d,Z+clearance_ft))
         else:
             reserved.append((x-clearance_ft,z-d,X+clearance_ft,Z+d))
-        for a,b,A,B in swing_bounds(o):
-            reserved.append((a-clearance_ft,b-clearance_ft,A+clearance_ft,B+clearance_ft))
+        swept.extend(p.buffer(clearance_ft, join_style=2) for p in swing_polygons(o))
     from archai.layout.circulation_analysis import analyze_circulation
     placed=[]; unplaced=[]; seen=set(); groups={}
     for f in requests:
@@ -66,6 +67,7 @@ def place_furniture(rooms, requests, *, openings=(), clearance_ft=0.5, grid_ft=0
                     for z in zs:
                         bounds=(x,z,x+u,z+v)
                         if any(intersection(bounds,p) for p in reserved): continue
+                        if any(overlaps(box(*bounds),p) for p in swept): continue
                         if len(options)>=20000:
                             raise ValueError('Furniture candidate limit exceeded')
                         p=model.NewBoolVar('candidate')
