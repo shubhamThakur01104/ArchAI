@@ -51,3 +51,131 @@ def evaluate_spatial_composition(rooms):
     return dict(enclosed_void_proxy_ft2=void, exterior_perimeter_proxy_ft=perimeter,
                 footprint_fill=shape.area/span if span else 0.0,
                 perimeter_efficiency=min(1.0, 4*shape.area**0.5/perimeter) if perimeter else 0.0)
+
+
+def rank_production_candidate(placed_rooms, inputs, walls, doors, entrance, objectives, *,
+                              require_window_hosts=False, window_specs=(), blocked_window_sides=()):
+    """Rank a hard-validated candidate and return its diagnostic evidence."""
+    diagnostics = {}
+    # Compare realized, validated layouts rather than accepting the
+    # first feasible topology regardless of its unused footprint.
+    x0 = min(r['x'] for r in placed_rooms)
+    z0 = min(r['z'] for r in placed_rooms)
+    x1 = max(r['x'] + r['width'] for r in placed_rooms)
+    z1 = max(r['z'] + r['length'] for r in placed_rooms)
+    area = sum(r['width'] * r['length'] for r in placed_rooms)
+    composition = evaluate_spatial_composition(placed_rooms)
+    enclosed_void = composition['enclosed_void_proxy_ft2']
+    exterior_perimeter = composition['exterior_perimeter_proxy_ft']
+    bounding_unused = (x1-x0)*(z1-z0)-area
+    # Prefer layouts without trapped residual space, then compact
+    # footprints and simpler external boundaries. All hard checks
+    # have already passed; no geometry is changed by this ranking.
+    # NEU-008: assess realized access, not merely shared walls
+    # or the proposed topology. Prefer direct kitchen/pantry access
+    # among candidates that have passed all mandatory checks.
+    from .topology_grammar import canonical
+    dining_ids = {r['id'] for r in placed_rooms
+                  if canonical(r['type']) in {'dining', 'dining_room', 'dining_area'}}
+    service_ids = {r['id'] for r in placed_rooms
+                   if canonical(r['type']) in {'kitchen', 'open_kitchen', 'pantry'}}
+    # Use the topology score only as a preference until the final
+    # opening report can independently verify the realized access.
+    dining_preference = objectives.get('NEU-008_dining_access', 0.0)
+    diagnostics['knowledge_preferences'] = {
+        'NEU-008_proposed_direct_access_count': dining_preference,
+        'NEU-008_applicable': bool(dining_ids and service_ids),
+    }
+    privacy_exposure = objectives.get('CHI-009_bedroom_exposure', 0.0)
+    diagnostics['knowledge_preferences']['CHI-009_bedroom_exposure'] = privacy_exposure
+    # CIR-001 / CHI-007: compare circulation provision and
+    # graph route complexity after mandatory access validation.
+    # These are proxies, not measured walking paths or clear widths.
+    circulation_area = sum(r['width'] * r['length'] for r in placed_rooms
+        if canonical(r['type']) in {'circulation', 'corridor', 'hallway',
+                                    'passage', 'lobby', 'entrance_lobby'})
+    circulation_fraction = circulation_area / area if area else 0.0
+    circulation_cost = objectives.get('circulation_cost', 0.0)
+    diagnostics['knowledge_preferences'].update({
+        'CIR-001_circulation_area_ft2': circulation_area,
+        'CIR-001_circulation_area_fraction': circulation_fraction,
+        'CHI-007_topology_route_cost': circulation_cost,
+    })
+    # DIM-001: screen the actual requested furniture schedule
+    # against clear room dimensions before selecting a layout.
+    # Use the existing packing margin, not a new regulatory rule.
+    # Necessary conditions only: no second furniture solver run.
+    room_by_id = {r['id']: r for r in placed_rooms}
+    furniture_area = {}
+    furniture_fit_issues = []
+    for item in inputs['furniture_requests']:
+        rid = item['room_id']
+        room = room_by_id[rid]
+        w, l = item['width'], item['length']
+        rw, rl = room['width'] - 1.0, room['length'] - 1.0
+        if not ((w <= rw and l <= rl) or (l <= rw and w <= rl)):
+            furniture_fit_issues.append(item['id'])
+        furniture_area[rid] = furniture_area.get(rid, 0.0) + w*l
+    crowded_rooms = sorted(rid for rid, occupied in furniture_area.items()
+        if occupied > max(0.0, room_by_id[rid]['width']-1.0)
+                      * max(0.0, room_by_id[rid]['length']-1.0))
+    furniture_cost = len(furniture_fit_issues) + len(crowded_rooms)
+    diagnostics['knowledge_preferences'].update({
+        'DIM-001_oversize_furniture_ids': furniture_fit_issues,
+        'DIM-001_insufficient_footprint_rooms': crowded_rooms,
+        'DIM-001_preflight_cost': furniture_cost,
+    })
+    # Evaluate actual door/furniture reservations using the existing
+    # bounded optimizer, without joint door refinement or export.
+    # Only the production drawing path requests this extra check.
+    functional_score = (0, 0, 0, 0)
+    if require_window_hosts:
+        from ..layout.opening_geometry import cut_openings
+        from ..layout.furniture_optimizer import optimize_furniture
+        from ..layout.furniture_geometry import audit_furniture
+        cut = cut_openings(walls, doors + [entrance] + window_specs)
+        fit = optimize_furniture(placed_rooms, cut, inputs['furniture_requests'],
+                                 max_attempts=1)
+        audit = audit_furniture(placed_rooms, cut, fit['furniture']['placed'])
+        functional_score = (*fit['score'], len(audit['issues']))
+        diagnostics['functional_clearance'] = {
+            'score': list(functional_score),
+            'audit_status': audit['status'],
+            'issues': audit['issues'],
+            'unplaced': fit['furniture']['unplaced'],
+            'passage_ft': 2.5,
+            'stage': 'initial_door_geometry',
+        }
+    # NEU-009: rank actual exterior opening exposure, not merely
+    # room adjacency. Unknown climate and opening heights remain
+    # unverified; do not activate conditional NBC area thresholds.
+    ventilation_cost = (0, 0)
+    if require_window_hosts:
+        from ..layout.ventilation_analysis import assess_ventilation
+        opening_geometry = cut
+        ventilation = assess_ventilation(
+            placed_rooms, opening_geometry['openings'],
+            blocked_sides=blocked_window_sides)
+        required = set(inputs['window_requests'])
+        screened = [v for v in ventilation['rooms'] if v['room_id'] in required]
+        missing = sorted(required - {v['room_id'] for v in screened
+                                      if v['available_window_sides']})
+        habitable = {r['id'] for r in placed_rooms
+                     if any(t in canonical(r['type']) for t in ('bed', 'living', 'dining'))}
+        cross = sorted(v['room_id'] for v in screened
+                       if v['room_id'] in habitable and v['cross_ventilation_potential'])
+        ventilation_cost = (len(missing), -len(cross))
+        diagnostics['ventilation_screening'] = {
+            'NEU-009_missing_exposed_window_rooms': missing,
+            'NEU-009_cross_ventilation_potential_rooms': cross,
+            'assessment': ventilation,
+        }
+    rank = (functional_score, furniture_cost, ventilation_cost, round(enclosed_void, 6), privacy_exposure, -dining_preference,
+            circulation_cost, round(circulation_fraction, 6), round(bounding_unused, 6),
+            round(exterior_perimeter, 6), (x1-x0)+(z1-z0))
+    diagnostics['enclosed_void_proxy_ft2'] = enclosed_void
+    diagnostics['exterior_perimeter_proxy_ft'] = exterior_perimeter
+    diagnostics['bounding_unused_area_ft2'] = bounding_unused
+    diagnostics['bounding_area_ft2'] = (x1-x0)*(z1-z0)
+    diagnostics['spatial_composition'] = composition
+    return rank, diagnostics
