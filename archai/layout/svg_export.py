@@ -35,7 +35,7 @@ def render_svg(plot_width, plot_length, rooms, walls_data, *, furniture=(), nort
     doc=ezdxf.new(); m=doc.modelspace()
     for o in walls_data.get('openings',[]):
         args=dict(origin=o['origin'],width=o['width_ft'],wall_thickness=o['wall_thickness'],rotation=o['rotation'])
-        if o['kind']=='door': draw_door(m,**args,kind=o.get('style','single'),swing=o.get('swing',1))
+        if o['kind']=='door': draw_door(m,**args,kind=o.get('style','single'),swing=o.get('swing',1),hinge=o.get('hinge','left'))
         elif o['kind']=='window': draw_window(m,**args,kind=o.get('style','fixed'))
         else: raise ValueError('Unknown opening kind')
     for f in furniture: draw_furniture(m,**f)
