@@ -181,7 +181,11 @@ def list_projects() -> list:
 def get_project_status(project_id: str) -> dict:
     """Read requirements, missing questions, budget and feasibility; no generation."""
     with project_session(project_id) as (projects, interview):
-        return review(projects, interview)
+        state = review(projects, interview)
+        if not state["ready"]:
+            from tools.layout_alternatives import consult_constraints
+            state["consultation"] = consult_constraints(state["request"], state["context"])
+        return state
 
 
 def update_requirements(project_id: str, request: RequestInput | None = None,
@@ -358,7 +362,9 @@ def generate_approved_floorplan(project_id: str, snapshot_id: str | None = None)
             projects.record_generation("export_selected_candidate",dict(snapshot_id=snapshot_id),result)
             return dict(result,success=True,snapshot_id=snapshot_id)
         if not state["ready"]:
-            return {"success": False, "status": "requirements_not_ready", "review": state}
+            from tools.layout_alternatives import consult_constraints
+            return {"success": False, "status": "requirements_not_ready", "review": state,
+                    "consultation": consult_constraints(state["request"], state["context"])}
         events = projects.history(project_id)
         receipts = [e for e in events if e["kind"] in ("mcp_approval", "mcp_consumed")]
         if not receipts or receipts[-1]["kind"] != "mcp_approval" or receipts[-1]["digest"] != state["review_digest"]:
@@ -384,6 +390,9 @@ def generate_approved_floorplan(project_id: str, snapshot_id: str | None = None)
             if planning["conflicts"]:
                 result["status"] = "requirements_review_required"
                 result["success"] = False
+        if not result.get("success"):
+            from tools.layout_alternatives import consult_constraints
+            result["consultation"] = consult_constraints(request, context, result)
         projects.record_generation("generate_floorplan", state["request"], result)
         return dict(result, construction_approval=False, visual_verified=False)
 
