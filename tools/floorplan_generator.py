@@ -527,6 +527,8 @@ def generate_floorplan(
     circulation = drawing.get("circulation", {})
     architectural_valid = not (failed_rules or drawing.get("collisions") or
                                circulation.get("unreachable_rooms") or
+                               any(d.get("inaccessible_fixtures") or not d.get("all_doorways_connected", True)
+                                   for d in circulation.get("rooms", {}).values()) or
                                drawing.get("furniture", {}).get("unplaced") or
                                any(v == "circulation_unresolved" for v in drawing.get("furniture", {}).get("room_statuses", {}).values()))
     design_status = "solved" if architectural_valid else "architectural_review_required"
