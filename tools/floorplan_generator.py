@@ -339,6 +339,24 @@ def generate_floorplan(
         validation = dict(result.get("validation", {}))
         validation["topology_attempts"] = result.get("topology_attempts", [])
         details = "; ".join(str(e) for e in validation.get("errors", []))
+        attempts = validation["topology_attempts"]
+        counts = {}
+        for attempt in attempts:
+            stage = attempt.get("rejection_stage", "post_solve")
+            status = attempt.get("cp_sat_status", "UNKNOWN")
+            key = f"{stage}:{status}"
+            counts[key] = counts.get(key, 0) + 1
+        validation["attempt_summary"] = counts
+        preflight = validation.get("preflight", {})
+        if validation.get("failure_stage") == "area_preflight":
+            return _error_result(
+                "infeasible", preflight.get("message", details), start_time,
+                plot={"width": validated_plot_width, "length": validated_plot_length},
+                rooms=validated_rooms, validation=validation,
+            )
+        if preflight:
+            details = preflight["message"] + " Bounded topology search found no valid layout; global infeasibility is not established. " + details
+
         if validation.get("timeout", False):
             return _error_result(
                 "timeout",
@@ -350,7 +368,7 @@ def generate_floorplan(
             )
         return _error_result(
             "infeasible",
-            details or "No valid layout found within the attempted topologies",
+            details or "No valid layout found within the attempted topologies; global infeasibility is not established",
             start_time,
             plot={"width": validated_plot_width, "length": validated_plot_length},
             rooms=validated_rooms,
