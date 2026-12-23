@@ -5,7 +5,7 @@ No eval, executable expressions, implicit legal thresholds or silent waivers.
 from copy import deepcopy
 from math import isfinite
 
-KINDS={"min_width","min_length","min_area","required_access","forbidden_access","min_openable_area"}
+KINDS={"min_clear_width","min_width","min_length","min_area","required_access","forbidden_access","min_openable_area"}
 PRIORITIES={"required","preferred","default"}
 CATEGORIES={"architecture","accessibility","ventilation","regulatory","safety","vastu"}
 
@@ -64,7 +64,7 @@ def evaluate_rules(rules,rooms,*,connections=None,openable_areas=None,jurisdicti
             else:
                 w,l=room.get("width"),room.get("length")
                 if w is not None and l is not None:
-                    value={"min_width":w,"min_length":l,"min_area":w*l}[kind]>=r["minimum"]
+                    value={"min_clear_width":min(w,l),"min_width":w,"min_length":l,"min_area":w*l}[kind]>=r["minimum"]
             checks.append(dict(rule_id=r["id"],version=r["version"],room_id=rid,priority=r["priority"],
                                status="unknown" if value is None else "pass" if value else "fail"))
     blockers=[c for c in checks if c["priority"]=="required" and c["status"]!="pass"]
