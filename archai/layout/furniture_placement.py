@@ -53,7 +53,9 @@ def place_furniture(rooms, requests, *, openings=(), clearance_ft=0.5, grid_ft=0
                     # Prefer the back edge of directional fixtures against a wall.
                     directional = f['kind'] in {'bed','sofa','toilet','basin','kitchen_counter','fridge','wardrobe'}
                     back_gap = (B-z-v if rot==0 else x-a)
-                    score=(back_gap if directional else min(x-a,z-b,A-x-u,B-z-v),rot if placement_bias < 2 else -rot,i if placement_bias % 2 == 0 else -i,j if placement_bias < 2 else -j)
+                    if placement_bias >= 4:
+                        back_gap = (z-b if rot==0 else A-x-u)
+                    score=(back_gap if directional else min(x-a,z-b,A-x-u,B-z-v),rot if placement_bias % 4 < 2 else -rot,i if placement_bias % 2 == 0 else -i,j if placement_bias % 4 < 2 else -j)
                     if best is None or score<best[0]: best=(score,bounds,rot)
         if best is None: unplaced.append(f['id']); continue
         _,(x,z,X,Z),rot=best
