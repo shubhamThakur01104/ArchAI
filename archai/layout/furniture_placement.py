@@ -176,7 +176,10 @@ def place_furniture(rooms, requests, *, openings=(), clearance_ft=0.5, grid_ft=0
                 # The analyzer exposes component connectivity for local checks.
                 valid=valid and check['rooms'][rid]['all_doorways_connected'] and not check['rooms'][rid]['inaccessible_fixtures']
             if valid:
-                accepted=(selected,missing_ids); break
+                if accepted is None or len(missing_ids)<len(accepted[1]):
+                    accepted=(selected,missing_ids)
+                if not missing_ids or status==cp_model.OPTIMAL:
+                    break
             model.add_bool_or([p.Not() for p in literals])
         if accepted is None and fallback is not None:
             statuses[rid]='circulation_unresolved'
