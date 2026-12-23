@@ -29,3 +29,6 @@ Pending: lighting/ventilation, walls/openings, regulations, Vastu, reference lay
 ## NBC 2016 Part 3
 - `building_regulations/nbc3_residential.md`
 - `rules/nbc3_reference_rules.json` (inactive; local applicability pending)
+
+## MahaVastu whole-book navigation
+- `vastu/README.md` and `vastu/topic_index.json`: all eleven chapters mapped from contents; full text pending; optional preferences only.
