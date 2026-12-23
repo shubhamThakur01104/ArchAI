@@ -23,9 +23,17 @@ class IntelligentPlanningSession:
             self.clear()
             request=json.loads(payload)
             required={"rooms","requirements","solver_options","feasibility_inputs","rules"}
-            allowed=required|{"jurisdiction","blocked_sides","weights","generation_options"}
+            allowed=required|{"jurisdiction","blocked_sides","weights","generation_options","reference_selections"}
             if not isinstance(request,dict) or not required<=request.keys() or request.keys()-allowed:
                 raise ValueError("Provide explicit rooms, requirements, solver_options, feasibility_inputs and rules; unsupported fields rejected")
+            if "reference_selections" in request:
+                from archai.homeai.reference_rule_adapter import prepare_reference_rules
+                if not isinstance(request["rules"], list):
+                    raise ValueError("Rules must be a list")
+                proposed=prepare_reference_rules(request.pop("reference_selections"), request["rooms"], jurisdiction=request.get("jurisdiction"))
+                request["rules"]=request["rules"]+proposed
+                if len({r["id"] for r in request["rules"]})!=len(request["rules"]):
+                    raise ValueError("Duplicate rule IDs")
             # Snapshot is reviewed by the human, not constructed by the solver.
             json.dumps(request,allow_nan=False)
             self.request=deepcopy(request)
