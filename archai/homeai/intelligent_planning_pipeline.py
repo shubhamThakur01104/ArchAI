@@ -60,7 +60,8 @@ def plan_candidates(rooms, requirements, *, solver_options, feasibility_inputs,
     for proposal in generated["candidates"]:
         placed=deepcopy(proposal["rooms"])
         # Restore approved ownership metadata rather than trusting solver mirrors.
-        original={r["id"]:r for r in rooms}
+        expected=rooms+deepcopy(proposal.get("auto_added_rooms", []))
+        original={r["id"]:r for r in expected}
         for r in placed:
             for key in ("bathroom_role","assigned_to","attached_to_id"):
                 r.pop(key,None)
@@ -77,7 +78,7 @@ def plan_candidates(rooms, requirements, *, solver_options, feasibility_inputs,
             windows=place_windows(placed,walls,intent["window_requests"],existing_openings=doors+[entrance],blocked_sides=blocked_sides)
             openings=doors+[entrance]+windows
             cut=cut_openings(walls,openings)
-            audit=validate_candidate(placed,rooms,plot_width=pw,plot_length=pl,
+            audit=validate_candidate(placed,expected,plot_width=pw,plot_length=pl,
                 allowed_bounds=bounds,entry_room_id=entry,owners=intent["ensuite_owners"],
                 doors=[dict(d,partition_id=d["wall_id"]) for d in doors],
                 rules=rules,jurisdiction=jurisdiction,plot_geometry=plot_geometry)
@@ -109,7 +110,7 @@ def plan_candidates(rooms, requirements, *, solver_options, feasibility_inputs,
                         existing_openings=trial_doors,blocked_sides=blocked_sides)
                     trial_specs=trial_doors+trial_windows
                     trial_cut=cut_openings(walls,trial_specs)
-                    trial_audit=validate_candidate(placed,rooms,plot_width=pw,plot_length=pl,
+                    trial_audit=validate_candidate(placed,expected,plot_width=pw,plot_length=pl,
                         allowed_bounds=bounds,entry_room_id=entry,owners=intent["ensuite_owners"],
                         doors=[dict(d,partition_id=d["wall_id"]) for d in trial_doors if d["id"]!="main_entrance"],
                         rules=rules,jurisdiction=jurisdiction,plot_geometry=plot_geometry)
@@ -137,7 +138,7 @@ def plan_candidates(rooms, requirements, *, solver_options, feasibility_inputs,
             issues["usable_circulation"]=[quality["circulation"]] if checks["usable_circulation"]!="pass" else []
         except (ValueError,KeyError,TypeError,RuntimeError) as exc:
             checks["internal_openings"]="fail"; issues["pipeline"]=[str(exc)]
-        evaluated.append(dict(id=proposal["id"],rooms=placed,checks=checks,metrics=metrics,openings=openings,issues=issues,quality=quality))
+        evaluated.append(dict(id=proposal["id"],rooms=placed,auto_added_rooms=deepcopy(proposal.get("auto_added_rooms", [])),checks=checks,metrics=metrics,openings=openings,issues=issues,quality=quality))
     report["validation"]=evaluated
     report["optimization"]=optimize_candidates(evaluated,required_checks=required,weights=weights)
     report["optimization"]["shortlist"]=[c["id"] for c in report["optimization"]["ranking"]["eligible"] if c["score"] is not None][:3]
