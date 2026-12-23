@@ -78,5 +78,50 @@
     "rule_id": "NEU-009",
     "path": "rules/neufert_reference_rules.json",
     "enabled": false
+  },
+  {
+    "rule_id": "CHI-001",
+    "path": "rules/ching_reference_rules.json",
+    "enabled": false
+  },
+  {
+    "rule_id": "CHI-002",
+    "path": "rules/ching_reference_rules.json",
+    "enabled": false
+  },
+  {
+    "rule_id": "CHI-003",
+    "path": "rules/ching_reference_rules.json",
+    "enabled": false
+  },
+  {
+    "rule_id": "CHI-004",
+    "path": "rules/ching_reference_rules.json",
+    "enabled": false
+  },
+  {
+    "rule_id": "CHI-005",
+    "path": "rules/ching_reference_rules.json",
+    "enabled": false
+  },
+  {
+    "rule_id": "CHI-006",
+    "path": "rules/ching_reference_rules.json",
+    "enabled": false
+  },
+  {
+    "rule_id": "CHI-007",
+    "path": "rules/ching_reference_rules.json",
+    "enabled": false
+  },
+  {
+    "rule_id": "CHI-008",
+    "path": "rules/ching_reference_rules.json",
+    "enabled": false
+  },
+  {
+    "rule_id": "CHI-009",
+    "path": "rules/ching_reference_rules.json",
+    "enabled": false
   }
 ]
