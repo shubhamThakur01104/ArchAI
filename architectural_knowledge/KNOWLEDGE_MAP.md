@@ -14,3 +14,7 @@ Pending: lighting/ventilation, walls/openings, regulations, Vastu, reference lay
 
 ## Planning workflow
 - `planning_methodology/decision_workflow.md`: source-grounded stage contracts, candidate review and refinement; proposed, not active.
+
+## Neufert residential reference
+- `dimensional_standards/neufert_residential.md`
+- `rules/neufert_reference_rules.json` (inactive)
