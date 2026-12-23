@@ -274,7 +274,8 @@ class LayoutSolver:
         best_valid = None
         valid_count = 0
         # Try each selected topology candidate in ranked order
-        for idx, topo_candidate in enumerate(selected):
+        search_queue = [(t, False) for t in selected]
+        for idx, (topo_candidate, compact_refinement) in enumerate(search_queue):
             if solve_deadline_passed():
                 break
             candidate = topo_candidate.to_layout_candidate(contract)
@@ -288,6 +289,11 @@ class LayoutSolver:
             floor_data = dict(base_floor_data)
             floor_data['candidate'] = candidate
             floor_data['attempt'] = idx
+            if compact_refinement:
+                floor_data['compact_refinement'] = True
+                # Search the entire permitted envelope rather than stopping
+                # at the first feasible generated sub-envelope.
+                floor_data['allowed_bounds'] = allowed_bounds or (0, 0, plot_width, plot_length)
 
             # Run the CP-SAT solver for this topology
             try:
@@ -395,10 +401,16 @@ class LayoutSolver:
                 area = sum(r['width'] * r['length'] for r in placed_rooms)
                 rank = ((x1-x0)*(z1-z0)-area, (x1-x0)+(z1-z0))
                 candidate_results[-1]['bounding_unused_area_ft2'] = rank[0]
+                candidate_results[-1]['bounding_area_ft2'] = (x1-x0)*(z1-z0)
+                candidate_results[-1]['compact_refinement'] = compact_refinement
                 if best_valid is None or rank < best_valid[0]:
                     best_valid = (rank, placed_rooms, validation, adjacency_validation,
                                   final_candidate, envelope, conceptual_warnings)
                 valid_count += 1
+                if valid_count == 1 and require_window_hosts and not compact_refinement:
+                    # Re-solve the same access graph with a different geometry
+                    # objective; a different graph alone may repeat the layout.
+                    search_queue.insert(idx+1, (topo_candidate, True))
                 # Bound refinement to two valid topologies and the existing deadline.
                 if valid_count >= 2 or not require_window_hosts:
                     break
