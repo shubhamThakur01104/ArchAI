@@ -78,7 +78,7 @@ def place_furniture(rooms, requests, *, openings=(), clearance_ft=0.5, grid_ft=0
                         if depth is not None:
                             access={0:(x,z-depth,x+u,z),90:(x+u,z,x+u+depth,z+v),180:(x,z+v,x+u,z+v+depth),270:(x-depth,z,x,z+v)}[rot]
                             if access[0]<a-1e-8 or access[1]<b-1e-8 or access[2]>A+1e-8 or access[3]>B+1e-8: continue
-                        p=model.NewBoolVar('candidate')
+                        p=model.new_bool_var('candidate')
                         access_zones.append((f['id'],p,bounds,access))
                         x0=floor((x-a)*scale+1e-7); x1=ceil((x+u+clearance_ft-a)*scale-1e-7)
                         z0=floor((z-b)*scale+1e-7); z1=ceil((z+v+clearance_ft-b)*scale-1e-7)
@@ -98,8 +98,8 @@ def place_furniture(rooms, requests, *, openings=(), clearance_ft=0.5, grid_ft=0
                         penalties.append(cost*p)
                         options.append((p,dict(id=f['id'],room_id=rid,bounds=bounds,
                             symbol=dict(origin={0:(x,z),90:(x+u,z),180:(x+u,z+v),270:(x,z+v)}[rot],width=w,length=l,rotation=rot,kind=f['kind']))))
-            missing=model.NewBoolVar('missing')
-            model.AddExactlyOne([p for p,_ in options]+[missing])
+            missing=model.new_bool_var('missing')
+            model.add_exactly_one([p for p,_ in options]+[missing])
             choices.append((f['id'],options,missing))
             if coordinates:
                 # One optional rectangle per item, not one per grid position.
@@ -108,14 +108,14 @@ def place_furniture(rooms, requests, *, openings=(), clearance_ft=0.5, grid_ft=0
                 for axis,intervals in ((1,xs_intervals),(2,zs_intervals)):
                     starts=[c[axis] for c in coordinates]
                     ends=[c[axis+2] for c in coordinates]
-                    start=model.NewIntVar(0,max(starts),'start')
-                    end=model.NewIntVar(0,max(ends),'end')
-                    size=model.NewIntVar(0,max(e-v for v,e in zip(starts,ends)),'size')
-                    model.Add(start==sum(c[axis]*c[0] for c in coordinates))
-                    model.Add(end==sum(c[axis+2]*c[0] for c in coordinates))
-                    model.Add(size==end-start)
-                    intervals.append(model.NewOptionalIntervalVar(start,size,end,present,'item_axis'))
-        model.AddNoOverlap2D(xs_intervals,zs_intervals)
+                    start=model.new_int_var(0,max(starts),'start')
+                    end=model.new_int_var(0,max(ends),'end')
+                    size=model.new_int_var(0,max(e-v for v,e in zip(starts,ends)),'size')
+                    model.add(start==sum(c[axis]*c[0] for c in coordinates))
+                    model.add(end==sum(c[axis+2]*c[0] for c in coordinates))
+                    model.add(size==end-start)
+                    intervals.append(model.new_optional_interval_var(start,size,end,present,'item_axis'))
+        model.add_no_overlap_2d(xs_intervals,zs_intervals)
         # Use zones may share free floor but cannot contain another fixture.
         if any(zone is not None for _,_,_,zone in access_zones):
             for i,(fid,p,bounds,zone) in enumerate(access_zones):
@@ -123,10 +123,10 @@ def place_furniture(rooms, requests, *, openings=(), clearance_ft=0.5, grid_ft=0
                     if fid==other: continue
                     if ((zone is not None and intersection(zone,other_bounds))
                         or (other_zone is not None and intersection(other_zone,bounds))):
-                        model.AddBoolOr([p.Not(),q.Not()])
+                        model.add_bool_or([p.Not(),q.Not()])
         # Completeness dominates the sum of all wall-alignment preferences.
         weight=1+sum(max(0,round(max(A-a,B-b)*100)) for _ in items)
-        model.Minimize(weight*sum(m for _,_,m in choices)+sum(penalties))
+        model.minimize(weight*sum(m for _,_,m in choices)+sum(penalties))
         room=next(r for r in rooms if r['id']==rid)
         doors=[dict(o) for o in openings if o['kind']=='door' and
                ((abs(o['bounds'][2]-a)<1e-8 or abs(o['bounds'][0]-A)<1e-8)
@@ -141,15 +141,15 @@ def place_furniture(rooms, requests, *, openings=(), clearance_ft=0.5, grid_ft=0
             solver=cp_model.CpSolver()
             solver.parameters.max_time_in_seconds=remaining
             solver.parameters.num_search_workers=1
-            status=solver.Solve(model)
-            statuses[rid]=solver.StatusName(status)
+            status=solver.solve(model)
+            statuses[rid]=solver.status_name(status)
             if status not in (cp_model.OPTIMAL,cp_model.FEASIBLE): break
             selected=[]; missing_ids=[]; literals=[]
             for fid,options,m in choices:
-                if solver.Value(m):
+                if solver.value(m):
                     missing_ids.append(fid); literals.append(m)
                 else:
-                    p,item=next((p,item) for p,item in options if solver.Value(p))
+                    p,item=next((p,item) for p,item in options if solver.value(p))
                     selected.append(item); literals.append(p)
             if fallback is None: fallback=(selected,missing_ids)
             # Each portal must be reachable from every other portal within
@@ -164,7 +164,7 @@ def place_furniture(rooms, requests, *, openings=(), clearance_ft=0.5, grid_ft=0
                 valid=valid and check['rooms'][rid]['all_doorways_connected'] and not check['rooms'][rid]['inaccessible_fixtures']
             if valid:
                 accepted=(selected,missing_ids); break
-            model.AddBoolOr([p.Not() for p in literals])
+            model.add_bool_or([p.Not() for p in literals])
         if accepted is None:
             statuses[rid]='circulation_unresolved'
         selected,missing_ids=accepted or fallback or ([],[f['id'] for f in items])
