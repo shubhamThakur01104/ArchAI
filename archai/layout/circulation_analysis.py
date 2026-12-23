@@ -45,7 +45,7 @@ def analyze_circulation(report, *, passage_ft=2.5, grid_ft=0.25):
             if c: accessible.setdefault(rid,set()).add(d)
             for e,k in portals.items():
                 if c&k: graph[d].add(e)
-        details[rid]={'free_grid_nodes':len(nodes),'doorways_with_clear_approach':sorted(accessible.get(rid,set()))}
+        details[rid]={'all_doorways_connected':bool(set.intersection(*portals.values())) if portals else True,'free_grid_nodes':len(nodes),'doorways_with_clear_approach':sorted(accessible.get(rid,set()))}
     reached=set(); queue=deque(['main_entrance'] if 'main_entrance' in graph else [])
     while queue:
         d=queue.popleft()
