@@ -3,7 +3,8 @@ from math import isfinite, floor
 from ortools.sat.python import cp_model
 from time import monotonic
 from archai.layout.opening_geometry import intersection
-from archai.layout.door_collision import swing_bounds
+from archai.layout.door_collision import swing_polygons, overlaps
+from shapely.geometry import box
 
 KINDS = {'bed', 'sofa', 'table', 'wardrobe', 'counter', 'toilet', 'basin', 'shower', 'kitchen_counter', 'fridge'}
 
@@ -20,6 +21,7 @@ def place_furniture(rooms, requests, *, openings=(), clearance_ft=0.5, grid_ft=0
     if len(rects)!=len(rooms) or any(not all(map(isfinite,b)) or b[2]<=b[0] or b[3]<=b[1] for b in rects.values()):
         raise ValueError('Invalid rooms')
     reserved=[]
+    swept=[]
     for o in openings:
         if o['kind'] != 'door':
             continue
@@ -35,8 +37,7 @@ def place_furniture(rooms, requests, *, openings=(), clearance_ft=0.5, grid_ft=0
             reserved.append((x-d,z-clearance_ft,X+d,Z+clearance_ft))
         else:
             reserved.append((x-clearance_ft,z-d,X+clearance_ft,Z+d))
-        for a,b,A,B in swing_bounds(o):
-            reserved.append((a-clearance_ft,b-clearance_ft,A+clearance_ft,B+clearance_ft))
+        swept.extend(p.buffer(clearance_ft, join_style=2) for p in swing_polygons(o))
     from archai.layout.circulation_analysis import analyze_circulation
     placed=[]; unplaced=[]; seen=set(); groups={}
     for f in requests:
@@ -49,6 +50,7 @@ def place_furniture(rooms, requests, *, openings=(), clearance_ft=0.5, grid_ft=0
         a,b,A,B=rects[rid]
         model=cp_model.CpModel()
         choices=[]; xs_intervals=[]; zs_intervals=[]; penalties=[]
+        access_zones=[]
         # Integer interval coordinates conservatively enclose the actual
         # candidate rectangles plus the required inter-object clearance.
         scale=10000
@@ -66,15 +68,33 @@ def place_furniture(rooms, requests, *, openings=(), clearance_ft=0.5, grid_ft=0
                     for z in zs:
                         bounds=(x,z,x+u,z+v)
                         if any(intersection(bounds,p) for p in reserved): continue
+                        if any(overlaps(box(*bounds),p) for p in swept): continue
                         if len(options)>=20000:
                             raise ValueError('Furniture candidate limit exceeded')
+                        # Conceptual front-use zones, not statutory minima.
+                        # Local +z is the assumed use/entry side for sanitary fixtures.
+                        depth={'toilet':2.0,'basin':1.5,'shower':2.0}.get(f['kind'])
+                        access=None
+                        if depth is not None:
+                            access=(x,z+v,x+u,z+v+depth) if rot==0 else (x-depth,z,x,z+v)
+                            if access[0]<a-1e-8 or access[1]<b-1e-8 or access[2]>A+1e-8 or access[3]>B+1e-8: continue
                         p=model.NewBoolVar('candidate')
+                        access_zones.append((f['id'],p,bounds,access))
                         x0=floor((x-a)*scale+1e-7); x1=ceil((x+u+clearance_ft-a)*scale-1e-7)
                         z0=floor((z-b)*scale+1e-7); z1=ceil((z+v+clearance_ft-b)*scale-1e-7)
                         xs_intervals.append(model.NewOptionalIntervalVar(x0,x1-x0,x1,p,'x'))
                         zs_intervals.append(model.NewOptionalIntervalVar(z0,z1-z0,z1,p,'z'))
                         gap=min(x-a,z-b,A-x-u,B-z-v)
-                        cost=max(0,round(gap*100))
+                        # Adapt the wall-furniture relationship from Infinigen
+                        # home.py (BSD-3-Clause, Princeton University), without
+                        # importing its Blender constraint runtime. Prefer the
+                        # back edge of sanitary fixtures near a wall, rather
+                        # than rewarding any arbitrary edge equally.
+                        if f['kind'] in ('toilet','basin'):
+                            back_gap=(z-b) if rot==0 else (A-x-u)
+                            cost=max(0,round(back_gap*100))
+                        else:
+                            cost=max(0,round(gap*100))
                         penalties.append(cost*p)
                         options.append((p,dict(id=f['id'],room_id=rid,bounds=bounds,
                             symbol=dict(origin=(x,z) if rot==0 else (x+u,z),width=w,length=l,rotation=rot,kind=f['kind']))))
@@ -82,6 +102,14 @@ def place_furniture(rooms, requests, *, openings=(), clearance_ft=0.5, grid_ft=0
             model.AddExactlyOne([p for p,_ in options]+[missing])
             choices.append((f['id'],options,missing))
         model.AddNoOverlap2D(xs_intervals,zs_intervals)
+        # Use zones may share free floor but cannot contain another fixture.
+        if any(zone is not None for _,_,_,zone in access_zones):
+            for i,(fid,p,bounds,zone) in enumerate(access_zones):
+                for other,q,other_bounds,other_zone in access_zones[:i]:
+                    if fid==other: continue
+                    if ((zone is not None and intersection(zone,other_bounds))
+                        or (other_zone is not None and intersection(other_zone,bounds))):
+                        model.AddBoolOr([p.Not(),q.Not()])
         # Completeness dominates the sum of all wall-alignment preferences.
         weight=1+sum(max(0,round(max(A-a,B-b)*100)) for _ in items)
         model.Minimize(weight*sum(m for _,_,m in choices)+sum(penalties))
@@ -119,7 +147,7 @@ def place_furniture(rooms, requests, *, openings=(), clearance_ft=0.5, grid_ft=0
                     passage_ft=passage_ft,grid_ft=circulation_grid_ft)
                 valid=not check['unreachable_rooms'] and len(check['rooms'][rid]['doorways_with_clear_approach'])==len(local)
                 # The analyzer exposes component connectivity for local checks.
-                valid=valid and check['rooms'][rid]['all_doorways_connected']
+                valid=valid and check['rooms'][rid]['all_doorways_connected'] and not check['rooms'][rid]['inaccessible_fixtures']
             if valid:
                 accepted=(selected,missing_ids); break
             model.AddBoolOr([p.Not() for p in literals])

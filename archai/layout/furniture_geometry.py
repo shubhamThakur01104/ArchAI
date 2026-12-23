@@ -1,7 +1,7 @@
 """Advisory checks on reserved furniture footprints, not construction approval."""
 from math import isfinite
 from shapely.geometry import box
-from archai.layout.door_collision import swing_bounds
+from archai.layout.door_collision import swing_polygons
 
 EPS = 1e-7
 
@@ -38,8 +38,7 @@ def audit_furniture(rooms, walls_data, placed, *, clearance_ft=.5):
                     if o["rotation"] == 90 else
                     (x-clearance_ft,z-d,X+clearance_ft,Z+d))
         doors.append((o["id"], _box(approach),
-                      [_box((a-clearance_ft,b-clearance_ft,A+clearance_ft,B+clearance_ft))
-                       for a,b,A,B in swing_bounds(o)]))
+                      [p.buffer(clearance_ft, join_style=2) for p in swing_polygons(o)]))
     seen = set()
     previous = []
     for f in placed:

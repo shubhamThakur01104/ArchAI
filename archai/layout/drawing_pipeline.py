@@ -7,7 +7,7 @@ from archai.layout.door_placement import place_doors
 from archai.layout.entrance_placement import place_entrance
 from archai.layout.window_placement import place_windows
 from archai.layout.opening_geometry import cut_openings
-from archai.layout.door_collision import swing_bounds, detect_collisions
+from archai.layout.door_collision import swing_bounds, swing_polygons, overlaps, detect_collisions
 from archai.layout.drawing_quality import evaluate_drawing
 from archai.layout.rule_verification import verify_architectural_rules
 from archai.layout.dxf_export import export_layout_dxf, verify_dxf_geometry
@@ -41,6 +41,24 @@ def _optimize_joint(rooms, walls, specs, requests, *, max_attempts, passage_ft, 
         return result['score']
     initial=evaluate(specs)
     if any(initial):
+        # Prioritize doors serving rooms with missing fixtures or failed access.
+        missing=set(best['furniture']['unplaced'])
+        affected={f['room_id'] for f in requests if f['id'] in missing}
+        affected.update(best['circulation']['unreachable_rooms'])
+        affected.update(rid for rid,status in best['furniture'].get('room_statuses',{}).items()
+                        if status=='circulation_unresolved')
+        initial_cut=cut_openings(walls,specs)
+        incident=set()
+        for o in initial_cut['openings']:
+            x,z,X,Z=o['bounds']
+            for room in rooms:
+                if room['id'] not in affected: continue
+                a,b=room['x'],room['z']
+                A,B=a+room['width'],b+room['length']
+                if ((abs(X-a)<1e-8 or abs(x-A)<1e-8) and min(Z,B)>max(z,b)
+                    or (abs(Z-b)<1e-8 or abs(z-B)<1e-8) and min(X,A)>max(x,a)):
+                    incident.add(o['id'])
+        changed_affected=[]
         for spec in specs:
             x,z,X,Z=targets[spec['wall_id']]['bounds']
             limit=max(X-x,Z-z)-spec['width_ft']-.5
@@ -61,7 +79,9 @@ def _optimize_joint(rooms, walls, specs, requests, *, max_attempts, passage_ft, 
                     if detect_collisions(cut): continue
                     opening=cut['openings'][0]
                     p=model.NewBoolVar('door_candidate')
-                    options.append((p,candidate,opening['bounds'],swing_bounds(opening)))
+                    options.append((p,candidate,opening['bounds'],swing_polygons(opening)))
+                    if spec['id'] in incident and candidate!=spec:
+                        changed_affected.append(p)
                     costs.append((round(abs(offset-spec['offset_ft'])*100)+
                                   25*(swing!=spec.get('swing',1)))*p)
             model.AddExactlyOne([p for p,*_ in options])
@@ -70,9 +90,15 @@ def _optimize_joint(rooms, walls, specs, requests, *, max_attempts, passage_ft, 
             for other in groups[:i]:
                 for p,_,bounds,boxes in group:
                     for q,_,other_bounds,other_boxes in other:
-                        if intersection(bounds,other_bounds) or any(intersection(a,b) for a in boxes for b in other_boxes):
+                        if intersection(bounds,other_bounds) or any(overlaps(a,b) for a in boxes for b in other_boxes):
                             model.AddBoolOr([p.Not(),q.Not()])
-        model.Minimize(sum(costs))
+        # First explore a change relevant to the observed failure, rather than
+        # spending the entire candidate budget on unrelated cheap changes.
+        if changed_affected:
+            model.Minimize(sum(costs))
+            model.AddBoolOr(changed_affected)
+        else:
+            model.Minimize(sum(costs))
         deadline=monotonic()+30
         for _ in range(max_attempts-1):
             remaining=deadline-monotonic()
@@ -128,7 +154,7 @@ def build_drawing(plot_width, plot_length, rooms, output_dir, *, entrance_room, 
     cut=cut_openings(walls,specs)
     # Windows do not change the selected door or furniture geometry.
     optimized['collisions'] = detect_collisions(cut, optimized['furniture']['placed'])
-    optimized['score'] = (len(optimized['circulation']['unreachable_rooms']),
+    optimized['score'] = (len(set(optimized['circulation']['unreachable_rooms']) | {rid for rid,status in optimized['furniture'].get('room_statuses',{}).items() if status=='circulation_unresolved'}),
                           len(optimized['collisions']), len(optimized['furniture']['unplaced']))
     optimized['requires_review'] = any(optimized['score'])
     furniture=optimized['furniture']

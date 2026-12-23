@@ -46,10 +46,29 @@ def analyze_circulation(report, *, passage_ft=2.5, grid_ft=0.25):
             for e,k in portals.items():
                 if c&k: graph[d].add(e)
         details[rid]={'all_doorways_connected':bool(set.intersection(*portals.values())) if portals else True,'free_grid_nodes':len(nodes),'doorways_with_clear_approach':sorted(accessible.get(rid,set()))}
+        # Check a reachable standing position centered on each sanitary
+        # fixture's use side, using the same swept-square path graph.
+        common=set.intersection(*portals.values()) if portals else set()
+        inaccessible=[]
+        for f in report['furniture']['placed']:
+            if f['room_id']!=rid or f.get('symbol',{}).get('kind') not in ('toilet','basin','shower'):
+                continue
+            x,z,X,Z=f['bounds']
+            rot=f['symbol']['rotation']
+            tx,tz=((x+X)/2,Z+half) if rot==0 else (x-half,(z+Z)/2)
+            reachable=False
+            if a+half-eps<=tx<=A-half+eps and b+half-eps<=tz<=B-half+eps:
+                for n,(px,pz) in nodes.items():
+                    if components[n] not in common: continue
+                    if abs(px-tx)>grid_ft+eps or abs(pz-tz)>grid_ft+eps: continue
+                    if clear(min(px,tx),min(pz,tz),max(px,tx),max(pz,tz)):
+                        reachable=True; break
+            if not reachable: inaccessible.append(f['id'])
+        details[rid]['inaccessible_fixtures']=sorted(inaccessible)
     reached=set(); queue=deque(['main_entrance'] if 'main_entrance' in graph else [])
     while queue:
         d=queue.popleft()
         if d in reached: continue
         reached.add(d); queue.extend(graph[d]-reached)
     unreachable=sorted(r['id'] for r in rooms if not accessible.get(r['id'],set())&reached)
-    return dict(unreachable_rooms=unreachable, rooms=details, passage_ft=passage_ft, grid_ft=grid_ft, requires_review=bool(unreachable), limitations=['Square clearance footprint and sampled grid; may reject feasible paths','Doors assumed fully open; no exterior route or accessibility certification'])
+    return dict(unreachable_rooms=unreachable, rooms=details, passage_ft=passage_ft, grid_ft=grid_ft, requires_review=bool(unreachable or any(d['inaccessible_fixtures'] for d in details.values())), limitations=['Square clearance footprint and sampled grid; may reject feasible paths','Doors assumed fully open; no exterior route or accessibility certification'])
