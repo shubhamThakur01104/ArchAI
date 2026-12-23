@@ -467,3 +467,6 @@ Added archai/homeai/reference_rule_adapter.py and wired optional reference_selec
 
 ## Phase 4.4 — ranking integration
 Conceptual pipeline now requires realized privacy, furniture fit and usable circulation checks; unknown or failed checks exclude candidates. Existing multiobjective optimizer reused, optional privacy/furniture weights supported, default compactness/window coverage weights unchanged. Up to three eligible scored candidates shortlisted. Empty furniture schedule has no fit score, but no furniture obligation. No new refinement search, production export integration or runtime verification in this batch. Portfolio wiring and Phase 4.5 pending.
+
+## Phase 4.5 — approved DXF integration
+Updated tools/approved_candidate_export.py to accept revalidated preapproval refined internal doors while preserving door hosts, widths, entrance and deterministic window policy. Reuses existing DXF exporter and furniture renderer; audits approved furniture and circulation before export; preserves hinge. Legacy geometry-only export retained. Runtime tests and visual verification not performed. Phase 4 remains open: reference coverage, portfolio wiring, integration regression and benchmark acceptance pending.
