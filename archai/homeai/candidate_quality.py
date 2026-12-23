@@ -64,7 +64,7 @@ def evaluate_spatial_composition(rooms):
 
 
 def rank_production_candidate(placed_rooms, inputs, walls, doors, entrance, objectives, *,
-                              require_window_hosts=False, window_specs=(), blocked_window_sides=()):
+                              require_window_hosts=False, window_specs=(), blocked_window_sides=(), reuse=None):
     """Rank a hard-validated candidate and return its diagnostic evidence."""
     diagnostics = {}
     # Compare realized, validated layouts rather than accepting the
@@ -147,6 +147,11 @@ def rank_production_candidate(placed_rooms, inputs, walls, doors, entrance, obje
         fit = optimize_furniture(placed_rooms, cut, inputs['furniture_requests'],
                                  max_attempts=1)
         audit = audit_furniture(placed_rooms, cut, fit['furniture']['placed'])
+        if reuse is not None and not any(fit['score']) and not audit['issues']:
+            from copy import deepcopy
+            reuse.update(deepcopy(dict(rooms=placed_rooms, walls=walls,
+                specs=doors + [entrance], requests=inputs['furniture_requests'],
+                passage_ft=2.5, grid_ft=.25, optimized=fit)))
         functional_score = (*fit['score'], len(audit['issues']))
         diagnostics['functional_clearance'] = {
             'score': list(functional_score),
