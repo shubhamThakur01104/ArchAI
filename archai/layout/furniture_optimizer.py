@@ -16,6 +16,7 @@ def optimize_furniture(rooms, walls_data, requests, *, max_attempts=12, passage_
     collisions=detect_collisions(walls_data, furniture['placed'])
     unresolved={rid for rid,status in furniture.get('room_statuses',{}).items()
                 if status=='circulation_unresolved'}
+    unresolved.update(rid for rid, detail in circulation.get('rooms', {}).items() if detail.get('inaccessible_fixtures') or not detail.get('all_doorways_connected', True))
     score=(len(set(circulation['unreachable_rooms']) | unresolved),len(collisions),len(furniture['unplaced']))
     return dict(furniture=furniture,circulation=circulation,collisions=collisions,
         score=score,attempts=[dict(score=score,solver='cp_sat')],improved=False,
