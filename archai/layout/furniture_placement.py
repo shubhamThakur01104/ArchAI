@@ -57,7 +57,7 @@ def place_furniture(rooms, requests, *, openings=(), clearance_ft=0.5, grid_ft=0
         from math import ceil
         for f in items:
             w,l=float(f['width']),float(f['length'])
-            options=[]
+            options=[]; coordinates=[]
             for rot,u,v in (((0,w,l),(90,l,w),(180,w,l),(270,l,w)) if f['kind'] in ('toilet','basin','shower') else ((0,w,l),(90,l,w))):
                 nx=floor((A-a-u-2*clearance_ft)/grid_ft+1e-9)
                 nz=floor((B-b-v-2*clearance_ft)/grid_ft+1e-9)
@@ -82,8 +82,8 @@ def place_furniture(rooms, requests, *, openings=(), clearance_ft=0.5, grid_ft=0
                         access_zones.append((f['id'],p,bounds,access))
                         x0=floor((x-a)*scale+1e-7); x1=ceil((x+u+clearance_ft-a)*scale-1e-7)
                         z0=floor((z-b)*scale+1e-7); z1=ceil((z+v+clearance_ft-b)*scale-1e-7)
-                        xs_intervals.append(model.NewOptionalIntervalVar(x0,x1-x0,x1,p,'x'))
-                        zs_intervals.append(model.NewOptionalIntervalVar(z0,z1-z0,z1,p,'z'))
+                        coordinates.append((p,x0,z0,x1,z1))
+                        # Link candidate selection to one rectangle per item below.
                         gap=min(x-a,z-b,A-x-u,B-z-v)
                         # Adapt the wall-furniture relationship from Infinigen
                         # home.py (BSD-3-Clause, Princeton University), without
@@ -101,6 +101,20 @@ def place_furniture(rooms, requests, *, openings=(), clearance_ft=0.5, grid_ft=0
             missing=model.NewBoolVar('missing')
             model.AddExactlyOne([p for p,_ in options]+[missing])
             choices.append((f['id'],options,missing))
+            if coordinates:
+                # One optional rectangle per item, not one per grid position.
+                # ExactlyOne above makes these weighted sums exact coordinates.
+                present=missing.Not()
+                for axis,intervals in ((1,xs_intervals),(2,zs_intervals)):
+                    starts=[c[axis] for c in coordinates]
+                    ends=[c[axis+2] for c in coordinates]
+                    start=model.NewIntVar(0,max(starts),'start')
+                    end=model.NewIntVar(0,max(ends),'end')
+                    size=model.NewIntVar(0,max(e-v for v,e in zip(starts,ends)),'size')
+                    model.Add(start==sum(c[axis]*c[0] for c in coordinates))
+                    model.Add(end==sum(c[axis+2]*c[0] for c in coordinates))
+                    model.Add(size==end-start)
+                    intervals.append(model.NewOptionalIntervalVar(start,size,end,present,'item_axis'))
         model.AddNoOverlap2D(xs_intervals,zs_intervals)
         # Use zones may share free floor but cannot contain another fixture.
         if any(zone is not None for _,_,_,zone in access_zones):
