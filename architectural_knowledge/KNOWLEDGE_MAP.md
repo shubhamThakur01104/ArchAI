@@ -10,7 +10,7 @@ Read SOURCE_REGISTRY.json for provenance and RULE_INDEX.json for canonical rule 
 
 Machine-readable proposals: `rules/planning_rules.json`. All rules disabled until reviewed and integrated.
 
-Pending: lighting/ventilation, walls/openings, regulations, Vastu, reference layouts.
+Pending detailed coverage: lighting/ventilation, walls/openings, local regulations, Vastu, reference layouts.
 
 ## Planning workflow
 - `planning_methodology/decision_workflow.md`: source-grounded stage contracts, candidate review and refinement; proposed, not active.
@@ -34,3 +34,7 @@ Pending: lighting/ventilation, walls/openings, regulations, Vastu, reference lay
 - `vastu/README.md` and `vastu/topic_index.json`: all eleven chapters mapped from contents; full text pending; optional preferences only.
 
 - [Manasara historical source review](vastu/manasara_source_review.md) — preliminary, no active rules.
+
+## Consolidation and audit
+- `CONSOLIDATION.md` and `rules/consolidated_catalog.json`: 33 normalized inactive references.
+- `CODE_AUDIT.md`: targeted static findings; runtime acceptance pending.
