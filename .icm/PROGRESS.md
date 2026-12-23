@@ -464,3 +464,6 @@ Current 33-rule reference catalog consolidated, inactive. See architectural_know
 
 ## Phase 4.1 — implementation started
 Added archai/homeai/reference_rule_adapter.py and wired optional reference_selections into tools/intelligent_planning_session.py prepare. Six explicit NBC-002/003 area cases only; jurisdiction and applicability confirmation required, one use case per matching room type, SI-to-ft² conversion, existing approval snapshot preserved. No automatic activation, no claim of full clause compliance. Mixed same-type use cases, width, ventilation, other reference rules, production integration and runtime tests remain pending. Next: focused adapter/session verification, baseline DXF and bounded topology diversity. No service-domain changes.
+
+## Phase 4.4 — ranking integration
+Conceptual pipeline now requires realized privacy, furniture fit and usable circulation checks; unknown or failed checks exclude candidates. Existing multiobjective optimizer reused, optional privacy/furniture weights supported, default compactness/window coverage weights unchanged. Up to three eligible scored candidates shortlisted. Empty furniture schedule has no fit score, but no furniture obligation. No new refinement search, production export integration or runtime verification in this batch. Portfolio wiring and Phase 4.5 pending.
