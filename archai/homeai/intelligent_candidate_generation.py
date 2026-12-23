@@ -47,11 +47,40 @@ def generate_candidates(rooms, requirements, *, solver_options,
         attempts.append(attempt)
         if result["status"]=="blocked": stop="program_blocked"; break
         if result["status"]!="candidate_pending_opening_validation": continue
-        variants=[dict(rooms=solver_result["rooms"],topology_family=None)]+solver_result.get("portfolio",[])
+        variants=solver_result.get("portfolio",[])+[dict(rooms=solver_result["rooms"],topology_family=None)]
         attempt["candidate_ids"]=[]
         for variant in variants:
             if len(candidates)>=max_candidates: break
             placed=variant["rooms"]
+            from ..layout.validator import validate_room_dimensions, validate_physical_geometry
+            from .candidate_contract import SolvedRect, shared_wall_overlap
+            from .planning_rules import zone
+            errors=validate_room_dimensions(placed,rooms)["errors"]+validate_physical_geometry(
+                options["plot_width"],options["plot_length"],placed,allowed_bounds=options["allowed_bounds"])["errors"]
+            by_id={r["id"]:r for r in placed}
+            if len(placed)!=len(rooms) or {r["id"]:r["type"] for r in placed}!={r["id"]:r["type"] for r in rooms}:
+                errors.append("Portfolio schedule identity mismatch")
+            if not errors:
+                def rect(r):
+                    return SolvedRect(x=r["x"],z=r["z"],width=r["width"],length=r["length"])
+                required=options.get("required_adjacencies",())
+                forbidden=list(options.get("forbidden_adjacencies",()))
+                for a in placed:
+                    for b in placed:
+                        if zone(a)=="sanitary" and zone(b) in ("kitchen","temple"):
+                            forbidden.append(dict(source=a["id"],target=b["id"]))
+                for pairs,minimum in ((required,True),(forbidden,False)):
+                    for pair in pairs:
+                        a,b=pair["source"],pair["target"]
+                        if a not in by_id or b not in by_id:
+                            errors.append("Unknown adjacency room")
+                            continue
+                        span=shared_wall_overlap(rect(by_id[a]),rect(by_id[b]))
+                        if (minimum and span<1-1e-6) or (not minimum and span>0.01):
+                            errors.append("Portfolio adjacency violation: "+a+" / "+b)
+            if errors:
+                attempt.setdefault("portfolio_rejections",[]).append(errors)
+                continue
             geometry=tuple(sorted((r["id"],r["x"],r["z"],r["width"],r["length"]) for r in placed))
             if geometry in seen_geometry: continue
             seen_geometry.add(geometry)
