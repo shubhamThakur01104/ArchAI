@@ -55,7 +55,7 @@ def analyze_circulation(report, *, passage_ft=2.5, grid_ft=0.25):
                 continue
             x,z,X,Z=f['bounds']
             rot=f['symbol']['rotation']
-            tx,tz=((x+X)/2,Z+half) if rot==0 else (x-half,(z+Z)/2)
+            tx,tz={0:((x+X)/2,z-half),90:(X+half,(z+Z)/2),180:((x+X)/2,Z+half),270:(x-half,(z+Z)/2)}[rot]
             reachable=False
             if a+half-eps<=tx<=A-half+eps and b+half-eps<=tz<=B-half+eps:
                 for n,(px,pz) in nodes.items():
