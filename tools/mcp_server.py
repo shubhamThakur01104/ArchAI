@@ -183,7 +183,7 @@ def list_projects() -> list:
 
 
 def get_project_status(project_id: str) -> dict:
-    """Read requirements, missing questions, budget and feasibility; no generation."""
+    """Read requirements, missing questions and feasibility; no generation."""
     with project_session(project_id) as (projects, interview):
         state = review(projects, interview)
         if not state["ready"]:
@@ -290,7 +290,7 @@ def review_room_dimensions(project_id: str, options: list[DimensionOption],
             feasibility = assess_feasibility(args)
             planning = assess_client_program(candidate, interview.context)
             functions = assess_functions(candidate, briefs)
-            cost = candidate_cost(candidate, interview.context.get("budget"),
+            cost = candidate_cost(candidate, None,
                                   gross_allowance_fraction, outdoor_room_ids or ())
             candidates.append(dict(label=label, rooms=candidate, feasibility=feasibility,
                                    client_planning=planning, functional_review=functions,
@@ -320,7 +320,7 @@ def review_room_dimensions(project_id: str, options: list[DimensionOption],
                     for proposal in c["geometry_review"].get("candidates", []):
                         proposal["placed_functional_review"] = assess_placed(
                             proposal, dict(request, rooms=c["rooms"]), briefs=briefs,
-                            budget=interview.context.get("budget"), blocked_sides=blocked_sides or ())
+                            budget=None, blocked_sides=blocked_sides or ())
         comparison = None
         if ranking_weights is not None:
             from archai.homeai.architect_ranking import compare_proposals
@@ -336,7 +336,7 @@ def review_room_dimensions(project_id: str, options: list[DimensionOption],
                                        blocked_sides or (), ranges)
         return dict(candidates=candidates, comparison=comparison, snapshot_ids=snapshots, saved=False, approved=False,
                     limitations=["Optional geometry diagnostics are conceptual; airflow, structural and statutory compliance remain unverified.",
-                                 "Legacy budget uses supplied gross area; candidate_cost is a separate lower bound or explicit allowance scenario. Outdoor exclusions affect candidate cost only.",
+                                 "Budget estimation is deferred; no cost-based assessment is performed.",
                                  "No automatic selection; architect must explicitly save chosen dimensions."])
 
 
