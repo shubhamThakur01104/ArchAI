@@ -14,7 +14,7 @@ def evaluate_candidate_quality(rooms, cut, intent, connections, *, blocked_sides
     checks = {
         "privacy": "fail" if privacy_errors else "pass",
         "furniture_fit": "fail" if unplaced or collisions or audit["issues"] else "pass" if audit["status"] == "pass" or not requested else "unknown",
-        "usable_circulation": "fail" if unreachable else "pass",
+        "usable_circulation": "fail" if unreachable or furniture["circulation"]["requires_review"] or any(not d["all_doorways_connected"] for d in furniture["circulation"]["rooms"].values()) else "pass",
     }
     metrics = {
         "furniture": (requested-unplaced)/requested if requested else None,
