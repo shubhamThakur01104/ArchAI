@@ -46,10 +46,14 @@ def plan_candidates(rooms, requirements, *, solver_options, feasibility_inputs,
     report["preflight"]=dict(status="blocked" if blockers else "passed",
         blockers=blockers, geometry_only=geometry_only)
     if blockers: return report
+    opts["require_window_hosts"]=True
+    opts["blocked_window_sides"]=blocked_sides
     generated=generate_candidates(rooms,requirements,solver_options=opts,**(generation_options or {}))
     report["generation"]=generated
     required=["requirements","dimensions","overlap","physical_geometry","internal_openings",
               "circulation","configured_rules","entrance_realization","window_realization"]
+    if geometry_only and not rules:
+        required.remove("configured_rules")
     if plot_geometry is not None: required.append("polygon_containment")
     required.extend(["privacy","furniture_fit","usable_circulation"])
     evaluated=[]
