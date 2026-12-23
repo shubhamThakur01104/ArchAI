@@ -404,27 +404,10 @@ class LayoutSolver:
                 x1 = max(r['x'] + r['width'] for r in placed_rooms)
                 z1 = max(r['z'] + r['length'] for r in placed_rooms)
                 area = sum(r['width'] * r['length'] for r in placed_rooms)
-                # Approximate the occupied footprint by extending each clear
-                # rectangle to the centreline of its partition walls. This
-                # closes ordinary partition gaps without filling real voids.
-                # This is a ranking proxy, not a wall or courtyard validator.
-                from shapely.geometry import box
-                from shapely.ops import unary_union
-                from ..homeai.candidate_contract import INTERIOR_PARTITION_FT
-                half_gap = INTERIOR_PARTITION_FT / 2
-                footprint = unary_union([
-                    box(r['x'] - half_gap, r['z'] - half_gap,
-                        r['x'] + r['width'] + half_gap,
-                        r['z'] + r['length'] + half_gap)
-                    for r in placed_rooms
-                ])
-                from shapely.geometry import Polygon
-                polygons = ([footprint] if footprint.geom_type == 'Polygon'
-                            else list(footprint.geoms))
-                enclosed_void = sum(Polygon(ring).area for p in polygons
-                                    if p.geom_type == 'Polygon' for ring in p.interiors)
-                exterior_perimeter = sum(p.exterior.length for p in polygons
-                                         if p.geom_type == 'Polygon')
+                from ..homeai.candidate_quality import evaluate_spatial_composition
+                composition = evaluate_spatial_composition(placed_rooms)
+                enclosed_void = composition['enclosed_void_proxy_ft2']
+                exterior_perimeter = composition['exterior_perimeter_proxy_ft']
                 bounding_unused = (x1-x0)*(z1-z0)-area
                 # Prefer layouts without trapped residual space, then compact
                 # footprints and simpler external boundaries. All hard checks
@@ -435,6 +418,7 @@ class LayoutSolver:
                 candidate_results[-1]['exterior_perimeter_proxy_ft'] = exterior_perimeter
                 candidate_results[-1]['bounding_unused_area_ft2'] = bounding_unused
                 candidate_results[-1]['bounding_area_ft2'] = (x1-x0)*(z1-z0)
+                candidate_results[-1]['spatial_composition'] = composition
                 candidate_results[-1]['compact_refinement'] = compact_refinement
                 if best_valid is None or rank < best_valid[0]:
                     best_valid = (rank, placed_rooms, validation, adjacency_validation,
