@@ -50,31 +50,63 @@ def export_selected_candidate(selection, request, *, conceptual_geometry_only=Fa
     expected_entry=place_entrance(rooms,walls,opts["entry_room_id"],opts["entrance_boundary"],pw,pl,existing_openings=expected_doors)
     expected_windows=place_windows(rooms,walls,intent["window_requests"],
         existing_openings=expected_doors+[expected_entry],blocked_sides=request.get("blocked_sides",()))
-    if specs!=expected_doors+[expected_entry]+expected_windows:
+    refined=bool((candidate.get("quality") or {}).get("refinement",{}).get("accepted"))
+    if refined:
+        original={d["id"]:d for d in expected_doors}
+        actual={d["id"]:d for d in specs if d["kind"]=="door" and d["id"]!="main_entrance"}
+        if set(original)!=set(actual):
+            raise ValueError("Refinement changed door identities")
+        for rid,d in actual.items():
+            if any(d.get(k)!=original[rid].get(k) for k in ("wall_id","width_ft","kind","style")):
+                raise ValueError("Refinement changed door host or width")
+        if next(d for d in specs if d["id"]=="main_entrance")!=expected_entry:
+            raise ValueError("Refinement changed entrance")
+        expected_windows=place_windows(rooms,walls,intent["window_requests"],
+            existing_openings=[d for d in specs if d["kind"]=="door"],blocked_sides=request.get("blocked_sides",()))
+        if [d for d in specs if d["kind"]=="window"]!=expected_windows:
+            raise ValueError("Refined windows failed placement verification")
+    elif specs!=expected_doors+[expected_entry]+expected_windows:
         raise ValueError("Approved opening snapshot differs from current placement policy; fresh review required")
     cut=cut_openings(walls,specs)
+    quality=candidate.get("quality")
+    furniture={"placed":[],"unplaced":[]}
+    if quality is not None:
+        from archai.layout.furniture_geometry import audit_furniture
+        from archai.layout.circulation_analysis import analyze_circulation
+        from archai.layout.door_collision import detect_collisions
+        furniture=quality["furniture"]
+        if furniture["unplaced"] or {f["id"] for f in furniture["placed"]}!={f["id"] for f in intent["furniture_requests"]}:
+            raise ValueError("Approved furniture schedule incomplete")
+        if audit_furniture(rooms,cut,furniture["placed"])["issues"] or detect_collisions(cut,furniture["placed"]):
+            raise ValueError("Approved furniture failed geometry checks")
+        circulation=analyze_circulation(dict(rooms=rooms,openings=cut["openings"],furniture=furniture))
+        if circulation["requires_review"] or any(not d["all_doorways_connected"] for d in circulation["rooms"].values()):
+            raise ValueError("Approved furniture failed circulation checks")
     root=Path(__file__).resolve().parents[1]/"output"/"approved_candidates"
     root.mkdir(parents=True,exist_ok=True)
     out=Path(mkdtemp(prefix="layout_",dir=root))
     try:
         path=out/"floorplan.dxf"
         export_layout_dxf(pw,pl,rooms,path,walls_data=cut,
-                          annotation_obstacles=[o["bounds"] for o in cut["openings"]])
+                          annotation_obstacles=[o["bounds"] for o in cut["openings"]]+[f["bounds"] for f in furniture["placed"]])
         doc=ezdxf.readfile(path); m=doc.modelspace()
         for o in cut["openings"]:
             args=dict(origin=o["origin"],width=o["width_ft"],wall_thickness=o["wall_thickness"],rotation=o["rotation"])
             if o["kind"]=="door":
-                draw_door(m,**args,kind=o.get("style","single"),swing=o.get("swing",1))
+                draw_door(m,**args,kind=o.get("style","single"),swing=o.get("swing",1),hinge=o.get("hinge","left"))
             elif o["kind"]=="window":
                 draw_window(m,**args,kind=o.get("style","fixed"))
             else: raise ValueError("Unsupported opening")
+        if quality is not None:
+            from archai.layout.furniture_assets import render_furniture
+            render_furniture(doc,furniture["placed"])
         doc.saveas(path)
         check=verify_dxf_geometry(path,rooms)
         if not check["valid"]: raise ValueError("DXF geometry audit failed")
         report=dict(candidate_id=candidate["id"],rooms=rooms,openings=cut["openings"],
             opening_specs=specs,plot_width=pw,plot_length=pl,entrance_side=opts["entrance_boundary"],
             dxf_check=check,conceptual=True,requires_review=True,construction_approval=False,
-            furniture={"placed":[],"unplaced":[]},furniture_evaluated=False,
+            furniture=furniture,furniture_evaluated=quality is not None,quality=quality,
             visual_verified=False,solver_rerun=False,
             configured_rules_verified=audit['checks'].get('configured_rules')=='pass')
         (out/"report.json").write_text(json.dumps(report,indent=2,allow_nan=False),encoding="utf-8")
