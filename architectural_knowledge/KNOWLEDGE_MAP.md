@@ -18,3 +18,7 @@ Pending: lighting/ventilation, walls/openings, regulations, Vastu, reference lay
 ## Neufert residential reference
 - `dimensional_standards/neufert_residential.md`
 - `rules/neufert_reference_rules.json` (inactive)
+
+## Ching spatial organization and circulation
+- `spatial_organization/ching_patterns.md`
+- `rules/ching_reference_rules.json` (inactive)
