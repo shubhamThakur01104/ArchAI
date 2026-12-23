@@ -1,0 +1,119 @@
+[
+  {
+    "rule_id": "CHI-001",
+    "category": "spatial_organization",
+    "title": "Typed spatial relationships",
+    "source": {
+      "id": "CHING",
+      "printed_pages": "185, 190"
+    },
+    "principle": "Distinguish adjacency, containment, overlapping functional zones and intermediary connections; do not permit overlapping enclosed room geometry.",
+    "proposed_check": "Represent shared boundary separately from access; containment/overlap only for explicitly modeled functional zones.",
+    "enabled": false,
+    "status": "reference_guidance_pending_review"
+  },
+  {
+    "rule_id": "CHI-002",
+    "category": "spatial_organization",
+    "title": "Centralized pattern",
+    "source": {
+      "id": "CHING",
+      "printed_pages": "195–196"
+    },
+    "principle": "Explore a common hub with secondary spaces.",
+    "proposed_check": "Generate hub candidate if brief and envelope allow.",
+    "enabled": false,
+    "status": "reference_guidance_pending_review"
+  },
+  {
+    "rule_id": "CHI-003",
+    "category": "spatial_organization",
+    "title": "Linear pattern",
+    "source": {
+      "id": "CHING",
+      "printed_pages": "195"
+    },
+    "principle": "Explore sequential spatial organization.",
+    "proposed_check": "Generate spine candidate without forcing private rooms to become transit.",
+    "enabled": false,
+    "status": "reference_guidance_pending_review"
+  },
+  {
+    "rule_id": "CHI-004",
+    "category": "spatial_organization",
+    "title": "Radial pattern",
+    "source": {
+      "id": "CHING",
+      "printed_pages": "195"
+    },
+    "principle": "Explore branches from a common hub.",
+    "proposed_check": "Optional candidate family; defer if unsuitable for compact plots.",
+    "enabled": false,
+    "status": "reference_guidance_pending_review"
+  },
+  {
+    "rule_id": "CHI-005",
+    "category": "spatial_organization",
+    "title": "Clustered pattern",
+    "source": {
+      "id": "CHING",
+      "printed_pages": "194–195"
+    },
+    "principle": "Group spaces by functional affinity.",
+    "proposed_check": "Generate public/private/service clusters using brief and project restrictions.",
+    "enabled": false,
+    "status": "reference_guidance_pending_review"
+  },
+  {
+    "rule_id": "CHI-006",
+    "category": "spatial_organization",
+    "title": "Grid pattern",
+    "source": {
+      "id": "CHING",
+      "printed_pages": "195"
+    },
+    "principle": "Explore regular spatial alignment.",
+    "proposed_check": "Optional alignment heuristic, not structural design.",
+    "enabled": false,
+    "status": "reference_guidance_pending_review"
+  },
+  {
+    "rule_id": "CHI-007",
+    "category": "circulation",
+    "title": "Path-space relationships",
+    "source": {
+      "id": "CHING",
+      "printed_pages": "278"
+    },
+    "principle": "Distinguish paths beside, through and ending at spaces.",
+    "proposed_check": "Classify graph paths and reject private through-traffic under project policy.",
+    "enabled": false,
+    "status": "reference_guidance_pending_review"
+  },
+  {
+    "rule_id": "CHI-008",
+    "category": "circulation",
+    "title": "Usable movement spaces",
+    "source": {
+      "id": "CHING",
+      "printed_pages": "282"
+    },
+    "principle": "Movement areas must support their intended use, not merely connect rooms.",
+    "proposed_check": "Check actual clear paths and geometry; dimensions require separate standards.",
+    "enabled": false,
+    "status": "reference_guidance_pending_review"
+  },
+  {
+    "rule_id": "CHI-009",
+    "category": "spatial_organization",
+    "title": "Site and privacy response",
+    "source": {
+      "id": "CHING",
+      "printed_pages": "194–197"
+    },
+    "principle": "Consider exposure, privacy, accessibility and site conditions when selecting organization.",
+    "proposed_check": "Evaluate road-facing entry, exterior exposure and functional grouping; no assumed orientation.",
+    "enabled": false,
+    "status": "reference_guidance_pending_review"
+  }
+]
