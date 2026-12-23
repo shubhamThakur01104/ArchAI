@@ -294,6 +294,16 @@ def score_topology(candidate: TopologyCandidate, contract: IntentContract) -> Di
         20 for neighbor in graph.get(entry, set()) if room_zone(rooms[neighbor].get("type", "")) == "private"
     )
 
+    # CHI-009 / PLN-003: bedroom thresholds should be buffered from
+    # public arrival and service activity when the submitted program permits.
+    # Common bathrooms are not bedrooms and remain publicly accessible.
+    bedroom_ids = {rid for rid, room in rooms.items()
+                   if "bed" in str(room.get("type", "")).lower()}
+    exposed = sum(1 for rid in bedroom_ids for neighbor in graph[rid]
+                  if room_zone(rooms[neighbor].get("type", "")) in {"public", "service"})
+    objectives["CHI-009_bedroom_exposure"] = float(exposed)
+    objectives["privacy_cost"] += exposed
+
     # Penalize public/private and public/wet mixing unless a circulation node
     # or explicit user edge mediates it.
     for source, neighbors in graph.items():
@@ -365,7 +375,7 @@ def optimize_topologies(
         candidate.hard_topology_violations = [
             value for value in candidate.hard_errors if value not in candidate.hard_user_violations
         ]
-        candidate.objectives = score_topology(candidate, contract)
+        candidate.objectives = {**candidate.objectives, **score_topology(candidate, contract)}
         if not candidate.hard_errors:
             feasible.append(candidate)
         else:
