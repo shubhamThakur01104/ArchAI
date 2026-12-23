@@ -89,7 +89,7 @@ def _optimize_joint(rooms, walls, specs, requests, *, max_attempts, passage_ft, 
                             moved_affected.append(p)
                     inward_penalty=0
                     for room in rooms:
-                        if not any(f['room_id']==room['id'] and f['kind'] in ('toilet','basin','shower') for f in requests): continue
+                        if room.get('type','').lower() not in ('bedroom','master_bedroom','kitchen','bathroom','toilet','washroom','attached_bathroom','common_bathroom') and not any(f['room_id']==room['id'] and f['kind'] in ('toilet','basin','shower') for f in requests): continue
                         a,b=room['x'],room['z']; A,B=a+room['width'],b+room['length']
                         x,z,X,Z=opening['bounds']
                         if opening['rotation']==90 and min(Z,B)>max(z,b):
