@@ -27,17 +27,20 @@ class Symbol:
 def positive(*values):
     if not all(isfinite(v) and v>0 for v in values): raise ValueError('Dimensions must be positive and finite')
 
-def draw_door(msp,origin,width=3,wall_thickness=.375,rotation=0,kind='single',swing=1):
+def draw_door(msp,origin,width=3,wall_thickness=.375,rotation=0,kind='single',swing=1,hinge='left'):
     """Origin is left jamb at wall face; swing +/-1 selects side. Opening must already exist."""
     positive(width,wall_thickness)
-    if kind not in ('single','double','sliding') or swing not in (-1,1): raise ValueError('Invalid door option')
+    if kind not in ('single','double','sliding') or swing not in (-1,1) or hinge not in ('left','right'): raise ValueError('Invalid door option')
     s=Symbol(msp,origin,rotation,'DOORS'); j=min(.08,width/10)
     s.rect(0,0,j,wall_thickness); s.rect(width-j,0,j,wall_thickness)
     if kind=='sliding':
         s.line((j,wall_thickness/3),(width*.6,wall_thickness/3)); s.line((width*.4,wall_thickness*2/3),(width-j,wall_thickness*2/3))
     else:
         y=wall_thickness if swing==1 else 0; r=(width-2*j)/(2 if kind=='double' else 1)
-        s.line((j,y),(j,y+swing*r)); s.arc((j,y),r,0 if swing==1 else 270,90 if swing==1 else 360)
+        if kind=='single' and hinge=='right':
+            s.line((width-j,y),(width-j,y+swing*r)); s.arc((width-j,y),r,90 if swing==1 else 180,180 if swing==1 else 270)
+        else:
+            s.line((j,y),(j,y+swing*r)); s.arc((j,y),r,0 if swing==1 else 270,90 if swing==1 else 360)
         if kind=='double':
             s.line((width-j,y),(width-j,y+swing*r)); s.arc((width-j,y),r,90 if swing==1 else 180,180 if swing==1 else 270)
     return s.entities
