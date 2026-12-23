@@ -190,8 +190,9 @@ class LayoutSolver:
             base_floor_data['allowed_bounds'] = allowed_bounds
 
         contract = self._build_intent_contract(rooms, required_adjacencies, forbidden_adjacencies, entrance_room_id)
-        topo_candidates = generate_topology_candidates(room_specs, contract, count=4)
-        selected = optimize_topologies(topo_candidates, contract, keep=2)
+        # Search a wider bounded pool; the shared solve deadline still applies.
+        topo_candidates = generate_topology_candidates(room_specs, contract, count=32)
+        selected = optimize_topologies(topo_candidates, contract, keep=len(topo_candidates))
 
         solve_time = time.time() - start_time
         overall_passed = False
@@ -202,6 +203,20 @@ class LayoutSolver:
         final_candidate = None
         conceptual_warnings = []
         candidate_results = []
+        for rejected in topo_candidates:
+            if rejected.hard_errors:
+                all_errors.extend(rejected.hard_errors)
+                candidate_results.append({
+                    'candidate_name': rejected.name,
+                    'candidate_id': rejected.candidate_id,
+                    'topology_family': rejected.topology_family,
+                    'cp_sat_status': 'NOT_RUN',
+                    'geometry_validation_passed': False,
+                    'geometry_errors': [],
+                    'adjacency_validation_passed': False,
+                    'adjacency_errors': list(rejected.hard_errors),
+                    'overall_passed': False,
+                })
 
         # Try each selected topology candidate in ranked order
         for idx, topo_candidate in enumerate(selected):
@@ -356,7 +371,7 @@ class LayoutSolver:
                 'rooms': [],
                 'status': 'failed',
                 'solve_time': time.time() - start_time,
-                'validation': {'passed': False, 'timeout': solve_deadline_passed(), 'errors': all_errors or ['All topology candidates failed geometry/adjacency validation']},
+                'validation': {'passed': False, 'timeout': solve_deadline_passed(), 'errors': list(dict.fromkeys(all_errors)) or ['Bounded topology search found no valid layout; global geometric infeasibility is not established']},
                 'adjacency_validation': {'passed': False, 'errors': ['All topology candidates failed']},
                 'candidate': None,
                 'conceptual_warnings': conceptual_warnings,
