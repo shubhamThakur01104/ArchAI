@@ -83,6 +83,28 @@ def generate_walls(rooms, plot_width=None, plot_length=None, *, exterior_thickne
             if not owners and not matches: continue
             kind='interior' if matches else 'exterior'
             cells.append((kind,tuple(sorted(owners)),(x,z,X,Z)))
+    # Preserve full-thickness exposed face strips before generic merging.
+    # Otherwise a neighbouring corner can merge a thin strip sideways and
+    # leave no individual full-thickness host for an exterior opening.
+    for rid,(a,b,A,B) in entries:
+        for axis,lo,hi,start,end in (
+            (0,a-ext,a,b,B),(0,A,A+ext,b,B),
+            (1,b-ext,b,a,A),(1,B,B+ext,a,A)):
+            other=1-axis
+            tangential=zs if axis==0 else xs
+            for l,h in zip(tangential,tangential[1:]):
+                if l<start-EPS or h>end+EPS: continue
+                selected=[i for i,(kind,owners,c) in enumerate(cells)
+                          if kind=='exterior' and owners==(rid,)
+                          and abs(c[other]-l)<EPS and abs(c[other+2]-h)<EPS
+                          and c[axis]>=lo-EPS and c[axis+2]<=hi+EPS]
+                if len(selected)<2: continue
+                if abs(sum(cells[i][2][axis+2]-cells[i][2][axis] for i in selected)-ext)>EPS: continue
+                merged=[0.0]*4
+                merged[axis],merged[axis+2]=lo,hi
+                merged[other],merged[other+2]=l,h
+                for i in reversed(selected): cells.pop(i)
+                cells.append(('exterior',(rid,),tuple(round(v,8) for v in merged)))
     # Merge adjacent cells of the same classification and ownership.
     for axis in (0,1,0):
         changed=True
