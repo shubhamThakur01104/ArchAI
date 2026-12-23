@@ -27,3 +27,27 @@ def evaluate_candidate_quality(rooms, cut, intent, connections, *, blocked_sides
                 collisions=furniture["collisions"], furniture_audit=audit,
                 ventilation=ventilation, requires_review=any(v!="pass" for v in checks.values()) or ventilation["requires_review"],
                 construction_approval=False)
+
+
+def evaluate_spatial_composition(rooms):
+    """Shared lightweight architectural ranking, before furniture optimization.
+
+    Partition-centreline geometry is a proxy, not a certified wall footprint.
+    Open exterior space is not treated as an enclosed void.
+    """
+    from shapely.geometry import box, Polygon
+    from shapely.ops import unary_union
+    from .candidate_contract import INTERIOR_PARTITION_FT
+    half = INTERIOR_PARTITION_FT / 2
+    shape = unary_union([box(r["x"]-half, r["z"]-half,
+                             r["x"]+r["width"]+half,
+                             r["z"]+r["length"]+half) for r in rooms])
+    polygons = [shape] if shape.geom_type == "Polygon" else list(shape.geoms)
+    void = sum(Polygon(ring).area for p in polygons
+               if p.geom_type == "Polygon" for ring in p.interiors)
+    perimeter = sum(p.exterior.length for p in polygons if p.geom_type == "Polygon")
+    x,z,X,Z = shape.bounds
+    span = (X-x)*(Z-z)
+    return dict(enclosed_void_proxy_ft2=void, exterior_perimeter_proxy_ft=perimeter,
+                footprint_fill=shape.area/span if span else 0.0,
+                perimeter_efficiency=min(1.0, 4*shape.area**0.5/perimeter) if perimeter else 0.0)
