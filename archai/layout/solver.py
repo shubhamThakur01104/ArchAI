@@ -24,6 +24,45 @@ class LayoutSolver:
         self.max_workers = max_workers
         self.max_time_seconds = max_time_seconds
 
+    @staticmethod
+    def area_preflight(plot_width, plot_length, rooms, allowed_bounds=None):
+        """Necessary area bound, not a proof of packability.
+
+        The production adapter locks clear rectangles and reserves a partition
+        gap between every pair. Inflating each rectangle by half that gap on
+        every side yields disjoint rectangles inside an equally inflated
+        clear envelope. This is a conservative mathematical area bound.
+        """
+        from ..homeai.candidate_contract import INTERIOR_PARTITION_FT
+        from ..homeai.geometry_engine import to_cp
+        from math import floor, isfinite
+        bounds = allowed_bounds or (0, 0, plot_width, plot_length)
+        w = max(0, floor(bounds[2]*COORD_SCALE)/COORD_SCALE - ceil(bounds[0]*COORD_SCALE)/COORD_SCALE - 1.5)
+        l = max(0, floor(bounds[3]*COORD_SCALE)/COORD_SCALE - ceil(bounds[1]*COORD_SCALE)/COORD_SCALE - 1.5)
+        gap = to_cp(INTERIOR_PARTITION_FT)/COORD_SCALE
+        dims = [(float(r['width']), float(r['length'])) for r in rooms]
+        if any(not isfinite(a) or not isfinite(b) or a <= 0 or b <= 0 for a,b in dims):
+            raise ValueError("Room dimensions must be finite and positive")
+        exact = sum(a*b for a,b in dims)
+        locked = [(to_cp(a)/COORD_SCALE,to_cp(b)/COORD_SCALE) for a,b in dims]
+        locked_area = sum(a*b for a,b in locked)
+        net = w*l
+        inflated = sum((a+gap)*(b+gap) for a,b in locked)
+        allowance = max(0.0, inflated-locked_area-((w+gap)*(l+gap)-net))
+        needed = locked_area+allowance
+        fill = 100*needed/net if net else None
+        corridor = sum(a*b for r,(a,b) in zip(rooms,dims)
+                       if r['type'].lower() in {'corridor','hallway','passage','circulation','lobby'})
+        passed = net > 0 and needed <= net+1e-6
+        message = (f"Program needs at least {needed:.2f} of {net:.2f} sq ft"
+                   + (f" ({fill:.1f}% fill)" if fill is not None else "")
+                   + (". Area screen passed; packing and access are not proven." if passed
+                      else ". Reduce room area or review legally permitted setbacks."))
+        return dict(passed=passed, exact_room_area_sqft=exact, locked_grid_area_sqft=locked_area,
+                    net_usable_area_sqft=net, minimum_partition_allowance_sqft=allowance,
+                    corridor_area_included_sqft=corridor, minimum_required_area_sqft=needed,
+                    fill_percent=fill, message=message)
+
     def validate_room_ids(self, rooms: List[Dict[str, Any]], adjacencies: List[Dict[str, str]]) -> List[str]:
         """Validate that all room IDs in adjacencies exist in rooms list.
 
@@ -172,6 +211,17 @@ class LayoutSolver:
                 'adjacency_validation': {'passed': False, 'errors': validation_errors}
             }
 
+        preflight = self.area_preflight(plot_width, plot_length, rooms, allowed_bounds)
+        if not preflight['passed']:
+            return {
+                'plot': {'width': plot_width, 'length': plot_length},
+                'rooms': [], 'status': 'failed', 'solve_time': time.time()-start_time,
+                'validation': {'passed': False, 'errors': [preflight['message']],
+                               'preflight': preflight, 'failure_stage': 'area_preflight'},
+                'adjacency_validation': {'passed': False, 'errors': []},
+                'topology_attempts': [],
+            }
+
         # Choose a public entry for accessibility checks even without a road side.
         if entrance_room_id is None and rooms:
             entrance_room_id = next((r['id'] for r in rooms if r['type'] in
@@ -211,6 +261,7 @@ class LayoutSolver:
                     'candidate_id': rejected.candidate_id,
                     'topology_family': rejected.topology_family,
                     'cp_sat_status': 'NOT_RUN',
+                    'rejection_stage': 'hard_topology',
                     'geometry_validation_passed': False,
                     'geometry_errors': [],
                     'adjacency_validation_passed': False,
@@ -239,11 +290,13 @@ class LayoutSolver:
                 result = self.engine.solve_phase_2_csp(floor_data)
             except RuntimeError as exc:
                 all_errors.append(str(exc))
+                reported_status = floor_data.get('cp_sat_status', 'UNKNOWN')
                 candidate_results.append({
                     'candidate_name': topo_candidate.name,
                     'candidate_id': topo_candidate.candidate_id,
                     'topology_family': topo_candidate.topology_family,
-                    'cp_sat_status': 'UNKNOWN',
+                    'cp_sat_status': reported_status,
+                    'rejection_stage': 'cp_sat',
                     'geometry_validation_passed': False,
                     'geometry_errors': [str(exc)],
                     'adjacency_validation_passed': False,
@@ -348,6 +401,10 @@ class LayoutSolver:
                 if solve_deadline_passed():
                     break
                 corridor = {'id': corridor_id, 'type': 'corridor', 'width': width, 'length': length}
+                corridor_preflight = self.area_preflight(plot_width, plot_length, list(rooms)+[corridor], allowed_bounds)
+                if not corridor_preflight['passed']:
+                    candidate_results.append({'cp_sat_status': 'NOT_RUN', 'rejection_stage': 'area_preflight', 'auto_added_rooms': [corridor], 'preflight': corridor_preflight, 'overall_passed': False})
+                    continue
                 retry = self.solve_with_adjacencies(
                     plot_width, plot_length, list(rooms) + [corridor],
                     required_adjacencies, forbidden_adjacencies, entrance_room_id,
@@ -371,7 +428,7 @@ class LayoutSolver:
                 'rooms': [],
                 'status': 'failed',
                 'solve_time': time.time() - start_time,
-                'validation': {'passed': False, 'timeout': solve_deadline_passed(), 'errors': list(dict.fromkeys(all_errors)) or ['Bounded topology search found no valid layout; global geometric infeasibility is not established']},
+                'validation': {'passed': False, 'timeout': solve_deadline_passed(), 'preflight': preflight, 'failure_stage': 'bounded_search', 'errors': list(dict.fromkeys(all_errors)) or ['Bounded topology search found no valid layout; global geometric infeasibility is not established']},
                 'adjacency_validation': {'passed': False, 'errors': ['All topology candidates failed']},
                 'candidate': None,
                 'conceptual_warnings': conceptual_warnings,
