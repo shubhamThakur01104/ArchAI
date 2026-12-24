@@ -1,0 +1,92 @@
+{
+  "plot_width": 40,
+  "plot_length": 60,
+  "entrance_boundary": "south",
+  "vastu_mode": "off",
+  "setbacks": {
+    "north": 0,
+    "south": 0,
+    "east": 0,
+    "west": 0
+  },
+  "entrance_room_id": "living",
+  "conceptual_design_mode": true,
+  "rooms": [
+    {
+      "id": "living",
+      "type": "living_room",
+      "width": 16,
+      "length": 18
+    },
+    {
+      "id": "master",
+      "type": "master_bedroom",
+      "width": 14,
+      "length": 14
+    },
+    {
+      "id": "bedroom_2",
+      "type": "bedroom",
+      "width": 12,
+      "length": 12
+    },
+    {
+      "id": "bedroom_3",
+      "type": "bedroom",
+      "width": 12,
+      "length": 12
+    },
+    {
+      "id": "kitchen",
+      "type": "kitchen",
+      "width": 10,
+      "length": 12
+    },
+    {
+      "id": "dining",
+      "type": "dining_room",
+      "width": 10,
+      "length": 12
+    },
+    {
+      "id": "master_bath",
+      "type": "bathroom",
+      "width": 6,
+      "length": 8
+    },
+    {
+      "id": "common_bath",
+      "type": "bathroom",
+      "width": 6,
+      "length": 8
+    }
+  ],
+  "required_adjacencies": [
+    {
+      "source": "master",
+      "target": "master_bath"
+    },
+    {
+      "source": "kitchen",
+      "target": "dining"
+    }
+  ],
+  "forbidden_adjacencies": [
+    {
+      "source": "kitchen",
+      "target": "master_bath"
+    },
+    {
+      "source": "kitchen",
+      "target": "common_bath"
+    },
+    {
+      "source": "bedroom_2",
+      "target": "master_bath"
+    },
+    {
+      "source": "bedroom_3",
+      "target": "master_bath"
+    }
+  ]
+}
