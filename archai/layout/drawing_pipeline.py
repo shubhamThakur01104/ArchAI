@@ -313,5 +313,7 @@ def build_drawing(plot_width, plot_length, rooms, output_dir, *, entrance_room, 
             advisory=True, construction_approval=False)
     report['furniture_geometry_audit'] = furniture_audit
     report['requires_review'] = bool(report['requires_review'] or furniture_audit['issues'])
+    from ..homeai.candidate_quality import evaluate_spatial_composition
+    report['spatial_composition'] = evaluate_spatial_composition(rooms)
     (out/'report.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
     return report
