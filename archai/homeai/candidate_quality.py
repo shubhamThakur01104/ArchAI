@@ -53,12 +53,23 @@ def evaluate_spatial_composition(rooms):
                              r["x"]+r["width"]+half,
                              r["z"]+r["length"]+half) for r in rooms])
     polygons = [shape] if shape.geom_type == "Polygon" else list(shape.geoms)
-    void = sum(Polygon(ring).area for p in polygons
-               if p.geom_type == "Polygon" for ring in p.interiors)
+    voids = [Polygon(ring) for p in polygons
+             if p.geom_type == "Polygon" for ring in p.interiors]
+    void = sum(p.area for p in voids)
+    # Report individual residual pockets rather than hiding them in a total.
+    # An explicit courtyard schedule is not inferred from empty geometry.
+    pockets = [dict(area_ft2=round(p.area, 6),
+                    bounds_ft=list(p.bounds),
+                    classification="unassigned_enclosed_space")
+               for p in sorted(voids, key=lambda p: (-p.area, p.bounds))]
     perimeter = sum(p.exterior.length for p in polygons if p.geom_type == "Polygon")
     x,z,X,Z = shape.bounds
     span = (X-x)*(Z-z)
     return dict(enclosed_void_proxy_ft2=void, exterior_perimeter_proxy_ft=perimeter,
+                enclosed_pockets=pockets,
+                enclosed_pocket_count=len(pockets),
+                composition_requires_review=bool(pockets),
+                exterior_open_space_purpose="unverified",
                 footprint_fill=shape.area/span if span else 0.0,
                 perimeter_efficiency=min(1.0, 4*shape.area**0.5/perimeter) if perimeter else 0.0)
 
