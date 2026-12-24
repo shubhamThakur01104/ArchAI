@@ -58,7 +58,22 @@ def evaluate_spatial_composition(rooms):
     perimeter = sum(p.exterior.length for p in polygons if p.geom_type == "Polygon")
     x,z,X,Z = shape.bounds
     span = (X-x)*(Z-z)
-    return dict(enclosed_void_proxy_ft2=void, exterior_perimeter_proxy_ft=perimeter,
+    # Measurement only: close gaps up to 9 inches using square buffers,
+    # then restore the clear-room exterior extent. Keep ranking proxies intact.
+    clear = unary_union([box(r["x"], r["z"], r["x"]+r["width"],
+                             r["z"]+r["length"]) for r in rooms])
+    closed = clear.buffer(0.375, join_style=2).buffer(-0.375, join_style=2)
+    parts = [closed] if closed.geom_type == "Polygon" else list(closed.geoms)
+    parts = [p for p in parts if p.geom_type == "Polygon"]
+    clear_x, clear_z, clear_X, clear_Z = clear.bounds
+    bbox_area = (clear_X-clear_x)*(clear_Z-clear_z)
+    room_area = sum(r["width"]*r["length"] for r in rooms)
+    corners = sum(len(p.simplify(1e-8, preserve_topology=True).exterior.coords)-1
+                  for p in parts)
+    return dict(rooms_to_bbox_pct=100*room_area/bbox_area if bbox_area else 0.0,
+                enclosed_void_sqft=sum(Polygon(ring).area for p in parts for ring in p.interiors),
+                footprint_corners=corners,
+                enclosed_void_proxy_ft2=void, exterior_perimeter_proxy_ft=perimeter,
                 footprint_fill=shape.area/span if span else 0.0,
                 perimeter_efficiency=min(1.0, 4*shape.area**0.5/perimeter) if perimeter else 0.0)
 
