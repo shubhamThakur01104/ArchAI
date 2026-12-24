@@ -85,7 +85,7 @@ def solve_architectural_layout(plot_width, plot_length, rooms, required_adjacenc
                                conceptual_design_mode=False, *, allowed_bounds=None,
                                auto_corridor=True, require_window_hosts=True,
                                blocked_window_sides=(), portfolio_limit=1,
-                               max_time_seconds=30.0):
+                               max_time_seconds=300.0):
     """Canonical bounded topology and geometry search for both entry points."""
     from ..layout.solver import LayoutSolver
     solver = LayoutSolver(max_workers=1, max_time_seconds=max_time_seconds)
