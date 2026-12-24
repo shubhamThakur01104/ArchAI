@@ -1,0 +1,47 @@
+{
+  "plot_width": 30,
+  "plot_length": 40,
+  "entrance_boundary": "south",
+  "vastu_mode": "off",
+  "setbacks": {
+    "north": 0,
+    "south": 0,
+    "east": 0,
+    "west": 0
+  },
+  "entrance_room_id": "living_room",
+  "conceptual_design_mode": false,
+  "rooms": [
+    {
+      "id": "living_room",
+      "type": "living_room",
+      "width": 14,
+      "length": 16
+    },
+    {
+      "id": "bedroom",
+      "type": "bedroom",
+      "width": 12,
+      "length": 14
+    },
+    {
+      "id": "kitchen",
+      "type": "kitchen",
+      "width": 10,
+      "length": 10
+    },
+    {
+      "id": "bathroom",
+      "type": "bathroom",
+      "width": 6,
+      "length": 8
+    }
+  ],
+  "required_adjacencies": [],
+  "forbidden_adjacencies": [
+    {
+      "source": "kitchen",
+      "target": "bathroom"
+    }
+  ]
+}
