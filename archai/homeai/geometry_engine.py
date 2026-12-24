@@ -844,6 +844,32 @@ class CPSolver:
         model.add_multiplication_equality(footprint, [span_x, span_z])
         obj_terms.append(footprint)
 
+        # Soft footprint regularity: count distinct clear-room boundary lines
+        # on each axis. A line contributes once, at its first occurrence.
+        # Reified equalities define the score only; no alignment is mandatory.
+        wall_line_terms = []
+        if not floor_data.get('relaxed_recovery'):
+            for axis, end in (('x', 'x_end'), ('z', 'z_end')):
+                lines = [rv[key] for rv in room_vars.values() for key in (axis, end)]
+                for i, line in enumerate(lines):
+                    if i == 0:
+                        continue
+                    matches = []
+                    for j, previous in enumerate(lines[:i]):
+                        same = model.new_bool_var(f'wall_align_{axis}_{i}_{j}')
+                        model.add(line == previous).only_enforce_if(same)
+                        model.add(line != previous).only_enforce_if(same.Not())
+                        matches.append(same)
+                    distinct = model.new_bool_var(f'wall_distinct_{axis}_{i}')
+                    model.add_bool_and([m.Not() for m in matches]).only_enforce_if(distinct)
+                    model.add_bool_or(matches).only_enforce_if(distinct.Not())
+                    # Distinct iff none of the previous lines matches.
+                    wall_line_terms.append(distinct)
+        wall_line_cost = sum(wall_line_terms)
+        bbox_perimeter = 2 * (span_x + span_z)
+        obj_terms.append(16 * wall_line_cost)
+        obj_terms.append(2 * bbox_perimeter)
+
         # 5c. Room expansion weights
         for rv in room_vars.values():
             t = rv['type']
@@ -968,8 +994,11 @@ class CPSolver:
             # Fixed-room production refinement: prioritize the bounding area
             # over default zoning pulls, while retaining direction-miss costs.
             # The span sum is a secondary tie breaker (bounded by plot size).
-            model.minimize(footprint * (plot_w + plot_l + 1) + span_x + span_z
-                           + sum(direction_penalties) * (plot_w + plot_l + 1))
+            # Preserve area priority over the bounded regularity tie-break.
+            regularity = 16 * wall_line_cost + bbox_perimeter
+            scale = 16 * len(wall_line_terms) + 2 * (plot_w + plot_l) + 1
+            model.minimize(footprint * scale + regularity
+                           + sum(direction_penalties) * scale)
         elif not floor_data.get('relaxed_recovery'):
             model.minimize(sum(obj_terms))
         elif direction_penalties:
