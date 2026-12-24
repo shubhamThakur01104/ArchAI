@@ -403,6 +403,16 @@ def optimize_topologies(
                 "[TOPOLOGY SEARCH] baseline_first candidate_id=%s topology=%s",
                 baseline.candidate_id, baseline.name,
             )
+    # Give a privacy-safe mixed circulation alternative an early geometry
+    # attempt, after the deterministic control and only after hard checks.
+    # Explicit topology hints retain the existing ranking policy.
+    if not str(contract.topology_hint or "").strip():
+        mixed = next((item for item in ordered
+                      if item.topology_family == "mixed_circulation"), None)
+        if mixed is not None:
+            ordered = [item for item in ordered if item is not mixed]
+            index = 1 if ordered and ordered[0].name == "public_private_spine" else 0
+            ordered.insert(index, mixed)
     distinct_families = list(dict.fromkeys(item.topology_family for item in ordered))
     logger.info("[TOPOLOGY SEARCH] distinct_families=%s", len(distinct_families))
 
