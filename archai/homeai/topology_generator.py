@@ -440,7 +440,39 @@ def generate_topology_candidates(
     linear = list(base_public) + list(chain) + private_branch(rooms, private_hubs)
     candidates.append(("linear_spine", attach_unhandled(rooms, linear, private_hubs or default_hub)))
 
-    seeds = list(candidates)
+    # Explore mixed public/private branches rather than forcing every
+    # private destination onto a single short corridor.
+    from .planning_rules import zone, can_connect, can_transit
+    by_id = {r["id"]: r for r in rooms}
+    owners = {}
+    for item in _enforce_exclusive_ownership([], rooms, contract):
+        if item.intent == "attached":
+            owners[item.source] = item.target
+    for r in rooms:
+        owner = r.get("assigned_to") or r.get("attached_to_id")
+        if owner and zone(r) == "sanitary":
+            owners.setdefault(r["id"], str(owner))
+    leaves = [r["id"] for r in rooms if zone(r) in ("private", "sanitary")
+              and r["id"] not in owners and r["id"] != entry]
+    if corridor and living and corridor != living and leaves:
+        base = [item for item in candidates[0][1]
+                if not (item.intent in ("direct_door", "open_flow", "standard")
+                        and (item.source in leaves or item.target in leaves))]
+        # Both hubs are connected to the public core. Rotate which private
+        # leaves use the corridor, including common bathrooms.
+        for offset in range(min(len(leaves), 6)):
+            for split_at in sorted({1, max(1, len(leaves)//2), len(leaves)-1}):
+                if not 0 < split_at < len(leaves):
+                    continue
+                ordered = leaves[offset:] + leaves[:offset]
+                branch = list(base)
+                for index, rid in enumerate(ordered):
+                    anchor = corridor if index < split_at else living
+                    if can_connect(anchor, rid, by_id, owners):
+                        branch.append(TopologyEdge(anchor, rid, reason="mixed_privacy_safe_branch"))
+                candidates.append((f"mixed_circulation__{offset}_{split_at}", dedupe_edges(branch)))
+
+    seeds = [(name, edges) for name, edges in candidates if not name.startswith("mixed_circulation__")]
     for name, edges in seeds:
         candidates.append((f"{name}__short_corridor", mutate_insert_short_corridor(edges, rooms, corridor)))
         candidates.append((f"{name}__service_tail", mutate_move_utility_behind_kitchen(edges, rooms)))
@@ -463,6 +495,8 @@ def generate_topology_candidates(
             destination_type = room_by_id[destination].get("type", "")
             # Never reroute an assigned ensuite away from its owner.
             if room_by_id[destination].get("bathroom_role") == "attached" or room_by_id[destination].get("assigned_to"):
+                continue
+            if not can_transit(by_id[anchor]) or not can_connect(anchor, destination, by_id, owners):
                 continue
             rerouted.append(TopologyEdge(anchor, destination, reason="move_room_to_different_branch"))
             candidates.append((f"reroute__{destination}__to__{anchor}", dedupe_edges(rerouted)))
