@@ -968,7 +968,29 @@ class CPSolver:
             # Fixed-room production refinement: prioritize the bounding area
             # over default zoning pulls, while retaining direction-miss costs.
             # The span sum is a secondary tie breaker (bounded by plot size).
-            model.minimize(footprint * (plot_w + plot_l + 1) + span_x + span_z
+            # Reward shared partition contact in the bounded refinement only.
+            contacts = []
+            for i, aid in enumerate(ids):
+                for bid in ids[i + 1:]:
+                    a, b = room_vars[aid], room_vars[bid]
+                    for axis, cross, limit in (('x', 'z', plot_l), ('z', 'x', plot_w)):
+                        tag = f'composition_{aid}_{bid}_{axis}'
+                        lo = model.new_int_var(0, limit, tag + '_lo')
+                        hi = model.new_int_var(0, max(limit, 2000), tag + '_hi')
+                        model.add_max_equality(lo, [a[cross], b[cross]])
+                        model.add_min_equality(hi, [a[cross + '_end'], b[cross + '_end']])
+                        overlap = model.new_int_var(0, max(limit, 2000), tag + '_overlap')
+                        model.add_max_equality(overlap, [0, hi - lo])
+                        for k, (u, v) in enumerate(((a, b), (b, a))):
+                            touching = model.new_bool_var(tag + f'_touch_{k}')
+                            model.add(u[axis + '_end'] + gap == v[axis]).only_enforce_if(touching)
+                            model.add(u[axis + '_end'] + gap != v[axis]).only_enforce_if(touching.Not())
+                            contact = model.new_int_var(0, max(limit, 2000), tag + f'_contact_{k}')
+                            model.add(contact == overlap).only_enforce_if(touching)
+                            model.add(contact == 0).only_enforce_if(touching.Not())
+                            contacts.append(contact)
+            # One-foot area-equivalent contact reward; soft preference only.
+            model.minimize(footprint + span_x + span_z - COORD_SCALE * sum(contacts)
                            + sum(direction_penalties) * (plot_w + plot_l + 1))
         elif not floor_data.get('relaxed_recovery'):
             model.minimize(sum(obj_terms))
