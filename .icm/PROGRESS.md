@@ -473,3 +473,5 @@ Updated tools/approved_candidate_export.py to accept revalidated preapproval ref
 
 ## Phase 4 stabilization
 Connected solver portfolio through production_solver_adapter and intelligent_candidate_generation; cap each solver portfolio request at four. Added orientation-independent min_clear_width rule kind and paired conditional NBC-002/003 area and width references for six explicit use cases. No automatic legal applicability, no changes to approved dimensions. Static source inspection only; runtime regression, remaining reference coverage and benchmark DXF acceptance pending.
+
+- Footprint Phase A: three metric tests and four initial generations passed; four exact input fixtures and repeat-run benchmark runner committed; single/default-worker repeatability tables pending local execution, no solver objective changes or Phase B work.
