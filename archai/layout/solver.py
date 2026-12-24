@@ -281,8 +281,16 @@ class LayoutSolver:
         valid_count = 0
         # Try each selected topology candidate in ranked order
         search_queue = [(t, False) for t in selected]
+        # Reserve half of the remaining shared budget for circulation recovery.
+        # This is a search policy, not a relaxation of architectural constraints.
+        corridor_eligible = auto_corridor and len(rooms) >= 3 and not any(
+            r['type'] in {'corridor', 'hallway', 'passage'} for r in rooms)
+        deadline = SOLVE_DEADLINE.get()
+        primary_deadline = (time.monotonic() + max(0.0, deadline-time.monotonic()) * .5
+                            if corridor_eligible and deadline is not None else deadline)
         for idx, (topo_candidate, compact_refinement) in enumerate(search_queue):
-            if solve_deadline_passed():
+            if solve_deadline_passed() or (best_valid is None and primary_deadline is not None
+                                           and time.monotonic() >= primary_deadline):
                 break
             candidate = topo_candidate.to_layout_candidate(contract)
             # Realize the selected access topology with room for a 3 ft door
@@ -303,7 +311,12 @@ class LayoutSolver:
 
             # Run the CP-SAT solver for this topology
             try:
-                result = self.engine.solve_phase_2_csp(floor_data)
+                token = SOLVE_DEADLINE.set(primary_deadline) if best_valid is None and primary_deadline is not None else None
+                try:
+                    result = self.engine.solve_phase_2_csp(floor_data)
+                finally:
+                    if token is not None:
+                        SOLVE_DEADLINE.reset(token)
             except RuntimeError as exc:
                 all_errors.append(str(exc))
                 reported_status = floor_data.get('cp_sat_status', 'UNKNOWN')
