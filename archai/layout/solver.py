@@ -352,7 +352,7 @@ class LayoutSolver:
                 placed_rooms, required_adjacencies, forbidden_adjacencies,
                 entrance_room_id, entrance_boundary, opening_width_ft,
                 plot_width, plot_length,
-                orig_rooms_by_id, allowed_bounds=envelope
+                orig_rooms_by_id, allowed_bounds=envelope, validate_potential_access=False
             )
 
             # Reject candidates that cannot realize the actual drawing openings.
@@ -371,6 +371,20 @@ class LayoutSolver:
                         walls, inputs['connections'], entrance_room=inputs['entrance_room'],
                         room_ids=[r['id'] for r in placed_rooms],
                         private_rooms=inputs['private_rooms'], ensuite_owners=inputs['ensuite_owners'])
+                    # Derive access from the actual selected physical partitions.
+                    from ..homeai.planning_rules import validate_access_graph
+                    partitions = {p['id']: p for p in walls['partitions']}
+                    realized_connections = []
+                    for door in doors:
+                        host = partitions.get(door['wall_id'])
+                        if host is None or len(host['room_ids']) != 2:
+                            raise ValueError('Interior door has no valid two-room partition')
+                        realized_connections.append(tuple(host['room_ids']))
+                    access_errors = validate_access_graph(
+                        placed_rooms, realized_connections, inputs['entrance_room'],
+                        inputs['ensuite_owners'])
+                    if access_errors:
+                        raise ValueError('; '.join(access_errors))
                     entrance_errors = []
                     for side in ([inputs['road_side']] if inputs['road_side'] else ['south', 'west', 'east', 'north']):
                         try:
@@ -714,7 +728,8 @@ class LayoutSolver:
                                opening_width_ft: float = 3.0,
                                plot_width: float = None,
                                plot_length: float = None,
-                               orig_rooms_by_id: Dict[str, Any] = None, *, allowed_bounds=None) -> Dict[str, Any]:
+                               orig_rooms_by_id: Dict[str, Any] = None, *, allowed_bounds=None,
+                               validate_potential_access=True) -> Dict[str, Any]:
         """Independently validate required and forbidden adjacencies after solving.
 
         Required adjacency: shared boundary segment >= 1.0 ft (corner contact alone does not qualify)
@@ -831,6 +846,11 @@ class LayoutSolver:
                         f"Room bounds: x={entrance_room['x']:.2f}, z={entrance_room['z']:.2f}, "
                         f"w={entrance_room['width']:.2f}, l={entrance_room['length']:.2f}"
                     )
+
+        # Production validates realized door hosts below, not hypothetical
+        # shared-wall edges. Preserve the standalone legacy diagnostic API.
+        if not validate_potential_access:
+            return {'passed': not errors, 'errors': errors}
 
         # 2. Validate reachability from entrance to all required rooms
         if entrance_room_id and entrance_room_id in placed_rooms_by_id:
