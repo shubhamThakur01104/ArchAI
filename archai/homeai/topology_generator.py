@@ -512,7 +512,7 @@ def generate_topology_candidates(
         candidates.append(("entry_foyer_to_lobby_to_living", dedupe_edges(changed_entry)))
 
     # NEU-008 (Neufert, printed p.66): prefer direct dining access to
-    # kitchen or pantry. Rank existing alternatives before geometry search;
+    # kitchen or pantry. Record preference without pruning search families;
     # never manufacture a mandatory adjacency or override user constraints.
     dining_ids = set(choose_all_by_type(rooms, "dining_room", "dining_area", "dining"))
     service_ids = set(choose_all_by_type(rooms, "kitchen", "open_kitchen", "pantry"))
@@ -524,9 +524,23 @@ def generate_topology_candidates(
                  or (item.target == dining and item.source in service_ids))
             for item in edges) for dining in dining_ids)
 
-    if dining_ids and service_ids:
-        candidates.sort(key=lambda item: -dining_access_score(
-            _enforce_exclusive_ownership(required + preferred + item[1], rooms, contract)))
+    # Keep the control topology first and preserve family diversity before
+    # applying the bounded materialization limit. Dining access is a measured
+    # preference, not a reason to exclude alternative circulation families.
+    family_buckets = {}
+    for name, edges in candidates:
+        family_buckets.setdefault(topology_family_for_name(name), []).append((name, edges))
+    family_order = list(family_buckets)
+    if "mixed_circulation" in family_order:
+        family_order.remove("mixed_circulation")
+        family_order.insert(1, "mixed_circulation")
+    candidates = [
+        bucket[index]
+        for index in range(max(map(len, family_buckets.values()), default=0))
+        for family in family_order
+        for bucket in [family_buckets[family]]
+        if index < len(bucket)
+    ]
 
     materialized: List[TopologyCandidate] = []
     seen = set()
